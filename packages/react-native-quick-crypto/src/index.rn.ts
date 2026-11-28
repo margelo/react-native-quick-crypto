@@ -1,6 +1,6 @@
 import 'react-native-nitro-modules';
 import { toByteArray, fromByteArray } from 'react-native-quick-base64';
-import { install as installShared } from './index';
+import QuickCrypto, { install as installShared } from './index';
 
 declare global {
   // eslint-disable-next-line no-var
@@ -13,7 +13,6 @@ declare global {
 }
 
 export * from './index';
-export { default } from './index';
 
 /**
  * Optional. Patch global.crypto with react-native-quick-crypto and
@@ -28,3 +27,5 @@ export const install = (): void => {
   global.base64FromArrayBuffer = (b, urlSafe) =>
     fromByteArray(new Uint8Array(b), urlSafe);
 };
+
+export default { ...QuickCrypto, install };

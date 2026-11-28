@@ -76,6 +76,8 @@ if (global.process.nextTick == null) {
   global.process.nextTick = setImmediate;
 }
 
+import { KeyObjectHandle } from './specs/keyObjectHandle.nitro';
+
 // exports
 export default QuickCrypto;
 export * from './argon2';
@@ -107,4 +109,5 @@ export { Buffer } from '@craftzdog/react-native-buffer';
 module.exports = QuickCrypto;
 module.exports.default = QuickCrypto;
 module.exports.install = install;
-export { KeyObjectHandle as NativeKeyObjectHandle } from './specs/keyObjectHandle.nitro';
+module.exports.NativeKeyObjectHandle = KeyObjectHandle;
+export { KeyObjectHandle as NativeKeyObjectHandle };

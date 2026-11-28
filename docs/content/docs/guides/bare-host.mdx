@@ -41,12 +41,14 @@ The `Dispatcher` schedules calls on the runtime's thread. RNQC's async APIs (pro
 
 Register RNQC's native classes once, before JavaScript looks them up:
 
-- **Android:** load `libQuickCrypto.so`. Its `JNI_OnLoad` calls `margelo::nitro::crypto::registerAllNatives()`.
+- **Android:** call `System.loadLibrary("QuickCrypto")` from JVM code. The library's `JNI_OnLoad` calls `margelo::nitro::crypto::registerAllNatives()`. The package's Gradle module currently requires React Native, so a bare Android host builds the native library itself.
 - **Apple:** call `margelo::nitro::crypto::registerHybridClasses()` from `<QuickCrypto/QuickCryptoAutolinking.hpp>`. Skip this call if your build also compiles the generated `QuickCryptoAutolinking.mm`, which registers the classes when the binary loads.
 
 ## Load RNQC from JavaScript
 
-Bundle for your host without the `react-native` export condition. RNQC's `exports` then resolve to the shared entry, which imports no React Native module:
+Bundle for your host without the `react-native` export condition. RNQC's `exports` then resolve to the shared entry, which doesn't import React Native directly.
+
+The shared entry uses `@craftzdog/react-native-buffer`. Off React Native it uses `base64-js`, but your bundler still has to resolve its React Native branch. Alias `react-native-quick-base64` to `base64-js` in your bundler. The shared entry also imports `util` and `string_decoder`, so your host needs polyfills for them.
 
 ```ts
 import { createHash, install } from 'react-native-quick-crypto';

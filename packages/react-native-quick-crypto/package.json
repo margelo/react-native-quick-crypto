@@ -8,9 +8,13 @@
   "react-native": "lib/module/index.rn",
   "exports": {
     ".": {
+      "react-native": {
+        "types": "./lib/typescript/index.rn.d.ts",
+        "source": "./src/index.rn.ts",
+        "default": "./lib/module/index.rn.js"
+      },
       "types": "./lib/typescript/index.d.ts",
       "source": "./src/index.ts",
-      "react-native": "./lib/module/index.rn.js",
       "default": "./lib/commonjs/index.js"
     },
     "./jest": "./jest/index.js",
@@ -125,6 +129,7 @@
   },
   "dependencies": {
     "@craftzdog/react-native-buffer": "^6.1.2",
+    "base64-js": "1.5.1",
     "events": "3.3.0",
     "readable-stream": "4.7.0",
     "safe-buffer": "^5.2.1",
