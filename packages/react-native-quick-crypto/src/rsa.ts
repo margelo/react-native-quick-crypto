@@ -1,4 +1,3 @@
-import { NitroModules } from 'react-native-nitro-modules';
 import { Buffer } from '@craftzdog/react-native-buffer';
 import {
   CryptoKey,
@@ -22,7 +21,7 @@ import type {
   GenerateKeyPairOptions,
   KeyPairGenConfig,
 } from './utils';
-import type { RsaKeyPair } from './specs/rsaKeyPair.nitro';
+import { RsaKeyPair } from './specs/rsaKeyPair.nitro';
 
 export class Rsa {
   native: RsaKeyPair;
@@ -32,7 +31,7 @@ export class Rsa {
     publicExponent: Uint8Array,
     hashAlgorithm: string,
   ) {
-    this.native = NitroModules.createHybridObject<RsaKeyPair>('RsaKeyPair');
+    this.native = new RsaKeyPair();
     this.native.setModulusLength(modulusLength);
     this.native.setPublicExponent(
       publicExponent.buffer.slice(

@@ -1,14 +1,23 @@
-import { type HybridObject } from 'react-native-nitro-modules';
+import { Android, Apple, type HybridObject } from 'nitro-core';
+export * from '#nitro/Pbkdf2';
 
-export interface Pbkdf2 extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
-  pbkdf2(
+@Apple({
+  language: 'c++',
+  implementation: { className: 'HybridPbkdf2', include: '"HybridPbkdf2.hpp"' },
+})
+@Android({
+  language: 'c++',
+  implementation: { className: 'HybridPbkdf2', include: '"HybridPbkdf2.hpp"' },
+})
+export declare class Pbkdf2 extends HybridObject {
+  static pbkdf2(
     password: ArrayBuffer,
     salt: ArrayBuffer,
     iterations: number,
     keylen: number,
     digest: string,
   ): Promise<ArrayBuffer>;
-  pbkdf2Sync(
+  static pbkdf2Sync(
     password: ArrayBuffer,
     salt: ArrayBuffer,
     iterations: number,

@@ -1,6 +1,5 @@
 import { Buffer } from '@craftzdog/react-native-buffer';
-import { NitroModules } from 'react-native-nitro-modules';
-import type { Hkdf as HkdfNative } from './specs/hkdf.nitro';
+import { Hkdf as HkdfNative } from './specs/hkdf.nitro';
 import { binaryLikeToArrayBuffer, normalizeHashName } from './utils';
 import type { BinaryLike } from './utils';
 import type { CryptoKey } from './keys';
@@ -18,15 +17,6 @@ export interface HkdfAlgorithm {
 
 export interface HkdfCallback {
   (err: Error | null, derivedKey?: Buffer): void;
-}
-
-// Lazy load native module
-let native: HkdfNative;
-function getNative(): HkdfNative {
-  if (native == null) {
-    native = NitroModules.createHybridObject<HkdfNative>('Hkdf');
-  }
-  return native;
 }
 
 function validateCallback(callback: HkdfCallback) {
@@ -111,24 +101,21 @@ export function hkdf(
 
     validateHkdfKeylen(normalizedDigest, keylen);
 
-    const nativeMod = getNative();
-    nativeMod
-      .deriveKey(
-        normalizedDigest,
-        sanitizedKey,
-        sanitizedSalt,
-        sanitizedInfo,
-        keylen,
-        'full',
-      )
-      .then(
-        res => {
-          callback(null, Buffer.from(res));
-        },
-        err => {
-          callback(err);
-        },
-      );
+    HkdfNative.deriveKey(
+      normalizedDigest,
+      sanitizedKey,
+      sanitizedSalt,
+      sanitizedInfo,
+      keylen,
+      'full',
+    ).then(
+      res => {
+        callback(null, Buffer.from(res));
+      },
+      err => {
+        callback(err);
+      },
+    );
   } catch (err) {
     callback(err as Error);
   }
@@ -148,8 +135,7 @@ export function hkdfSync(
 
   validateHkdfKeylen(normalizedDigest, keylen);
 
-  const nativeMod = getNative();
-  const result = nativeMod.deriveKeySync(
+  const result = HkdfNative.deriveKeySync(
     normalizedDigest,
     sanitizedKey,
     sanitizedSalt,
@@ -173,7 +159,7 @@ export function hkdfExtractSync(
   const sanitizedIkm = sanitizeInput(ikm, 'IKM');
   const sanitizedSalt = sanitizeInput(salt, 'Salt');
 
-  const result = getNative().deriveKeySync(
+  const result = HkdfNative.deriveKeySync(
     normalizedDigest,
     sanitizedIkm,
     sanitizedSalt,
@@ -201,19 +187,17 @@ export function hkdfExtract(
     const sanitizedIkm = sanitizeInput(ikm, 'IKM');
     const sanitizedSalt = sanitizeInput(salt, 'Salt');
 
-    getNative()
-      .deriveKey(
-        normalizedDigest,
-        sanitizedIkm,
-        sanitizedSalt,
-        new ArrayBuffer(0),
-        hashLen,
-        'extract',
-      )
-      .then(
-        res => callback(null, Buffer.from(res)),
-        err => callback(err),
-      );
+    HkdfNative.deriveKey(
+      normalizedDigest,
+      sanitizedIkm,
+      sanitizedSalt,
+      new ArrayBuffer(0),
+      hashLen,
+      'extract',
+    ).then(
+      res => callback(null, Buffer.from(res)),
+      err => callback(err),
+    );
   } catch (err) {
     callback(err as Error);
   }
@@ -239,7 +223,7 @@ export function hkdfExpandSync(
 
   validateHkdfKeylen(normalizedDigest, keylen);
 
-  const result = getNative().deriveKeySync(
+  const result = HkdfNative.deriveKeySync(
     normalizedDigest,
     sanitizedPrk,
     new ArrayBuffer(0),
@@ -274,19 +258,17 @@ export function hkdfExpand(
 
     validateHkdfKeylen(normalizedDigest, keylen);
 
-    getNative()
-      .deriveKey(
-        normalizedDigest,
-        sanitizedPrk,
-        new ArrayBuffer(0),
-        sanitizedInfo,
-        keylen,
-        'expand',
-      )
-      .then(
-        res => callback(null, Buffer.from(res)),
-        err => callback(err),
-      );
+    HkdfNative.deriveKey(
+      normalizedDigest,
+      sanitizedPrk,
+      new ArrayBuffer(0),
+      sanitizedInfo,
+      keylen,
+      'expand',
+    ).then(
+      res => callback(null, Buffer.from(res)),
+      err => callback(err),
+    );
   } catch (err) {
     callback(err as Error);
   }
@@ -313,8 +295,7 @@ export function hkdfDeriveBits(
 
   validateHkdfKeylen(normalizedDigest, keylen);
 
-  const nativeMod = getNative();
-  const result = nativeMod.deriveKeySync(
+  const result = HkdfNative.deriveKeySync(
     normalizedDigest,
     binaryLikeToArrayBuffer(keyBuffer),
     binaryLikeToArrayBuffer(salt),

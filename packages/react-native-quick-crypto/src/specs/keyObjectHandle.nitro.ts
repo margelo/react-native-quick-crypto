@@ -1,4 +1,5 @@
-import { type HybridObject } from 'react-native-nitro-modules';
+import { Android, Apple, type HybridObject } from 'nitro-core';
+export * from '#nitro/KeyObjectHandle';
 import type {
   AsymmetricKeyType,
   JWK,
@@ -9,8 +10,22 @@ import type {
   NamedCurve,
 } from '../utils';
 
-export interface KeyObjectHandle
-  extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
+@Apple({
+  language: 'c++',
+  implementation: {
+    className: 'HybridKeyObjectHandle',
+    include: '"HybridKeyObjectHandle.hpp"',
+  },
+})
+@Android({
+  language: 'c++',
+  implementation: {
+    className: 'HybridKeyObjectHandle',
+    include: '"HybridKeyObjectHandle.hpp"',
+  },
+})
+export declare class KeyObjectHandle extends HybridObject {
+  constructor();
   exportKey(
     format?: KFormatType,
     type?: KeyEncoding,

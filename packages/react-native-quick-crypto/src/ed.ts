@@ -1,4 +1,3 @@
-import { NitroModules } from 'react-native-nitro-modules';
 import { Buffer } from '@craftzdog/react-native-buffer';
 import type { AsymmetricKeyObject, PrivateKeyObject } from './keys/classes';
 import {
@@ -7,8 +6,8 @@ import {
   PublicKeyObject,
   PrivateKeyObject as PrivateKeyObjectClass,
 } from './keys/classes';
-import type { EdKeyPair } from './specs/edKeyPair.nitro';
-import type { KeyObjectHandle as KeyObjectHandleSpec } from './specs/keyObjectHandle.nitro';
+import { EdKeyPair } from './specs/edKeyPair.nitro';
+import { KeyObjectHandle as KeyObjectHandleSpec } from './specs/keyObjectHandle.nitro';
 import type {
   BinaryLike,
   CFRGKeyPairType,
@@ -44,7 +43,7 @@ export class Ed {
   constructor(type: CFRGKeyPairType, config: KeyPairGenConfig) {
     this.type = type;
     this.config = config;
-    this.native = NitroModules.createHybridObject<EdKeyPair>('EdKeyPair');
+    this.native = new EdKeyPair();
     this.native.setCurve(type);
   }
 
@@ -236,8 +235,7 @@ function resolveDhKeyInput(
       throw new Error(`namedCurve is required for EC raw key in ${name}`);
     }
 
-    const handle =
-      NitroModules.createHybridObject<KeyObjectHandleSpec>('KeyObjectHandle');
+    const handle = new KeyObjectHandleSpec();
     const keyData = toAB(input.key as BinaryLike);
     if (input.format === 'raw-public') {
       handle.initRawPublic(input.asymmetricKeyType, keyData, input.namedCurve);

@@ -40,10 +40,9 @@ import {
 } from './utils/validation';
 import { asyncDigest } from './hash';
 import { createSecretKey, createPublicKey } from './keys';
-import { NitroModules } from 'react-native-nitro-modules';
-import type { KeyObjectHandle } from './specs/keyObjectHandle.nitro';
-import type { RsaCipher } from './specs/rsaCipher.nitro';
-import type { CipherFactory } from './specs/cipher.nitro';
+import { KeyObjectHandle } from './specs/keyObjectHandle.nitro';
+import { RsaCipher } from './specs/rsaCipher.nitro';
+import { CipherFactory } from './specs/cipher.nitro';
 import { pbkdf2DeriveBits } from './pbkdf2';
 import {
   ecImportKey,
@@ -54,7 +53,7 @@ import {
 import { rsa_generateKeyPair } from './rsa';
 import { getRandomValues } from './random';
 import { createHmac } from './hmac';
-import type { Kmac } from './specs/kmac.nitro';
+import { Kmac } from './specs/kmac.nitro';
 import { timingSafeEqual } from './utils/timingSafeEqual';
 import { createSign, createVerify } from './keys/signVerify';
 import {
@@ -901,8 +900,7 @@ function ecExportKey(key: CryptoKey, format: KWebCryptoKeyFormat): ArrayBuffer {
       raw[0] = 0x04;
       raw.set(x, 1);
       raw.set(y, 1 + x.length);
-      const tmp =
-        NitroModules.createHybridObject<KeyObjectHandle>('KeyObjectHandle');
+      const tmp = new KeyObjectHandle();
       const curveAlias =
         kNamedCurveAliases[namedCurve as keyof typeof kNamedCurveAliases];
       if (!tmp.initECRaw(curveAlias, raw.buffer as ArrayBuffer)) {
@@ -969,16 +967,12 @@ async function rsaCipher(
     ? bufferLikeToArrayBuffer(rsaParams.label)
     : undefined;
 
-  // Create RSA cipher instance
-  const rsaCipherModule =
-    NitroModules.createHybridObject<RsaCipher>('RsaCipher');
-
   // RSA-OAEP padding constant = 4
   const RSA_PKCS1_OAEP_PADDING = 4;
 
   if (mode === CipherOrWrapMode.kWebCryptoCipherEncrypt) {
     // Encrypt with public key
-    return rsaCipherModule.encrypt(
+    return RsaCipher.encrypt(
       key.keyObject.handle,
       data,
       RSA_PKCS1_OAEP_PADDING,
@@ -987,7 +981,7 @@ async function rsaCipher(
     );
   } else {
     // Decrypt with private key
-    return rsaCipherModule.decrypt(
+    return RsaCipher.decrypt(
       key.keyObject.handle,
       data,
       RSA_PKCS1_OAEP_PADDING,
@@ -1048,9 +1042,7 @@ async function aesCtrCipher(
   const cipherType = `aes-${keyLength}-ctr`;
 
   // Create cipher
-  const factory =
-    NitroModules.createHybridObject<CipherFactory>('CipherFactory');
-  const cipher = factory.createCipher({
+  const cipher = CipherFactory.createCipher({
     isCipher: mode === CipherOrWrapMode.kWebCryptoCipherEncrypt,
     cipherType,
     cipherKey: bufferLikeToArrayBuffer(key.keyObject.export()),
@@ -1089,9 +1081,7 @@ async function aesCbcCipher(
   const cipherType = `aes-${keyLength}-cbc`;
 
   // Create cipher
-  const factory =
-    NitroModules.createHybridObject<CipherFactory>('CipherFactory');
-  const cipher = factory.createCipher({
+  const cipher = CipherFactory.createCipher({
     isCipher: mode === CipherOrWrapMode.kWebCryptoCipherEncrypt,
     cipherType,
     cipherKey: bufferLikeToArrayBuffer(key.keyObject.export()),
@@ -1136,9 +1126,7 @@ async function aesAeadCipher(
   const keyLength = (key.algorithm as { length: number }).length;
   const cipherType = `aes-${keyLength}-${config.cipherSuffix}`;
 
-  const factory =
-    NitroModules.createHybridObject<CipherFactory>('CipherFactory');
-  const cipher = factory.createCipher({
+  const cipher = CipherFactory.createCipher({
     isCipher: mode === CipherOrWrapMode.kWebCryptoCipherEncrypt,
     cipherType,
     cipherKey: bufferLikeToArrayBuffer(key.keyObject.export()),
@@ -1277,10 +1265,7 @@ async function aesKwCipher(
     0xa6, 0xa6, 0xa6, 0xa6, 0xa6, 0xa6, 0xa6, 0xa6,
   ]);
 
-  const factory =
-    NitroModules.createHybridObject<CipherFactory>('CipherFactory');
-
-  const cipher = factory.createCipher({
+  const cipher = CipherFactory.createCipher({
     isCipher: isWrap,
     cipherType,
     cipherKey,
@@ -1327,9 +1312,7 @@ async function chaCha20Poly1305Cipher(
   const tagByteLength = 16; // 128 bits = 16 bytes
 
   // Create cipher using existing ChaCha20-Poly1305 implementation
-  const factory =
-    NitroModules.createHybridObject<CipherFactory>('CipherFactory');
-  const cipher = factory.createCipher({
+  const cipher = CipherFactory.createCipher({
     isCipher: mode === CipherOrWrapMode.kWebCryptoCipherEncrypt,
     cipherType: 'chacha20-poly1305',
     cipherKey: bufferLikeToArrayBuffer(key.keyObject.export()),
@@ -1567,7 +1550,7 @@ function kmacSignVerify(
 
   const keyData = key.keyObject.export();
 
-  const kmac = NitroModules.createHybridObject<Kmac>('Kmac');
+  const kmac = new Kmac();
 
   let customizationBuffer: ArrayBuffer | undefined;
   if (algorithm.customization !== undefined) {
@@ -1632,8 +1615,7 @@ async function kmacImportKey(
       );
     }
 
-    const handle =
-      NitroModules.createHybridObject<KeyObjectHandle>('KeyObjectHandle');
+    const handle = new KeyObjectHandle();
     let keyType: KeyType | undefined;
     try {
       keyType = handle.initJwk(jwk, undefined);
@@ -1750,8 +1732,7 @@ function rsaImportKey(
       }
     }
 
-    const handle =
-      NitroModules.createHybridObject<KeyObjectHandle>('KeyObjectHandle');
+    const handle = new KeyObjectHandle();
     let keyType: KeyType | undefined;
     try {
       keyType = handle.initJwk(jwk, undefined);
@@ -1870,8 +1851,7 @@ async function hmacImportKey(
       }
     }
 
-    const handle =
-      NitroModules.createHybridObject<KeyObjectHandle>('KeyObjectHandle');
+    const handle = new KeyObjectHandle();
     let keyType: KeyType | undefined;
     try {
       keyType = handle.initJwk(jwk, undefined);
@@ -1948,8 +1928,7 @@ async function aesImportKey(
     validateJwkStructure(jwk, extractable, keyUsages, 'enc');
     checkUsages();
 
-    const handle =
-      NitroModules.createHybridObject<KeyObjectHandle>('KeyObjectHandle');
+    const handle = new KeyObjectHandle();
     let keyType: KeyType | undefined;
     try {
       keyType = handle.initJwk(jwk, undefined);
@@ -2051,8 +2030,7 @@ function edImportKey(
   } else if (format === 'raw') {
     checkUsages();
     const keyData = bufferLikeToArrayBuffer(data as BufferLike);
-    const handle =
-      NitroModules.createHybridObject<KeyObjectHandle>('KeyObjectHandle');
+    const handle = new KeyObjectHandle();
     handle.init(1, keyData);
     keyObject = new PublicKeyObject(handle);
   } else if (format === 'jwk') {
@@ -2083,8 +2061,7 @@ function edImportKey(
     }
 
     checkUsages();
-    const handle =
-      NitroModules.createHybridObject<KeyObjectHandle>('KeyObjectHandle');
+    const handle = new KeyObjectHandle();
     let keyType: KeyType | undefined;
     try {
       keyType = handle.initJwk(jwkData);
@@ -2188,8 +2165,7 @@ function pqcImportKeyObject(
   } else if (format === 'raw-public') {
     // ML-DSA / ML-KEM reject plain 'raw' — only 'raw-public' is accepted for
     // public-key import (Node webcrypto.js:493-499, 506-511).
-    const handle =
-      NitroModules.createHybridObject<KeyObjectHandle>('KeyObjectHandle');
+    const handle = new KeyObjectHandle();
     if (
       !handle.initPqcRaw(
         name,
@@ -2204,8 +2180,7 @@ function pqcImportKeyObject(
     }
     return { keyObject: new PublicKeyObject(handle), isPublic: true };
   } else if (format === 'raw-seed') {
-    const handle =
-      NitroModules.createHybridObject<KeyObjectHandle>('KeyObjectHandle');
+    const handle = new KeyObjectHandle();
     if (
       !handle.initPqcRaw(
         name,
@@ -2219,8 +2194,7 @@ function pqcImportKeyObject(
   } else if (format === 'jwk') {
     const jwkData = data as JWK;
     const isPublic = jwkData.priv === undefined;
-    const handle =
-      NitroModules.createHybridObject<KeyObjectHandle>('KeyObjectHandle');
+    const handle = new KeyObjectHandle();
     let keyType: KeyType | undefined;
     try {
       keyType = handle.initJwk(jwkData);

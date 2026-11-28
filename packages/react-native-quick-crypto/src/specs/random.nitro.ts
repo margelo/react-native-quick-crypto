@@ -1,12 +1,21 @@
-import { type HybridObject } from 'react-native-nitro-modules';
+import { Android, Apple, type HybridObject } from 'nitro-core';
+export * from '#nitro/Random';
 
-export interface Random extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
-  randomFill(
+@Apple({
+  language: 'c++',
+  implementation: { className: 'HybridRandom', include: '"HybridRandom.hpp"' },
+})
+@Android({
+  language: 'c++',
+  implementation: { className: 'HybridRandom', include: '"HybridRandom.hpp"' },
+})
+export declare class Random extends HybridObject {
+  static randomFill(
     buffer: ArrayBuffer,
     offset: number,
     size: number,
   ): Promise<ArrayBuffer>;
-  randomFillSync(
+  static randomFillSync(
     buffer: ArrayBuffer,
     offset: number,
     size: number,

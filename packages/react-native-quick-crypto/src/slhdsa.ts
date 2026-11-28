@@ -1,5 +1,4 @@
-import { NitroModules } from 'react-native-nitro-modules';
-import type { SlhDsaKeyPair } from './specs/slhDsaKeyPair.nitro';
+import { SlhDsaKeyPair } from './specs/slhDsaKeyPair.nitro';
 import {
   CryptoKey,
   KeyObject,
@@ -43,8 +42,7 @@ export class SlhDsa {
 
   constructor(variant: SlhDsaVariant) {
     this.variant = variant;
-    this.native =
-      NitroModules.createHybridObject<SlhDsaKeyPair>('SlhDsaKeyPair');
+    this.native = new SlhDsaKeyPair();
     this.native.setVariant(variant);
   }
 

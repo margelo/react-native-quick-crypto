@@ -6,18 +6,7 @@ import {
   QuotaExceededError,
   rejectSharedArrayBuffer,
 } from './utils';
-import { NitroModules } from 'react-native-nitro-modules';
-import type { Random } from './specs/random.nitro';
-
-// to use native bits in sub-functions, use getNative(). don't call it at top-level!
-let random: Random;
-function getNative(): Random {
-  if (random == null) {
-    // lazy-load the Nitro HybridObject
-    random = NitroModules.createHybridObject<Random>('Random');
-  }
-  return random;
-}
+import { Random } from './specs/random.nitro';
 
 export function randomFill<T extends ABV>(
   buffer: T,
@@ -63,10 +52,9 @@ export function randomFill(buffer: ABV, ...rest: unknown[]): void {
     size = viewLength - offset;
   }
 
-  getNative();
   const ab = abvToArrayBuffer(buffer);
   const start = viewOffset + offset;
-  random.randomFill(ab, start, size).then(
+  Random.randomFill(ab, start, size).then(
     (res: ArrayBuffer) => {
       // The native async path operates on a copy of the underlying buffer to
       // avoid races with JS-owned memory on the worker thread, so the
@@ -90,11 +78,10 @@ export function randomFillSync<T extends ABV>(
 ): T;
 
 export function randomFillSync(buffer: ABV, offset: number = 0, size?: number) {
-  getNative();
   const viewOffset = ArrayBuffer.isView(buffer) ? buffer.byteOffset : 0;
   const viewLength = buffer.byteLength;
   const arrayBuffer = abvToArrayBuffer(buffer);
-  random.randomFillSync(
+  Random.randomFillSync(
     arrayBuffer,
     viewOffset + offset,
     size ?? viewLength - offset,

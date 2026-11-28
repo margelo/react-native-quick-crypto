@@ -1,5 +1,4 @@
-import { NitroModules } from 'react-native-nitro-modules';
-import type { ECDH as ECDHInterface } from './specs/ecdh.nitro';
+import { ECDH as ECDHInterface } from './specs/ecdh.nitro';
 import { Buffer } from '@craftzdog/react-native-buffer';
 import { toArrayBuffer } from './utils/conversion';
 
@@ -8,19 +7,10 @@ const POINT_CONVERSION_UNCOMPRESSED = 4;
 const POINT_CONVERSION_HYBRID = 6;
 
 export class ECDH {
-  private static _convertKeyHybrid: ECDHInterface | undefined;
-  private static get convertKeyHybrid(): ECDHInterface {
-    if (!this._convertKeyHybrid) {
-      this._convertKeyHybrid =
-        NitroModules.createHybridObject<ECDHInterface>('ECDH');
-    }
-    return this._convertKeyHybrid;
-  }
-
   private _hybrid: ECDHInterface;
 
   constructor(curveName: string) {
-    this._hybrid = NitroModules.createHybridObject<ECDHInterface>('ECDH');
+    this._hybrid = new ECDHInterface();
     this._hybrid.init(curveName);
   }
 
@@ -117,7 +107,7 @@ export class ECDH {
     }
 
     const result = Buffer.from(
-      ECDH.convertKeyHybrid.convertKey(toArrayBuffer(keyBuf), curve, formatNum),
+      ECDHInterface.convertKey(toArrayBuffer(keyBuf), curve, formatNum),
     );
 
     if (outputEncoding) {

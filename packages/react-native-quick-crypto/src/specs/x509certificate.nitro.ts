@@ -1,8 +1,23 @@
-import type { HybridObject } from 'react-native-nitro-modules';
+import { Android, Apple, type HybridObject } from 'nitro-core';
+export * from '#nitro/X509CertificateHandle';
 import type { KeyObjectHandle } from './keyObjectHandle.nitro';
 
-export interface X509CertificateHandle
-  extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
+@Apple({
+  language: 'c++',
+  implementation: {
+    className: 'HybridX509Certificate',
+    include: '"HybridX509Certificate.hpp"',
+  },
+})
+@Android({
+  language: 'c++',
+  implementation: {
+    className: 'HybridX509Certificate',
+    include: '"HybridX509Certificate.hpp"',
+  },
+})
+export declare class X509CertificateHandle extends HybridObject {
+  constructor();
   init(buffer: ArrayBuffer): void;
 
   subject(): string;

@@ -1,8 +1,24 @@
-import type { HybridObject } from 'react-native-nitro-modules';
+import { Android, Apple, type HybridObject } from 'nitro-core';
+export * from '#nitro/SignHandle';
+export * from '#nitro/VerifyHandle';
 import type { KeyObjectHandle } from './keyObjectHandle.nitro';
 
-export interface SignHandle
-  extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
+@Apple({
+  language: 'c++',
+  implementation: {
+    className: 'HybridSignHandle',
+    include: '"HybridSignHandle.hpp"',
+  },
+})
+@Android({
+  language: 'c++',
+  implementation: {
+    className: 'HybridSignHandle',
+    include: '"HybridSignHandle.hpp"',
+  },
+})
+export declare class SignHandle extends HybridObject {
+  constructor();
   init(algorithm: string): void;
 
   update(data: ArrayBuffer): void;
@@ -15,8 +31,22 @@ export interface SignHandle
   ): ArrayBuffer;
 }
 
-export interface VerifyHandle
-  extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
+@Apple({
+  language: 'c++',
+  implementation: {
+    className: 'HybridVerifyHandle',
+    include: '"HybridVerifyHandle.hpp"',
+  },
+})
+@Android({
+  language: 'c++',
+  implementation: {
+    className: 'HybridVerifyHandle',
+    include: '"HybridVerifyHandle.hpp"',
+  },
+})
+export declare class VerifyHandle extends HybridObject {
+  constructor();
   init(algorithm: string): void;
 
   update(data: ArrayBuffer): void;

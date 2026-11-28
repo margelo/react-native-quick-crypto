@@ -1,5 +1,4 @@
-import { NitroModules } from 'react-native-nitro-modules';
-import type { MlDsaKeyPair } from './specs/mlDsaKeyPair.nitro';
+import { MlDsaKeyPair } from './specs/mlDsaKeyPair.nitro';
 import {
   CryptoKey,
   KeyObject,
@@ -23,7 +22,7 @@ export class MlDsa {
 
   constructor(variant: MlDsaVariant) {
     this.variant = variant;
-    this.native = NitroModules.createHybridObject<MlDsaKeyPair>('MlDsaKeyPair');
+    this.native = new MlDsaKeyPair();
     this.native.setVariant(variant);
   }
 

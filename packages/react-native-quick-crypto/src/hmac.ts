@@ -1,8 +1,7 @@
 import { Buffer } from '@craftzdog/react-native-buffer';
 import { Stream } from 'readable-stream';
-import { NitroModules } from 'react-native-nitro-modules';
 import type { TransformOptions } from 'readable-stream';
-import type { Hmac as NativeHmac } from './specs/hmac.nitro';
+import { Hmac as NativeHmac } from './specs/hmac.nitro';
 import type { BinaryLike, Encoding } from './utils/types';
 import { ab2str, binaryLikeToArrayBuffer } from './utils/conversion';
 
@@ -35,7 +34,7 @@ class Hmac extends Stream.Transform {
     this.algorithm = args.algorithm;
     this.key = args.key;
 
-    this.native = NitroModules.createHybridObject<NativeHmac>('Hmac');
+    this.native = new NativeHmac();
     this.native.createHmac(this.algorithm, binaryLikeToArrayBuffer(this.key));
   }
 

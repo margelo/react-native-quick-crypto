@@ -1,12 +1,27 @@
-import type { HybridObject } from 'react-native-nitro-modules';
+import { Android, Apple, type HybridObject } from 'nitro-core';
+export * from '#nitro/RsaKeyPair';
 
 // Nitro-compatible interfaces defined locally
 interface KeyObject {
   extractable: boolean;
 }
 
-export interface RsaKeyPair
-  extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
+@Apple({
+  language: 'c++',
+  implementation: {
+    className: 'HybridRsaKeyPair',
+    include: '"HybridRsaKeyPair.hpp"',
+  },
+})
+@Android({
+  language: 'c++',
+  implementation: {
+    className: 'HybridRsaKeyPair',
+    include: '"HybridRsaKeyPair.hpp"',
+  },
+})
+export declare class RsaKeyPair extends HybridObject {
+  constructor();
   // generateKeyPair functions
   generateKeyPair(): Promise<void>;
   generateKeyPairSync(): void;

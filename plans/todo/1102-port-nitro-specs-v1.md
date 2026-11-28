@@ -6,7 +6,7 @@ Done when RNQC compiles against Nitro Modules v1 on Android (real example build)
 
 ## Live tracker
 
-- [ ] Phase 1: JS/toolchain flip. Bump Nitro packages, rewrite `nitro.json`, port specs, regenerate, replace call sites, fix bob, Metro and tsconfig for decorators and `#nitro/*`.
+- [x] Phase 1: JS/toolchain flip. Bump Nitro packages, rewrite `nitro.json`, port specs, regenerate, replace call sites, fix bob, Metro and tsconfig for decorators and `#nitro/*`.
 - [ ] Phase 2: C++ foundation and stateless modules, plus the standalone compile script.
 - [ ] Phase 3: C++ stateful modules. The compile script passes for every TU on both targets.
 - [ ] Phase 4: Android compile proof (cpp-adapter, nitro-core cmake shim, `bun run build:android`) and the deprecation script.
@@ -26,9 +26,15 @@ Done when RNQC compiles against Nitro Modules v1 on Android (real example build)
 - `ToNativeArrayBuffer`-style helpers deep-copy (`ArrayBuffer::copy`), never `asOwning()`, so that JS cannot mutate bytes that native code is reading.
 - No JS runtime install of `react-native-nitro-modules` in #1102. The RN entry point is #1101's job.
 - Keep bob's three targets with `configFile: true` and a package `babel.config.js` that enables the decorators parser. The entry-point redesign is #1101's job.
+- Phase 1 package peers: `react-native-nitro-modules` and `nitro-core` are `>=1.0.0-alpha.nightly.138` and both optional (`peerDependenciesMeta`, per #1100). Both are also pinned exactly as package devDependencies; the example pins `nitro-core` and `react-native-nitro-modules` exactly.
+- Static-only specs declare no constructor. `Cipher` also has no constructor (instances only come from `CipherFactory.createCipher`) and keeps instance methods plus two statics.
+- Raw JSI methods (`Utils.stringToBuffer`/`bufferToString`, `KeyObjectHandle.importSlhDsaRawPrivateKey`) are not in the specs, so JS reaches them through `in`/`typeof` type guards (`hasStringConverter`, `isSlhDsaPrivateKeyFactoryHandle`) instead of casts. The example deep-imports the spec class (`react-native-quick-crypto/src/specs/keyObjectHandle.nitro`) to construct the handle; #1101 should replace that with the real entry point.
+- The package `babel.config.js` now uses the bob preset (bob targets `commonjs` and `module` run with `configFile: true`); Jest does not read it.
 - The PR targets `next`, so the `agentscm/local-validation` attestation does not apply (`docs/local-e2e.md`).
 
 ## Evidence
+
+- Phase 1 (macOS, tree at the Phase 1 commit): `bun install`; `bun --filter="react-native-quick-crypto" specs` (nitrogen v1: Generated 30/30 HybridObjects); `bun tsc` (root, both workspaces) exit 0; `bun lint` exit 0; `bun format` exit 0; `bun --filter="react-native-quick-crypto" prepare` (tsc + bob build, commonjs/module/typescript) exit 0; `cd packages/react-native-quick-crypto && bun run test` 3 suites, 19 tests passed; `bun run circular` no cycles. Native does not compile at this commit (C++ unported).
 
 ## Unverified
 

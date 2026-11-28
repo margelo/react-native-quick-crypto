@@ -1,16 +1,7 @@
 import { Buffer } from '@craftzdog/react-native-buffer';
-import { NitroModules } from 'react-native-nitro-modules';
-import type { Argon2 as NativeArgon2 } from './specs/argon2.nitro';
+import { Argon2 as NativeArgon2 } from './specs/argon2.nitro';
 import { binaryLikeToArrayBuffer } from './utils';
 import type { BinaryLike } from './utils';
-
-let native: NativeArgon2;
-function getNative(): NativeArgon2 {
-  if (native == null) {
-    native = NitroModules.createHybridObject<NativeArgon2>('Argon2');
-  }
-  return native;
-}
 
 export interface Argon2Params {
   message: BinaryLike;
@@ -114,7 +105,7 @@ export function argon2Sync(algorithm: string, params: Argon2Params): Buffer {
   validateAlgorithm(algorithm);
   const version = params.version ?? ARGON2_VERSION;
   const nonceAB = validateArgon2Params(params, version);
-  const result = getNative().hashSync(
+  const result = NativeArgon2.hashSync(
     algorithm,
     toAB(params.message),
     nonceAB,
@@ -143,19 +134,18 @@ export function argon2(
     callback(err as Error, Buffer.alloc(0));
     return;
   }
-  getNative()
-    .hash(
-      algorithm,
-      toAB(params.message),
-      nonceAB,
-      params.parallelism,
-      params.tagLength,
-      params.memory,
-      params.passes,
-      version,
-      params.secret ? toAB(params.secret) : undefined,
-      params.associatedData ? toAB(params.associatedData) : undefined,
-    )
+  NativeArgon2.hash(
+    algorithm,
+    toAB(params.message),
+    nonceAB,
+    params.parallelism,
+    params.tagLength,
+    params.memory,
+    params.passes,
+    version,
+    params.secret ? toAB(params.secret) : undefined,
+    params.associatedData ? toAB(params.associatedData) : undefined,
+  )
     .then(ab => callback(null, Buffer.from(ab)))
     .catch((err: Error) => callback(err, Buffer.alloc(0)));
 }

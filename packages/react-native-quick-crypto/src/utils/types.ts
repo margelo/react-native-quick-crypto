@@ -2,7 +2,7 @@ import type { Buffer as CraftzdogBuffer } from '@craftzdog/react-native-buffer';
 import type { Buffer } from 'buffer';
 import type { CipherKey } from 'node:crypto'; // @types/node
 import type { Buffer as SafeBuffer } from 'safe-buffer';
-import type { KeyObjectHandle as KeyObjectHandleType } from '../specs/keyObjectHandle.nitro';
+import { KeyObjectHandle as KeyObjectHandleType } from '../specs/keyObjectHandle.nitro';
 import type { KeyObject, CryptoKey } from '../keys';
 
 export type ABV = TypedArray | DataView | ArrayBufferLike | CraftzdogBuffer;
@@ -561,6 +561,15 @@ export interface SlhDsaPrivateKeyFactoryHandle extends KeyObjectHandleType {
     variant: string,
     key: ArrayBuffer,
   ): Promise<KeyObjectHandle>;
+}
+
+export function isSlhDsaPrivateKeyFactoryHandle(
+  handle: KeyObjectHandleType,
+): handle is SlhDsaPrivateKeyFactoryHandle {
+  return (
+    'importSlhDsaRawPrivateKey' in handle &&
+    typeof handle.importSlhDsaRawPrivateKey === 'function'
+  );
 }
 
 export type RawDiffieHellmanKeyInput = {

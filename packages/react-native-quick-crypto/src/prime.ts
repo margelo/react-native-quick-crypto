@@ -1,16 +1,7 @@
-import { NitroModules } from 'react-native-nitro-modules';
 import { Buffer } from '@craftzdog/react-native-buffer';
-import type { Prime as NativePrime } from './specs/prime.nitro';
+import { Prime as NativePrime } from './specs/prime.nitro';
 import type { BinaryLike } from './utils';
 import { binaryLikeToArrayBuffer } from './utils';
-
-let native: NativePrime;
-function getNative(): NativePrime {
-  if (native == null) {
-    native = NitroModules.createHybridObject<NativePrime>('Prime');
-  }
-  return native;
-}
 
 export interface GeneratePrimeOptions {
   safe?: boolean;
@@ -58,7 +49,7 @@ export function generatePrimeSync(
   const add = toOptionalArrayBuffer(options?.add);
   const rem = toOptionalArrayBuffer(options?.rem);
   const result = Buffer.from(
-    getNative().generatePrimeSync(size, safe, add, rem),
+    NativePrime.generatePrimeSync(size, safe, add, rem),
   );
   if (options?.bigint) {
     return bufferToBigInt(result);
@@ -85,8 +76,7 @@ export function generatePrime(
   const rem = toOptionalArrayBuffer(options?.rem);
   const wantBigint = options?.bigint ?? false;
 
-  getNative()
-    .generatePrime(size, safe, add, rem)
+  NativePrime.generatePrime(size, safe, add, rem)
     .then(ab => {
       const result = Buffer.from(ab);
       if (wantBigint) {
@@ -107,7 +97,7 @@ export function checkPrimeSync(
     typeof candidate === 'bigint'
       ? bigIntToBuffer(candidate)
       : binaryLikeToArrayBuffer(candidate);
-  return getNative().checkPrimeSync(buf, checks);
+  return NativePrime.checkPrimeSync(buf, checks);
 }
 
 type CheckPrimeCallback = (err: Error | null, result: boolean) => void;
@@ -127,8 +117,7 @@ export function checkPrime(
       ? bigIntToBuffer(candidate)
       : binaryLikeToArrayBuffer(candidate);
 
-  getNative()
-    .checkPrime(buf, checks)
+  NativePrime.checkPrime(buf, checks)
     .then(result => callback?.(null, result))
     .catch((err: Error) => callback?.(err, false));
 }

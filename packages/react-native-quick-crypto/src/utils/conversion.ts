@@ -1,11 +1,10 @@
 import { Buffer as CraftzdogBuffer } from '@craftzdog/react-native-buffer';
 import { Buffer as SafeBuffer } from 'safe-buffer';
-import { NitroModules } from 'react-native-nitro-modules';
-import type { Utils } from '../specs/utils.nitro';
+import { Utils } from '../specs/utils.nitro';
 import type { ABV, BinaryLikeNode, BufferLike } from './types';
 import { Platform } from 'react-native';
 
-type UtilsWithStringConverter = Utils & {
+interface UtilsWithStringConverter extends Utils {
   bufferToString(
     buffer: ArrayBuffer,
     encoding: string,
@@ -13,10 +12,26 @@ type UtilsWithStringConverter = Utils & {
     end?: number,
   ): string;
   stringToBuffer(str: string, encoding: string): ArrayBuffer;
-};
+}
 
-const utils =
-  NitroModules.createHybridObject<UtilsWithStringConverter>('Utils');
+function hasStringConverter(u: Utils): u is UtilsWithStringConverter {
+  return (
+    'bufferToString' in u &&
+    typeof u.bufferToString === 'function' &&
+    'stringToBuffer' in u &&
+    typeof u.stringToBuffer === 'function'
+  );
+}
+
+function createUtils(): UtilsWithStringConverter {
+  const u = new Utils();
+  if (!hasStringConverter(u)) {
+    throw new Error('Utils string converters are unavailable');
+  }
+  return u;
+}
+
+const utils = createUtils();
 
 const isHermes =
   (global as { HermesInternal?: unknown }).HermesInternal != null;

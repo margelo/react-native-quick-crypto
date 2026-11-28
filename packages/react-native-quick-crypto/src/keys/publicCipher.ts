@@ -1,6 +1,5 @@
-import { NitroModules } from 'react-native-nitro-modules';
 import { Buffer } from '@craftzdog/react-native-buffer';
-import type { RsaCipher } from '../specs/rsaCipher.nitro';
+import { RsaCipher } from '../specs/rsaCipher.nitro';
 import type { BinaryLike } from '../utils';
 import {
   binaryLikeToArrayBuffer as toAB,
@@ -108,13 +107,12 @@ export function publicEncrypt(
     true,
   );
 
-  const rsaCipher: RsaCipher = NitroModules.createHybridObject('RsaCipher');
   const data = toAB(buffer);
   const paddingMode = padding ?? constants.RSA_PKCS1_OAEP_PADDING;
   const hashAlgorithm = oaepHash || 'sha1';
 
   try {
-    const encrypted = rsaCipher.encrypt(
+    const encrypted = RsaCipher.encrypt(
       keyHandle.handle,
       data,
       paddingMode,
@@ -133,12 +131,11 @@ export function publicDecrypt(
 ): Buffer {
   const { keyHandle, padding } = preparePublicCipherKey(key, false);
 
-  const rsaCipher: RsaCipher = NitroModules.createHybridObject('RsaCipher');
   const data = toAB(buffer);
   const paddingMode = padding ?? constants.RSA_PKCS1_PADDING;
 
   try {
-    const decrypted = rsaCipher.publicDecrypt(
+    const decrypted = RsaCipher.publicDecrypt(
       keyHandle.handle,
       data,
       paddingMode,
@@ -210,12 +207,11 @@ export function privateEncrypt(
 ): Buffer {
   const { keyHandle, padding } = preparePrivateCipherKey(key, true);
 
-  const rsaCipher: RsaCipher = NitroModules.createHybridObject('RsaCipher');
   const data = toAB(buffer);
   const paddingMode = padding ?? constants.RSA_PKCS1_PADDING;
 
   try {
-    const encrypted = rsaCipher.privateEncrypt(
+    const encrypted = RsaCipher.privateEncrypt(
       keyHandle.handle,
       data,
       paddingMode,
@@ -235,13 +231,12 @@ export function privateDecrypt(
     false,
   );
 
-  const rsaCipher: RsaCipher = NitroModules.createHybridObject('RsaCipher');
   const data = toAB(buffer);
   const paddingMode = padding ?? constants.RSA_PKCS1_OAEP_PADDING;
   const hashAlgorithm = oaepHash || 'sha1';
 
   try {
-    const decrypted = rsaCipher.privateDecrypt(
+    const decrypted = RsaCipher.privateDecrypt(
       keyHandle.handle,
       data,
       paddingMode,

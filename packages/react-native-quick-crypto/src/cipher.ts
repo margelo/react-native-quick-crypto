@@ -1,4 +1,3 @@
-import { NitroModules } from 'react-native-nitro-modules';
 import Stream, { type TransformOptions } from 'readable-stream';
 import { StringDecoder } from 'string_decoder';
 import { Buffer } from '@craftzdog/react-native-buffer';
@@ -11,10 +10,7 @@ import type {
   CipherOCBOptions,
   CipherOCBTypes,
 } from 'crypto'; // @types/node
-import type {
-  Cipher as NativeCipher,
-  CipherFactory,
-} from './specs/cipher.nitro';
+import { Cipher as NativeCipher, CipherFactory } from './specs/cipher.nitro';
 import { binaryLikeToArrayBuffer } from './utils';
 import {
   getDefaultEncoding,
@@ -39,17 +35,15 @@ export interface CipherInfoResult {
 }
 
 class CipherUtils {
-  private static native =
-    NitroModules.createHybridObject<NativeCipher>('Cipher');
   public static getSupportedCiphers(): string[] {
-    return this.native.getSupportedCiphers();
+    return NativeCipher.getSupportedCiphers();
   }
   public static getCipherInfo(
     name: string,
     keyLength?: number,
     ivLength?: number,
   ): CipherInfoResult | undefined {
-    return this.native.getCipherInfo(name, keyLength, ivLength);
+    return NativeCipher.getCipherInfo(name, keyLength, ivLength);
   }
 }
 
@@ -212,9 +206,7 @@ class CipherCommon extends Stream.Transform {
     const ivAB = binaryLikeToArrayBuffer(iv);
     validateCipherParams(cipherType, cipherKeyAB.byteLength, ivAB.byteLength);
 
-    const factory =
-      NitroModules.createHybridObject<CipherFactory>('CipherFactory');
-    this.native = factory.createCipher({
+    this.native = CipherFactory.createCipher({
       isCipher,
       cipherType,
       cipherKey: cipherKeyAB,
@@ -351,7 +343,7 @@ class CipherCommon extends Stream.Transform {
   }
 
   public getSupportedCiphers(): string[] {
-    return this.native.getSupportedCiphers();
+    return NativeCipher.getSupportedCiphers();
   }
 }
 
@@ -484,9 +476,7 @@ export function xsalsa20(
   const ivAB = binaryLikeToArrayBuffer(nonce);
   validateCipherParams('xsalsa20', cipherKeyAB.byteLength, ivAB.byteLength);
 
-  const factory =
-    NitroModules.createHybridObject<CipherFactory>('CipherFactory');
-  const native = factory.createCipher({
+  const native = CipherFactory.createCipher({
     isCipher: true,
     cipherType: 'xsalsa20',
     cipherKey: cipherKeyAB,

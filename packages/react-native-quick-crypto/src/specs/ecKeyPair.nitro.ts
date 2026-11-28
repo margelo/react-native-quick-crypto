@@ -1,12 +1,27 @@
-import type { HybridObject } from 'react-native-nitro-modules';
+import { Android, Apple, type HybridObject } from 'nitro-core';
+export * from '#nitro/EcKeyPair';
 
 //  Nitro-compatible interfaces defined locally
 interface KeyObject {
   extractable: boolean;
 }
 
-export interface EcKeyPair
-  extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
+@Apple({
+  language: 'c++',
+  implementation: {
+    className: 'HybridEcKeyPair',
+    include: '"HybridEcKeyPair.hpp"',
+  },
+})
+@Android({
+  language: 'c++',
+  implementation: {
+    className: 'HybridEcKeyPair',
+    include: '"HybridEcKeyPair.hpp"',
+  },
+})
+export declare class EcKeyPair extends HybridObject {
+  constructor();
   // generateKeyPair functions
   generateKeyPair(): Promise<void>;
   generateKeyPairSync(): void;
@@ -36,5 +51,5 @@ export interface EcKeyPair
     hashAlgorithm: string,
   ): boolean;
 
-  getSupportedCurves(): string[];
+  static getSupportedCurves(): string[];
 }

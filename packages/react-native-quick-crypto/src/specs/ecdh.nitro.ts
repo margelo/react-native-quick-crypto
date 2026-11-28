@@ -1,6 +1,16 @@
-import type { HybridObject } from 'react-native-nitro-modules';
+import { Android, Apple, type HybridObject } from 'nitro-core';
+export * from '#nitro/ECDH';
 
-export interface ECDH extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
+@Apple({
+  language: 'c++',
+  implementation: { className: 'HybridECDH', include: '"HybridECDH.hpp"' },
+})
+@Android({
+  language: 'c++',
+  implementation: { className: 'HybridECDH', include: '"HybridECDH.hpp"' },
+})
+export declare class ECDH extends HybridObject {
+  constructor();
   init(curveName: string): void;
   generateKeys(): ArrayBuffer;
   computeSecret(otherPublicKey: ArrayBuffer): ArrayBuffer;
@@ -8,5 +18,9 @@ export interface ECDH extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
   setPrivateKey(privateKey: ArrayBuffer): void;
   getPublicKey(): ArrayBuffer;
   setPublicKey(publicKey: ArrayBuffer): void;
-  convertKey(key: ArrayBuffer, curve: string, format: number): ArrayBuffer;
+  static convertKey(
+    key: ArrayBuffer,
+    curve: string,
+    format: number,
+  ): ArrayBuffer;
 }

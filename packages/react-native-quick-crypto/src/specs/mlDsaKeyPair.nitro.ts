@@ -1,7 +1,22 @@
-import type { HybridObject } from 'react-native-nitro-modules';
+import { Android, Apple, type HybridObject } from 'nitro-core';
+export * from '#nitro/MlDsaKeyPair';
 
-export interface MlDsaKeyPair
-  extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
+@Apple({
+  language: 'c++',
+  implementation: {
+    className: 'HybridMlDsaKeyPair',
+    include: '"HybridMlDsaKeyPair.hpp"',
+  },
+})
+@Android({
+  language: 'c++',
+  implementation: {
+    className: 'HybridMlDsaKeyPair',
+    include: '"HybridMlDsaKeyPair.hpp"',
+  },
+})
+export declare class MlDsaKeyPair extends HybridObject {
+  constructor();
   generateKeyPair(
     publicFormat: number,
     publicType: number,
