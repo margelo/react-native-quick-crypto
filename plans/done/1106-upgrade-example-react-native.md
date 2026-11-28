@@ -7,7 +7,7 @@ Upgrade the example to React Native 0.88.1 and Nitro Modules 0.36.5 while retain
 - [x] Update dependencies and example UTF-8 encoding.
 - [x] Update iOS and Android integration and verify affected builds.
 - [x] Document compatibility and qualify TypeScript, lint and formatting.
-- [ ] Complete independent review and move plan.
+- [x] Complete independent review and move plan.
 - [ ] Sign serial iOS and Android results on final HEAD and deliver PR.
 
 ## Decisions
@@ -29,6 +29,8 @@ Hosted workflows have no Pods, DerivedData or Gradle cache keys to refresh; repo
 - macOS, phase 2 commit 7bd72c6d: `cd example/ios && xcodebuild -quiet -workspace QuickCryptoExample.xcworkspace -scheme QuickCryptoExample -configuration Release -sdk iphonesimulator CC=clang CPLUSPLUS=clang++ LD=clang LDPLUSPLUS=clang++ COMPILER_INDEX_STORE_ENABLE=NO` passed a generic iOS Simulator Release compile for arm64 and x86_64 with Xcode 27.2. No simulator was booted or used.
 - macOS, phase 3 candidate based on 7bd72c6d: `cd docs && bun run types:check` and `git diff --check` passed. Installation commands and local documentation routes were checked against the repository, the published Nitro peer remains `>=0.31.2`, and a focused workflow search confirmed there are no hosted Pods, DerivedData or Gradle cache keys to refresh. Phase 1 static checks and phase 2 native build results remain current because this phase changes documentation and the plan only.
 
+- Independent review at 207ba933 led to ef678585, aligning the example Node engine, accepting generated batch-file line endings, and correcting a Podfile comment. Regenerating pods after review changed only the Podfile checksum.
+
 ## Unverified
 
-- Verify launch and test results on both platforms with the final attestation producer.
+- Delivery owner: implementing agent. Verify launch and test results on both platforms with the final attestation producer.
