@@ -15,7 +15,7 @@
 
 namespace margelo::nitro::crypto {
 
-std::shared_ptr<Promise<void>> HybridRsaKeyPair::generateKeyPair() {
+Promise<void> HybridRsaKeyPair::generateKeyPair() {
   return Promise<void>::async([this]() { this->generateKeyPairSync(); });
 }
 
@@ -73,10 +73,10 @@ void HybridRsaKeyPair::setModulusLength(double modulusLength) {
   this->modulusLength = static_cast<int>(modulusLength);
 }
 
-void HybridRsaKeyPair::setPublicExponent(const std::shared_ptr<ArrayBuffer>& publicExponent) {
-  if (publicExponent && publicExponent->size() > 0) {
-    const uint8_t* data = publicExponent->data();
-    this->publicExponent.assign(data, data + publicExponent->size());
+void HybridRsaKeyPair::setPublicExponent(const ArrayBuffer& publicExponent) {
+  if (publicExponent.size() > 0) {
+    const uint8_t* data = publicExponent.data();
+    this->publicExponent.assign(data, data + publicExponent.size());
   }
 }
 
@@ -84,7 +84,7 @@ void HybridRsaKeyPair::setHashAlgorithm(const std::string& hashAlgorithm) {
   this->hashAlgorithm = hashAlgorithm;
 }
 
-std::shared_ptr<ArrayBuffer> HybridRsaKeyPair::getPublicKey() {
+ArrayBuffer HybridRsaKeyPair::getPublicKey() {
   this->checkKeyPair();
 
   // Export as DER format using direct OpenSSL calls
@@ -108,7 +108,7 @@ std::shared_ptr<ArrayBuffer> HybridRsaKeyPair::getPublicKey() {
   return ToNativeArrayBuffer(derData);
 }
 
-std::shared_ptr<ArrayBuffer> HybridRsaKeyPair::getPrivateKey() {
+ArrayBuffer HybridRsaKeyPair::getPrivateKey() {
   this->checkKeyPair();
 
   // Export as DER format in PKCS8 format using direct OpenSSL calls
@@ -132,13 +132,12 @@ std::shared_ptr<ArrayBuffer> HybridRsaKeyPair::getPrivateKey() {
   return ToNativeArrayBuffer(derData);
 }
 
-KeyObject HybridRsaKeyPair::importKey(const std::string& /* format */, const std::shared_ptr<ArrayBuffer>& /* keyData */,
-                                      const std::string& /* algorithm */, bool /* extractable */,
-                                      const std::vector<std::string>& /* keyUsages */) {
+KeyObject HybridRsaKeyPair::importKey(const std::string& /* format */, const ArrayBuffer& /* keyData */, const std::string& /* algorithm */,
+                                      bool /* extractable */, const std::vector<std::string>& /* keyUsages */) {
   throw std::runtime_error("HybridRsaKeyPair::importKey() is not yet implemented");
 }
 
-std::shared_ptr<ArrayBuffer> HybridRsaKeyPair::exportKey(const KeyObject& /* key */, const std::string& /* format */) {
+ArrayBuffer HybridRsaKeyPair::exportKey(const KeyObject& /* key */, const std::string& /* format */) {
   throw std::runtime_error("HybridRsaKeyPair::exportKey() is not yet implemented");
 }
 

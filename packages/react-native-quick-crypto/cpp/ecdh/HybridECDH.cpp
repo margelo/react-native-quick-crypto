@@ -33,7 +33,7 @@ void HybridECDH::init(const std::string& curveName) {
   _pkey.reset();
 }
 
-std::shared_ptr<ArrayBuffer> HybridECDH::generateKeys() {
+ArrayBuffer HybridECDH::generateKeys() {
   ensureInitialized();
 
   EVP_PKEY_CTX_ptr ctx(EVP_PKEY_CTX_new_id(EVP_PKEY_EC, nullptr), EVP_PKEY_CTX_free);
@@ -59,7 +59,7 @@ std::shared_ptr<ArrayBuffer> HybridECDH::generateKeys() {
   return getPublicKey();
 }
 
-std::shared_ptr<ArrayBuffer> HybridECDH::computeSecret(const std::shared_ptr<ArrayBuffer>& otherPublicKey) {
+ArrayBuffer HybridECDH::computeSecret(const ArrayBuffer& otherPublicKey) {
   ensureInitialized();
   if (!_pkey) {
     throw std::runtime_error("ECDH: private key not set");
@@ -77,7 +77,7 @@ std::shared_ptr<ArrayBuffer> HybridECDH::computeSecret(const std::shared_ptr<Arr
     if (!peerPoint) {
       throw std::runtime_error("ECDH: failed to allocate EC_POINT for peer key validation");
     }
-    if (EC_POINT_oct2point(_group.get(), peerPoint.get(), otherPublicKey->data(), otherPublicKey->size(), nullptr) != 1) {
+    if (EC_POINT_oct2point(_group.get(), peerPoint.get(), dataOrEmpty(otherPublicKey), otherPublicKey.size(), nullptr) != 1) {
       throw std::runtime_error("ECDH: peer public key is malformed");
     }
     if (EC_POINT_is_at_infinity(_group.get(), peerPoint.get())) {
@@ -89,7 +89,7 @@ std::shared_ptr<ArrayBuffer> HybridECDH::computeSecret(const std::shared_ptr<Arr
   }
 
   // Build peer EVP_PKEY from raw public key octets
-  EVP_PKEY_ptr peerPkey(createEcEvpPkey(_curveName.c_str(), otherPublicKey->data(), otherPublicKey->size()), EVP_PKEY_free);
+  EVP_PKEY_ptr peerPkey(createEcEvpPkey(_curveName.c_str(), dataOrEmpty(otherPublicKey), otherPublicKey.size()), EVP_PKEY_free);
 
   // Derive shared secret using EVP API
   EVP_PKEY_CTX_ptr ctx(EVP_PKEY_CTX_new(_pkey.get(), nullptr), EVP_PKEY_CTX_free);
@@ -122,7 +122,7 @@ std::shared_ptr<ArrayBuffer> HybridECDH::computeSecret(const std::shared_ptr<Arr
   return ToNativeArrayBuffer(secret);
 }
 
-std::shared_ptr<ArrayBuffer> HybridECDH::getPrivateKey() {
+ArrayBuffer HybridECDH::getPrivateKey() {
   if (!_pkey) {
     throw std::runtime_error("ECDH: no key set");
   }
@@ -140,11 +140,11 @@ std::shared_ptr<ArrayBuffer> HybridECDH::getPrivateKey() {
   return ToNativeArrayBuffer(buf);
 }
 
-void HybridECDH::setPrivateKey(const std::shared_ptr<ArrayBuffer>& privateKey) {
+void HybridECDH::setPrivateKey(const ArrayBuffer& privateKey) {
   ensureInitialized();
 
   // Convert private key bytes to BIGNUM
-  BN_ptr privBn(BN_bin2bn(privateKey->data(), static_cast<int>(privateKey->size()), nullptr), BN_free);
+  BN_ptr privBn(BN_bin2bn(dataOrEmpty(privateKey), static_cast<int>(privateKey.size()), nullptr), BN_free);
   if (!privBn) {
     throw std::runtime_error("ECDH: failed to convert private key");
   }
@@ -171,7 +171,7 @@ void HybridECDH::setPrivateKey(const std::shared_ptr<ArrayBuffer>& privateKey) {
   _pkey.reset(createEcEvpPkey(_curveName.c_str(), pubOct.data(), pubOct.size(), privBn.get()));
 }
 
-std::shared_ptr<ArrayBuffer> HybridECDH::getPublicKey() {
+ArrayBuffer HybridECDH::getPublicKey() {
   if (!_pkey) {
     throw std::runtime_error("ECDH: no key set");
   }
@@ -189,14 +189,14 @@ std::shared_ptr<ArrayBuffer> HybridECDH::getPublicKey() {
   return ToNativeArrayBuffer(buf);
 }
 
-void HybridECDH::setPublicKey(const std::shared_ptr<ArrayBuffer>& publicKey) {
+void HybridECDH::setPublicKey(const ArrayBuffer& publicKey) {
   ensureInitialized();
 
   // Build EVP_PKEY directly from public key octets
-  _pkey.reset(createEcEvpPkey(_curveName.c_str(), publicKey->data(), publicKey->size()));
+  _pkey.reset(createEcEvpPkey(_curveName.c_str(), dataOrEmpty(publicKey), publicKey.size()));
 }
 
-std::shared_ptr<ArrayBuffer> HybridECDH::convertKey(const std::shared_ptr<ArrayBuffer>& key, const std::string& curve, double format) {
+ArrayBuffer HybridECDH::convertKey(const ArrayBuffer& key, const std::string& curve, double format) {
   int nid = getCurveNid(curve);
   if (nid == NID_undef) {
     throw std::runtime_error("ECDH: unknown curve: " + curve);
@@ -212,7 +212,7 @@ std::shared_ptr<ArrayBuffer> HybridECDH::convertKey(const std::shared_ptr<ArrayB
     throw std::runtime_error("ECDH: failed to create EC point");
   }
 
-  if (EC_POINT_oct2point(group.get(), point.get(), key->data(), key->size(), nullptr) != 1) {
+  if (EC_POINT_oct2point(group.get(), point.get(), dataOrEmpty(key), key.size(), nullptr) != 1) {
     throw std::runtime_error("ECDH: failed to decode public key");
   }
 

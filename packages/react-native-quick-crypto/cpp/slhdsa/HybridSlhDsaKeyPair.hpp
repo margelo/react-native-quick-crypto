@@ -4,30 +4,29 @@
 #include <openssl/evp.h>
 #include <string>
 
-#include "HybridSlhDsaKeyPairSpec.hpp"
+#include <QuickCrypto/HybridSlhDsaKeyPairSpec.hpp>
 
 namespace margelo::nitro::crypto {
 
 class HybridSlhDsaKeyPair : public HybridSlhDsaKeyPairSpec {
  public:
-  HybridSlhDsaKeyPair() : HybridObject(TAG) {}
+  HybridSlhDsaKeyPair() = default;
   ~HybridSlhDsaKeyPair() override = default;
 
-  std::shared_ptr<Promise<void>> generateKeyPair(double publicFormat, double publicType, double privateFormat, double privateType) override;
+  Promise<void> generateKeyPair(double publicFormat, double publicType, double privateFormat, double privateType) override;
 
   void generateKeyPairSync(double publicFormat, double publicType, double privateFormat, double privateType) override;
 
-  std::shared_ptr<ArrayBuffer> getPublicKey() override;
-  std::shared_ptr<ArrayBuffer> getPrivateKey() override;
+  ArrayBuffer getPublicKey() override;
+  ArrayBuffer getPrivateKey() override;
 
-  std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>> sign(const std::shared_ptr<ArrayBuffer>& message) override;
+  Promise<ArrayBuffer> sign(const ArrayBuffer& message) override;
 
-  std::shared_ptr<ArrayBuffer> signSync(const std::shared_ptr<ArrayBuffer>& message) override;
+  ArrayBuffer signSync(const ArrayBuffer& message) override;
 
-  std::shared_ptr<Promise<bool>> verify(const std::shared_ptr<ArrayBuffer>& signature,
-                                        const std::shared_ptr<ArrayBuffer>& message) override;
+  Promise<bool> verify(const ArrayBuffer& signature, const ArrayBuffer& message) override;
 
-  bool verifySync(const std::shared_ptr<ArrayBuffer>& signature, const std::shared_ptr<ArrayBuffer>& message) override;
+  bool verifySync(const ArrayBuffer& signature, const ArrayBuffer& message) override;
 
   void setVariant(const std::string& variant) override;
 

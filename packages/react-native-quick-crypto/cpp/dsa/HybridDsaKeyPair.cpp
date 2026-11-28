@@ -21,7 +21,7 @@ void HybridDsaKeyPair::setDivisorLength(double divisorLength) {
   divisorLength_ = static_cast<int>(divisorLength);
 }
 
-std::shared_ptr<Promise<void>> HybridDsaKeyPair::generateKeyPair() {
+Promise<void> HybridDsaKeyPair::generateKeyPair() {
   return Promise<void>::async([this]() { this->generateKeyPairSync(); });
 }
 
@@ -79,7 +79,7 @@ void HybridDsaKeyPair::generateKeyPairSync() {
   pkey_.reset(raw_pkey);
 }
 
-std::shared_ptr<ArrayBuffer> HybridDsaKeyPair::getPublicKey() {
+ArrayBuffer HybridDsaKeyPair::getPublicKey() {
   if (!pkey_) {
     throw std::runtime_error("DSA: no key pair generated");
   }
@@ -102,7 +102,7 @@ std::shared_ptr<ArrayBuffer> HybridDsaKeyPair::getPublicKey() {
   return ToNativeArrayBuffer(derData);
 }
 
-std::shared_ptr<ArrayBuffer> HybridDsaKeyPair::getPrivateKey() {
+ArrayBuffer HybridDsaKeyPair::getPrivateKey() {
   if (!pkey_) {
     throw std::runtime_error("DSA: no key pair generated");
   }

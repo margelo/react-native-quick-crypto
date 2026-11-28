@@ -26,11 +26,9 @@
 #include "HybridEcKeyPair.hpp"
 #include "QuickCryptoUtils.hpp"
 
-using margelo::nitro::NativeArrayBuffer;
-
 namespace margelo::nitro::crypto {
 
-std::shared_ptr<Promise<void>> HybridEcKeyPair::generateKeyPair() {
+Promise<void> HybridEcKeyPair::generateKeyPair() {
   return Promise<void>::async([this]() { this->generateKeyPairSync(); });
 }
 
@@ -105,9 +103,8 @@ void HybridEcKeyPair::generateKeyPairSync() {
   this->pkey_.reset(raw_pkey);
 }
 
-KeyObject HybridEcKeyPair::importKey(const std::string& format, const std::shared_ptr<ArrayBuffer>& keyData,
-                                     const std::string& /* algorithm */, bool /* extractable */,
-                                     const std::vector<std::string>& /* keyUsages */) {
+KeyObject HybridEcKeyPair::importKey(const std::string& format, const ArrayBuffer& keyData, const std::string& /* algorithm */,
+                                     bool /* extractable */, const std::vector<std::string>& /* keyUsages */) {
   // Clean up any existing key
   this->pkey_.reset();
   // Reset curve state to avoid interference between different uses
@@ -118,18 +115,18 @@ KeyObject HybridEcKeyPair::importKey(const std::string& format, const std::share
     throw std::runtime_error("Only DER format is supported for key import");
   }
 
-  const unsigned char* keyPtr = static_cast<const unsigned char*>(keyData->data());
-  size_t keyLen = keyData->size();
+  const unsigned char* keyPtr = static_cast<const unsigned char*>(dataOrEmpty(keyData));
+  size_t keyLen = keyData.size();
 
   // Try to import as public key first (SPKI format)
   EVP_PKEY* pkey = d2i_PUBKEY(nullptr, &keyPtr, keyLen);
 
   if (!pkey) {
     // Reset pointer and try as private key (PKCS8 format)
-    keyPtr = static_cast<const unsigned char*>(keyData->data());
+    keyPtr = static_cast<const unsigned char*>(dataOrEmpty(keyData));
 
     // Try PKCS8 format for private keys
-    BIO* pkcs8_bio = BIO_new_mem_buf(keyData->data(), static_cast<int>(keyData->size()));
+    BIO* pkcs8_bio = BIO_new_mem_buf(dataOrEmpty(keyData), static_cast<int>(keyData.size()));
     if (pkcs8_bio) {
       PKCS8_PRIV_KEY_INFO* p8inf = d2i_PKCS8_PRIV_KEY_INFO_bio(pkcs8_bio, nullptr);
       if (p8inf != nullptr) {
@@ -138,7 +135,7 @@ KeyObject HybridEcKeyPair::importKey(const std::string& format, const std::share
         BIO_free(pkcs8_bio);
         if (pkcs8_pkey != nullptr) {
           this->pkey_.reset(pkcs8_pkey);
-          KeyObject keyObj;
+          KeyObject keyObj(false);
           return keyObj;
         }
       }
@@ -146,13 +143,13 @@ KeyObject HybridEcKeyPair::importKey(const std::string& format, const std::share
     }
 
     // Try to parse as SPKI (public key) with BIO
-    BIO* spki_bio = BIO_new_mem_buf(keyData->data(), static_cast<int>(keyData->size()));
+    BIO* spki_bio = BIO_new_mem_buf(dataOrEmpty(keyData), static_cast<int>(keyData.size()));
     if (spki_bio) {
       EVP_PKEY* spki_pkey = d2i_PUBKEY_bio(spki_bio, nullptr);
       BIO_free(spki_bio);
       if (spki_pkey != nullptr) {
         this->pkey_.reset(spki_pkey);
-        KeyObject keyObj;
+        KeyObject keyObj(false);
         return keyObj;
       }
     }
@@ -164,11 +161,11 @@ KeyObject HybridEcKeyPair::importKey(const std::string& format, const std::share
 
   // Return a placeholder KeyObject - this would need proper implementation
   // For now, we just need the key imported into this->pkey for sign/verify
-  KeyObject keyObj;
+  KeyObject keyObj(false);
   return keyObj;
 }
 
-std::shared_ptr<ArrayBuffer> HybridEcKeyPair::exportKey(const KeyObject& key, const std::string& format) {
+ArrayBuffer HybridEcKeyPair::exportKey(const KeyObject& key, const std::string& format) {
   // Suppress unused parameter warning
   (void)key;
 
@@ -246,7 +243,7 @@ std::shared_ptr<ArrayBuffer> HybridEcKeyPair::exportKey(const KeyObject& key, co
   throw std::runtime_error("Unsupported export format: " + format);
 }
 
-std::shared_ptr<ArrayBuffer> HybridEcKeyPair::getPublicKey() {
+ArrayBuffer HybridEcKeyPair::getPublicKey() {
   this->checkKeyPair();
 
   // Export as DER format using direct OpenSSL calls
@@ -270,7 +267,7 @@ std::shared_ptr<ArrayBuffer> HybridEcKeyPair::getPublicKey() {
   return ToNativeArrayBuffer(derData);
 }
 
-std::shared_ptr<ArrayBuffer> HybridEcKeyPair::getPrivateKey() {
+ArrayBuffer HybridEcKeyPair::getPrivateKey() {
   if (!this->pkey_) {
     throw std::runtime_error("No private key available");
   }
@@ -320,7 +317,7 @@ int HybridEcKeyPair::GetCurveFromName(const char* name) {
   return nid;
 }
 
-std::shared_ptr<ArrayBuffer> HybridEcKeyPair::sign(const std::shared_ptr<ArrayBuffer>& data, const std::string& hashAlgorithm) {
+ArrayBuffer HybridEcKeyPair::sign(const ArrayBuffer& data, const std::string& hashAlgorithm) {
   this->checkKeyPair();
 
   // Get the hash algorithm EVP_MD
@@ -349,7 +346,7 @@ std::shared_ptr<ArrayBuffer> HybridEcKeyPair::sign(const std::shared_ptr<ArrayBu
   }
 
   // Update with data
-  if (EVP_DigestSignUpdate(md_ctx.get(), data->data(), data->size()) <= 0) {
+  if (EVP_DigestSignUpdate(md_ctx.get(), dataOrEmpty(data), data.size()) <= 0) {
     throw std::runtime_error("Failed to update ECDSA signing with data");
   }
 
@@ -381,11 +378,10 @@ std::shared_ptr<ArrayBuffer> HybridEcKeyPair::sign(const std::shared_ptr<ArrayBu
     throw std::runtime_error("Failed to convert ECDSA signature from DER to P1363 format");
   }
   uint8_t* raw_ptr = p1363_buf.get();
-  return std::make_shared<NativeArrayBuffer>(p1363_buf.release(), 2 * n, [raw_ptr]() { delete[] raw_ptr; });
+  return ArrayBuffer::wrap(p1363_buf.release(), 2 * n, [raw_ptr]() { delete[] raw_ptr; });
 }
 
-bool HybridEcKeyPair::verify(const std::shared_ptr<ArrayBuffer>& data, const std::shared_ptr<ArrayBuffer>& signature,
-                             const std::string& hashAlgorithm) {
+bool HybridEcKeyPair::verify(const ArrayBuffer& data, const ArrayBuffer& signature, const std::string& hashAlgorithm) {
   this->checkKeyPair();
 
   // Get the hash algorithm EVP_MD
@@ -414,7 +410,7 @@ bool HybridEcKeyPair::verify(const std::shared_ptr<ArrayBuffer>& data, const std
   }
 
   // Update with data
-  if (EVP_DigestVerifyUpdate(md_ctx.get(), data->data(), data->size()) <= 0) {
+  if (EVP_DigestVerifyUpdate(md_ctx.get(), dataOrEmpty(data), data.size()) <= 0) {
     throw std::runtime_error("Failed to update ECDSA verification with data");
   }
 
@@ -424,8 +420,8 @@ bool HybridEcKeyPair::verify(const std::shared_ptr<ArrayBuffer>& data, const std
   // passed through unchanged. This matches what every other ECDSA verify
   // wrapper (Node's, ncrypto's) does and is robust because well-formed DER
   // ECDSA signatures are never exactly 2*n bytes for the curves we support.
-  const unsigned char* sig_data = static_cast<const unsigned char*>(signature->data());
-  size_t sig_len = signature->size();
+  const unsigned char* sig_data = static_cast<const unsigned char*>(dataOrEmpty(signature));
+  size_t sig_len = signature.size();
   std::unique_ptr<uint8_t[]> der_sig_buf;
 
   unsigned int n = getBytesOfRS(this->pkey_.get());

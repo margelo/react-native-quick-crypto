@@ -27,8 +27,7 @@ void HybridMlKemKeyPair::setVariant(const std::string& variant) {
   variant_ = variant;
 }
 
-std::shared_ptr<Promise<void>> HybridMlKemKeyPair::generateKeyPair(double publicFormat, double publicType, double privateFormat,
-                                                                   double privateType) {
+Promise<void> HybridMlKemKeyPair::generateKeyPair(double publicFormat, double publicType, double privateFormat, double privateType) {
   auto self = this->shared_cast<HybridMlKemKeyPair>();
   return Promise<void>::async([self, publicFormat, publicType, privateFormat, privateType]() {
     self->generateKeyPairSync(publicFormat, publicType, privateFormat, privateType);
@@ -70,7 +69,7 @@ void HybridMlKemKeyPair::generateKeyPairSync(double publicFormat, double publicT
 #endif
 }
 
-std::shared_ptr<ArrayBuffer> HybridMlKemKeyPair::getPublicKey() {
+ArrayBuffer HybridMlKemKeyPair::getPublicKey() {
 #if !RNQC_HAS_ML_KEM
   throw std::runtime_error("ML-KEM requires OpenSSL 3.5+");
 #else
@@ -103,11 +102,11 @@ std::shared_ptr<ArrayBuffer> HybridMlKemKeyPair::getPublicKey() {
   BIO_free(bio);
 
   uint8_t* raw_ptr = buf.get();
-  return std::make_shared<NativeArrayBuffer>(buf.release(), len, [raw_ptr]() { delete[] raw_ptr; });
+  return ArrayBuffer::wrap(buf.release(), len, [raw_ptr]() { delete[] raw_ptr; });
 #endif
 }
 
-std::shared_ptr<ArrayBuffer> HybridMlKemKeyPair::getPrivateKey() {
+ArrayBuffer HybridMlKemKeyPair::getPrivateKey() {
 #if !RNQC_HAS_ML_KEM
   throw std::runtime_error("ML-KEM requires OpenSSL 3.5+");
 #else
@@ -142,11 +141,11 @@ std::shared_ptr<ArrayBuffer> HybridMlKemKeyPair::getPrivateKey() {
   BIO_free(bio);
 
   uint8_t* raw_ptr = buf.get();
-  return std::make_shared<NativeArrayBuffer>(buf.release(), len, [raw_ptr]() { delete[] raw_ptr; });
+  return ArrayBuffer::wrap(buf.release(), len, [raw_ptr]() { delete[] raw_ptr; });
 #endif
 }
 
-void HybridMlKemKeyPair::setPublicKey(const std::shared_ptr<ArrayBuffer>& keyData, double format, double type) {
+void HybridMlKemKeyPair::setPublicKey(const ArrayBuffer& keyData, double format, double type) {
 #if !RNQC_HAS_ML_KEM
   throw std::runtime_error("ML-KEM requires OpenSSL 3.5+");
 #else
@@ -159,7 +158,7 @@ void HybridMlKemKeyPair::setPublicKey(const std::shared_ptr<ArrayBuffer>& keyDat
   publicFormat_ = static_cast<int>(format);
   publicType_ = static_cast<int>(type);
 
-  BIO* bio = BIO_new_mem_buf(keyData->data(), static_cast<int>(keyData->size()));
+  BIO* bio = BIO_new_mem_buf(dataOrEmpty(keyData), static_cast<int>(keyData.size()));
   if (!bio) {
     throw std::runtime_error("Failed to create BIO for public key import");
   }
@@ -181,7 +180,7 @@ void HybridMlKemKeyPair::setPublicKey(const std::shared_ptr<ArrayBuffer>& keyDat
 #endif
 }
 
-void HybridMlKemKeyPair::setPrivateKey(const std::shared_ptr<ArrayBuffer>& keyData, double format, double type) {
+void HybridMlKemKeyPair::setPrivateKey(const ArrayBuffer& keyData, double format, double type) {
 #if !RNQC_HAS_ML_KEM
   throw std::runtime_error("ML-KEM requires OpenSSL 3.5+");
 #else
@@ -194,7 +193,7 @@ void HybridMlKemKeyPair::setPrivateKey(const std::shared_ptr<ArrayBuffer>& keyDa
   privateFormat_ = static_cast<int>(format);
   privateType_ = static_cast<int>(type);
 
-  BIO* bio = BIO_new_mem_buf(keyData->data(), static_cast<int>(keyData->size()));
+  BIO* bio = BIO_new_mem_buf(dataOrEmpty(keyData), static_cast<int>(keyData.size()));
   if (!bio) {
     throw std::runtime_error("Failed to create BIO for private key import");
   }
@@ -216,12 +215,12 @@ void HybridMlKemKeyPair::setPrivateKey(const std::shared_ptr<ArrayBuffer>& keyDa
 #endif
 }
 
-std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>> HybridMlKemKeyPair::encapsulate() {
+Promise<ArrayBuffer> HybridMlKemKeyPair::encapsulate() {
   auto self = this->shared_cast<HybridMlKemKeyPair>();
-  return Promise<std::shared_ptr<ArrayBuffer>>::async([self]() { return self->encapsulateSync(); });
+  return Promise<ArrayBuffer>::async([self]() { return self->encapsulateSync(); });
 }
 
-std::shared_ptr<ArrayBuffer> HybridMlKemKeyPair::encapsulateSync() {
+ArrayBuffer HybridMlKemKeyPair::encapsulateSync() {
 #if !RNQC_HAS_ML_KEM
   throw std::runtime_error("ML-KEM requires OpenSSL 3.5+");
 #else
@@ -261,17 +260,17 @@ std::shared_ptr<ArrayBuffer> HybridMlKemKeyPair::encapsulateSync() {
   }
 
   uint8_t* raw_ptr = out.get();
-  return std::make_shared<NativeArrayBuffer>(out.release(), total_size, [raw_ptr]() { delete[] raw_ptr; });
+  return ArrayBuffer::wrap(out.release(), total_size, [raw_ptr]() { delete[] raw_ptr; });
 #endif
 }
 
-std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>> HybridMlKemKeyPair::decapsulate(const std::shared_ptr<ArrayBuffer>& ciphertext) {
+Promise<ArrayBuffer> HybridMlKemKeyPair::decapsulate(const ArrayBuffer& ciphertext) {
   auto nativeCiphertext = ToNativeArrayBuffer(ciphertext);
   auto self = this->shared_cast<HybridMlKemKeyPair>();
-  return Promise<std::shared_ptr<ArrayBuffer>>::async([self, nativeCiphertext]() { return self->decapsulateSync(nativeCiphertext); });
+  return Promise<ArrayBuffer>::async([self, nativeCiphertext]() { return self->decapsulateSync(nativeCiphertext); });
 }
 
-std::shared_ptr<ArrayBuffer> HybridMlKemKeyPair::decapsulateSync(const std::shared_ptr<ArrayBuffer>& ciphertext) {
+ArrayBuffer HybridMlKemKeyPair::decapsulateSync(const ArrayBuffer& ciphertext) {
 #if !RNQC_HAS_ML_KEM
   throw std::runtime_error("ML-KEM requires OpenSSL 3.5+");
 #else
@@ -287,8 +286,8 @@ std::shared_ptr<ArrayBuffer> HybridMlKemKeyPair::decapsulateSync(const std::shar
     throw std::runtime_error("Failed to initialize decapsulation: " + getOpenSSLError());
   }
 
-  const uint8_t* ct_data = ciphertext->data();
-  size_t ct_size = ciphertext->size();
+  const uint8_t* ct_data = dataOrEmpty(ciphertext);
+  size_t ct_size = ciphertext.size();
 
   size_t sk_len = 0;
   if (EVP_PKEY_decapsulate(ctx.get(), nullptr, &sk_len, ct_data, ct_size) <= 0) {
@@ -302,7 +301,7 @@ std::shared_ptr<ArrayBuffer> HybridMlKemKeyPair::decapsulateSync(const std::shar
   }
 
   uint8_t* raw_ptr = sk_buf.get();
-  return std::make_shared<NativeArrayBuffer>(sk_buf.release(), sk_len, [raw_ptr]() { delete[] raw_ptr; });
+  return ArrayBuffer::wrap(sk_buf.release(), sk_len, [raw_ptr]() { delete[] raw_ptr; });
 #endif
 }
 
