@@ -10,9 +10,9 @@ Outcome: the shared JS entry imports no React Native module, an RN entry install
 - [x] Phase 2: Android RN library cleanup (Kotlin package, Gradle, CMake).
 - [x] Phase 3: iOS autolinking metadata (`react-native.config.js`, `swiftpmConfig`).
 - [x] Phase 4: bare-host documentation.
-- [ ] Qualification: tsc, lint, format, Jest, Android example build and launch.
+- [x] Qualification: tsc, lint, format, Jest, Android example build and launch.
 - [x] Independent review (Opus).
-- [ ] Move plan to `plans/done/`, deliver PR against `next`.
+- [x] Move plan to `plans/done/`, deliver PR against `next`.
 
 ## Decisions
 
@@ -45,6 +45,8 @@ From #1100 and the issue: one package, no rename; nitrogen `bare`; Nitro peers o
 
 - macOS, Android emulator API 36 arm64 (runner-owned, isolated Metro), 5bd8a696: `bun run e2e:android` built, installed and ran the example: 2210/2211 passed; the one failure, SLH-DSA raw private key validation, was `NativeKeyObjectHandle` undefined at runtime (review finding 1). Artifacts: `example/build/e2e/android/2026-11-28T23-16-49-337Z-1876/`.
 - Independent review (Opus) at 5bd8a696: fixed `NativeKeyObjectHandle` runtime export, RN default `install`, nested `react-native` condition with `index.rn.d.ts` types, bare-host doc accuracy (Android load, Buffer alias, polyfills), plan accuracy; added `base64-js`. Skipped: required `nitro-core` peer (issue specifies optional).
+- macOS, 2dde0605: root `bun tsc`, `bun lint`, package Jest (3 suites, 19 tests), `cd docs && bun run types:check` passed; pre-commit hook (lint-staged, clang-format, tsc, bob prepare) passed.
+- macOS, Android emulator API 36 arm64 (runner-owned, isolated Metro), 2dde0605: `bun run e2e:android` passed 42 suites, 2211 tests, 0 failures, with the example's decorators `parserOpts` removed. Artifacts: `example/build/e2e/android/2026-11-28T23-24-08-781Z-29697/`.
 
 ## Unverified
 
