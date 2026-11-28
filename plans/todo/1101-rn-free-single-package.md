@@ -7,7 +7,7 @@ Outcome: the shared JS entry imports no React Native module, an RN entry install
 ## Live tracker
 
 - [x] Phase 1: shared JS without React Native, RN entry, `exports`.
-- [ ] Phase 2: Android RN library cleanup (Kotlin package, Gradle, CMake).
+- [x] Phase 2: Android RN library cleanup (Kotlin package, Gradle, CMake).
 - [x] Phase 3: iOS autolinking metadata (`react-native.config.js`, `swiftpmConfig`).
 - [ ] Phase 4: bare-host documentation.
 - [ ] Qualification: tsc, lint, format, Jest, Android example build and launch.
@@ -32,14 +32,19 @@ From #1100 and the issue: one package, no rename; nitrogen `bare`; Nitro peers o
 - The example's SLH-DSA test deep import of `src/specs/keyObjectHandle.nitro` is replaced by a named export `NativeKeyObjectHandle` from the entry (the existing `KeyObjectHandle` name is already a type).
 - The example's decorators `parserOpts` is left in place: Metro behavior with the new exports map was not run, and with the `source` condition absent Metro should use built `lib/`, so it is likely droppable. Verify in the example build, then drop. Contributors now need `bun prepare` for JS changes to reach the example.
 - `react-native` peer is `>=0.88.0` and optional, with `react` and `react-native-quick-base64` optional too.
+- Android package class keeps FQCN `com.margelo.nitro.quickcrypto.QuickCryptoPackage` (Kotlin, `BaseReactPackage`, calls `QuickCryptoOnLoad.initializeNative()` from a companion init), so RN CLI autolinking and `react-native.config.js` need no change; `internal` is module-scoped, so it imports from `com.margelo.nitro.crypto`.
+- `android/settings.gradle` removed (dead for a library). Gradle applies `com.facebook.react` unconditionally, uses `react-android`, drops `IS_NEW_ARCHITECTURE_ENABLED`, and takes the Kotlin classpath version from the host root `kotlinVersion` or `QuickCrypto_kotlinVersion` (2.2.0). Fallback SDK/NDK match the example (SDK 36, min 24, NDK 28.2.13676358).
+- CMake drops the direct `ReactAndroid::*` links; the `nitro-core::NitroModules` shim already links `ReactAndroid::jsi` and `ReactAndroid::reactnative`.
 
 ## Evidence
 
 - macOS, 217c9cb5: read-only Fable recon verified the state above.
 - macOS, this commit: `bun --filter=react-native-quick-crypto prepare` exit 0 (lib/module/index.rn.js, lib/commonjs/index.js, lib/typescript/index.rn.d.ts emitted); root `bun tsc`, `bun lint`, `bun format` exit 0; package `bun run test` 3 suites, 19 tests pass; `bun run circular` clean; `require.resolve('react-native-quick-crypto/jest')` and root resolve from example succeed.
+- macOS, Android (arm64-v8a build), this commit: `cd example && bun run build:android` exit 0 (BUILD SUCCESSFUL, `react-native-quick-crypto:compileDebugKotlin` and `buildCMakeDebug[arm64-v8a]` ran); `llvm-nm -D --defined-only libQuickCrypto.so | grep -c -E ' (EVP_|ERR_get_error)'` = 0; `libQuickCrypto.so` packaged in the debug APK.
 
 ## Unverified
 
+- Android runtime load of `QuickCryptoPackage` (no emulator was running).
 - Metro resolution of `lib/module/index.rn.js` in the example app and removal of `parserOpts`.
 
 - Bare-host runtime load of the package (Buffer falls back to `base64-js` off RN). Settled by #1104's bare-host smoke test.
