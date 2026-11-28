@@ -34,7 +34,7 @@ Done when RNQC compiles against Nitro Modules v1 on Android (real example build)
 
 ## Evidence
 
-- Phase 1 (macOS, tree at the Phase 1 commit): `bun install`; `bun --filter="react-native-quick-crypto" specs` (nitrogen v1: Generated 30/30 HybridObjects); `bun tsc` (root, both workspaces) exit 0; `bun lint` exit 0; `bun format` exit 0; `bun --filter="react-native-quick-crypto" prepare` (tsc + bob build, commonjs/module/typescript) exit 0; `cd packages/react-native-quick-crypto && bun run test` 3 suites, 19 tests passed; `bun run circular` no cycles. Native does not compile at this commit (C++ unported).
+- Phase 1 (macOS, commit 435b2de1): `bun install`; `bun --filter="react-native-quick-crypto" specs` (nitrogen v1: Generated 30/30 HybridObjects); `bun tsc` (root, both workspaces) exit 0; `bun lint` exit 0; `bun format` exit 0; `bun --filter="react-native-quick-crypto" prepare` (tsc + bob build, commonjs/module/typescript) exit 0; `cd packages/react-native-quick-crypto && bun run test` 3 suites, 19 tests passed; `bun run circular` no cycles. Native does not compile at this commit (C++ unported).
 
 ## Unverified
 
