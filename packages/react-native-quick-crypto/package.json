@@ -32,6 +32,7 @@
     "android/build.gradle",
     "android/gradle.properties",
     "android/CMakeLists.txt",
+    "android/cmake",
     "android/src",
     "ios",
     "cpp",
