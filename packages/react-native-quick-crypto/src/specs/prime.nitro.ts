@@ -1,18 +1,27 @@
-import { type HybridObject } from 'react-native-nitro-modules';
+import { Android, Apple, type HybridObject } from 'nitro-core';
+export * from '#nitro/Prime';
 
-export interface Prime extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
-  generatePrime(
+@Apple({
+  language: 'c++',
+  implementation: { className: 'HybridPrime', include: '"HybridPrime.hpp"' },
+})
+@Android({
+  language: 'c++',
+  implementation: { className: 'HybridPrime', include: '"HybridPrime.hpp"' },
+})
+export declare class Prime extends HybridObject {
+  static generatePrime(
     size: number,
     safe: boolean,
     add?: ArrayBuffer,
     rem?: ArrayBuffer,
   ): Promise<ArrayBuffer>;
-  generatePrimeSync(
+  static generatePrimeSync(
     size: number,
     safe: boolean,
     add?: ArrayBuffer,
     rem?: ArrayBuffer,
   ): ArrayBuffer;
-  checkPrime(candidate: ArrayBuffer, checks: number): Promise<boolean>;
-  checkPrimeSync(candidate: ArrayBuffer, checks: number): boolean;
+  static checkPrime(candidate: ArrayBuffer, checks: number): Promise<boolean>;
+  static checkPrimeSync(candidate: ArrayBuffer, checks: number): boolean;
 }

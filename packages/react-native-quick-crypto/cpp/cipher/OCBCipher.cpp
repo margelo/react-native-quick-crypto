@@ -9,7 +9,7 @@
 
 namespace margelo::nitro::crypto {
 
-void OCBCipher::init(const std::shared_ptr<ArrayBuffer>& key, const std::shared_ptr<ArrayBuffer>& iv, size_t tag_len) {
+void OCBCipher::init(const ArrayBuffer& key, const ArrayBuffer& iv, size_t tag_len) {
   HybridCipher::init(key, iv);
   auth_tag_len = tag_len;
 
@@ -22,7 +22,7 @@ void OCBCipher::init(const std::shared_ptr<ArrayBuffer>& key, const std::shared_
   }
 }
 
-std::shared_ptr<ArrayBuffer> OCBCipher::getAuthTag() {
+ArrayBuffer OCBCipher::getAuthTag() {
   checkCtx();
   if (!is_cipher) {
     throw std::runtime_error("getAuthTag can only be called during encryption.");
@@ -32,19 +32,19 @@ std::shared_ptr<ArrayBuffer> OCBCipher::getAuthTag() {
     throw std::runtime_error("Failed to get OCB auth tag");
   }
   uint8_t* raw_ptr = tag_buf.get();
-  return std::make_shared<NativeArrayBuffer>(tag_buf.release(), auth_tag_len, [raw_ptr]() { delete[] raw_ptr; });
+  return ArrayBuffer::wrap(tag_buf.release(), auth_tag_len, [raw_ptr]() { delete[] raw_ptr; });
 }
 
-bool OCBCipher::setAuthTag(const std::shared_ptr<ArrayBuffer>& tag) {
+bool OCBCipher::setAuthTag(const ArrayBuffer& tag) {
   checkCtx();
   if (is_cipher) {
     throw std::runtime_error("setAuthTag can only be called during decryption.");
   }
-  size_t tag_len = tag->size();
+  size_t tag_len = tag.size();
   if (tag_len < 8 || tag_len > 16) {
     throw std::runtime_error("Invalid OCB tag length");
   }
-  if (EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_AEAD_SET_TAG, tag_len, tag->data()) != 1) {
+  if (EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_AEAD_SET_TAG, tag_len, tag.data()) != 1) {
     throw std::runtime_error("Failed to set OCB auth tag");
   }
   auth_tag_len = tag_len;

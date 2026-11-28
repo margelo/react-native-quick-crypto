@@ -6,24 +6,24 @@
 #include <string>
 #include <vector>
 
-#include "HybridDhKeyPairSpec.hpp"
 #include "QuickCryptoUtils.hpp"
+#include <QuickCrypto/HybridDhKeyPairSpec.hpp>
 
 namespace margelo::nitro::crypto {
 
 class HybridDhKeyPair : public HybridDhKeyPairSpec {
  public:
-  HybridDhKeyPair() : HybridObject(TAG) {}
+  HybridDhKeyPair() = default;
   ~HybridDhKeyPair() override = default;
 
  public:
-  std::shared_ptr<Promise<void>> generateKeyPair() override;
+  Promise<void> generateKeyPair() override;
   void generateKeyPairSync() override;
   void setPrimeLength(double primeLength) override;
-  void setPrime(const std::shared_ptr<ArrayBuffer>& prime) override;
+  void setPrime(const ArrayBuffer& prime) override;
   void setGenerator(double generator) override;
-  std::shared_ptr<ArrayBuffer> getPublicKey() override;
-  std::shared_ptr<ArrayBuffer> getPrivateKey() override;
+  ArrayBuffer getPublicKey() override;
+  ArrayBuffer getPrivateKey() override;
 
  private:
   int primeLength_ = 0;

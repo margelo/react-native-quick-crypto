@@ -27,8 +27,8 @@ import {
   parsePrivateKeyEncoding,
   parsePublicKeyEncoding,
 } from './utils';
-import { NitroModules } from 'react-native-nitro-modules';
-import type { BinaryLike, JWK, KeyObjectHandle } from '../utils';
+import type { BinaryLike, JWK } from '../utils';
+import { KeyObjectHandle } from '../specs/keyObjectHandle.nitro';
 import {
   binaryLikeToArrayBuffer as toAB,
   isStringOrBuffer,
@@ -37,10 +37,8 @@ import {
   KeyType,
 } from '../utils';
 import { randomBytes } from '../random';
-import type {
-  SlhDsaKeyPairType,
-  SlhDsaPrivateKeyFactoryHandle,
-} from '../utils';
+import type { SlhDsaKeyPairType } from '../utils';
+import { isSlhDsaPrivateKeyFactoryHandle } from '../utils';
 import { SLH_DSA_VARIANTS } from '../slhdsa';
 
 interface KeyInputObject {
@@ -73,8 +71,7 @@ function createPublicKeyFromRaw(input: KeyInputObject): PublicKeyObject {
   if (input.asymmetricKeyType === 'ec' && !input.namedCurve) {
     throw new Error('options.namedCurve is required for EC raw key import');
   }
-  const handle =
-    NitroModules.createHybridObject<KeyObjectHandle>('KeyObjectHandle');
+  const handle = new KeyObjectHandle();
   handle.initRawPublic(
     input.asymmetricKeyType,
     toAB(input.key as BinaryLike),
@@ -112,11 +109,11 @@ export async function createPrivateKeyAsync(input: {
   } catch {
     throw new Error(error);
   }
-  const factory =
-    NitroModules.createHybridObject<SlhDsaPrivateKeyFactoryHandle>(
-      'KeyObjectHandle',
-    );
+  const factory = new KeyObjectHandle();
   try {
+    if (!isSlhDsaPrivateKeyFactoryHandle(factory)) {
+      throw new Error('SLH-DSA raw private key import is unavailable');
+    }
     const handle = await factory.importSlhDsaRawPrivateKey(variant, input.key);
     try {
       return new PrivateKeyObject(handle);
@@ -145,8 +142,7 @@ function createPrivateKeyFromRaw(input: KeyInputObject): PrivateKeyObject {
   if (input.asymmetricKeyType === 'ec' && !input.namedCurve) {
     throw new Error('options.namedCurve is required for EC raw key import');
   }
-  const handle =
-    NitroModules.createHybridObject<KeyObjectHandle>('KeyObjectHandle');
+  const handle = new KeyObjectHandle();
   if (input.format === 'raw-seed') {
     handle.initRawSeed(input.asymmetricKeyType, toAB(input.key as BinaryLike));
   } else {
@@ -260,8 +256,7 @@ function createPublicKey(key: KeyInput): PublicKeyObject {
     return createPublicKeyFromRaw(key as KeyInputObject);
   }
   if (typeof key === 'object' && 'key' in key && key.format === 'jwk') {
-    const handle =
-      NitroModules.createHybridObject<KeyObjectHandle>('KeyObjectHandle');
+    const handle = new KeyObjectHandle();
     const keyType = handle.initJwk(key.key as JWK);
     if (keyType === undefined) {
       throw new Error('Failed to import JWK');
@@ -269,8 +264,7 @@ function createPublicKey(key: KeyInput): PublicKeyObject {
     if (keyType === KeyType.PRIVATE) {
       // Extract public from private
       const exported = handle.exportKey(KFormatType.DER, KeyEncoding.SPKI);
-      const pubHandle =
-        NitroModules.createHybridObject<KeyObjectHandle>('KeyObjectHandle');
+      const pubHandle = new KeyObjectHandle();
       pubHandle.init(
         KeyType.PUBLIC,
         exported,
@@ -313,8 +307,7 @@ function createPrivateKey(key: KeyInput): PrivateKeyObject {
     return createPrivateKeyFromRaw(key as KeyInputObject);
   }
   if (typeof key === 'object' && 'key' in key && key.format === 'jwk') {
-    const handle =
-      NitroModules.createHybridObject<KeyObjectHandle>('KeyObjectHandle');
+    const handle = new KeyObjectHandle();
     const keyType = handle.initJwk(key.key as JWK);
     if (keyType === undefined || keyType !== KeyType.PRIVATE) {
       throw new Error('Failed to import private key from JWK');

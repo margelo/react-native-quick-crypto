@@ -1,5 +1,4 @@
 import { Buffer } from '@craftzdog/react-native-buffer';
-import { NitroModules } from 'react-native-nitro-modules';
 import type { BinaryLike } from './utils';
 import {
   HashContext,
@@ -9,7 +8,7 @@ import {
   normalizeHashName,
 } from './utils';
 import type { SubtleAlgorithm } from './utils';
-import type { Pbkdf2 } from './specs/pbkdf2.nitro';
+import { Pbkdf2 } from './specs/pbkdf2.nitro';
 import { promisify } from 'util';
 import type { CryptoKey } from './keys';
 
@@ -20,16 +19,6 @@ const WRONG_SALT = `Salt must be a string, a Buffer, a typed array or a DataView
 type Password = BinaryLike;
 type Salt = BinaryLike;
 type Pbkdf2Callback = (err: Error | null, derivedKey?: Buffer) => void;
-
-// to use native bits in sub-functions, use getNative(). don't call it at top-level!
-let native: Pbkdf2;
-function getNative(): Pbkdf2 {
-  if (native == null) {
-    // lazy-load the Nitro HybridObject
-    native = NitroModules.createHybridObject<Pbkdf2>('Pbkdf2');
-  }
-  return native;
-}
 
 const MAX_INT32 = 2147483647;
 
@@ -83,23 +72,20 @@ export function pbkdf2(
   const sanitizedSalt = sanitizeInput(salt, WRONG_SALT);
   const normalizedDigest = normalizeHashName(digest, HashContext.Node);
 
-  getNative();
-  native
-    .pbkdf2(
-      sanitizedPassword,
-      sanitizedSalt,
-      iterations,
-      keylen,
-      normalizedDigest,
-    )
-    .then(
-      (res: ArrayBuffer) => {
-        callback!(null, Buffer.from(res));
-      },
-      (e: Error) => {
-        callback!(e);
-      },
-    );
+  Pbkdf2.pbkdf2(
+    sanitizedPassword,
+    sanitizedSalt,
+    iterations,
+    keylen,
+    normalizedDigest,
+  ).then(
+    (res: ArrayBuffer) => {
+      callback!(null, Buffer.from(res));
+    },
+    (e: Error) => {
+      callback!(e);
+    },
+  );
 }
 
 export function pbkdf2Sync(
@@ -114,8 +100,7 @@ export function pbkdf2Sync(
   const sanitizedSalt = sanitizeInput(salt, WRONG_SALT);
 
   const algo = normalizeHashName(digest, HashContext.Node);
-  getNative();
-  const result: ArrayBuffer = native.pbkdf2Sync(
+  const result: ArrayBuffer = Pbkdf2.pbkdf2Sync(
     sanitizedPassword,
     sanitizedSalt,
     iterations,

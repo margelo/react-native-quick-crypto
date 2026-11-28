@@ -1,7 +1,22 @@
-import type { HybridObject } from 'react-native-nitro-modules';
+import { Android, Apple, type HybridObject } from 'nitro-core';
+export * from '#nitro/MlKemKeyPair';
 
-export interface MlKemKeyPair
-  extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
+@Apple({
+  language: 'c++',
+  implementation: {
+    className: 'HybridMlKemKeyPair',
+    include: '"HybridMlKemKeyPair.hpp"',
+  },
+})
+@Android({
+  language: 'c++',
+  implementation: {
+    className: 'HybridMlKemKeyPair',
+    include: '"HybridMlKemKeyPair.hpp"',
+  },
+})
+export declare class MlKemKeyPair extends HybridObject {
+  constructor();
   setVariant(variant: string): void;
 
   generateKeyPair(

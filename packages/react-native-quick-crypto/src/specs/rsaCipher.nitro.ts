@@ -1,8 +1,22 @@
-import type { HybridObject } from 'react-native-nitro-modules';
+import { Android, Apple, type HybridObject } from 'nitro-core';
+export * from '#nitro/RsaCipher';
 import type { KeyObjectHandle } from './keyObjectHandle.nitro';
 
-export interface RsaCipher
-  extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
+@Apple({
+  language: 'c++',
+  implementation: {
+    className: 'HybridRsaCipher',
+    include: '"HybridRsaCipher.hpp"',
+  },
+})
+@Android({
+  language: 'c++',
+  implementation: {
+    className: 'HybridRsaCipher',
+    include: '"HybridRsaCipher.hpp"',
+  },
+})
+export declare class RsaCipher extends HybridObject {
   /**
    * Encrypt data using RSA with specified padding
    * @param keyHandle The public key handle
@@ -12,7 +26,7 @@ export interface RsaCipher
    * @param label Optional label for OAEP
    * @returns Encrypted data
    */
-  encrypt(
+  static encrypt(
     keyHandle: KeyObjectHandle,
     data: ArrayBuffer,
     padding: number,
@@ -29,7 +43,7 @@ export interface RsaCipher
    * @param label Optional label for OAEP
    * @returns Decrypted data
    */
-  decrypt(
+  static decrypt(
     keyHandle: KeyObjectHandle,
     data: ArrayBuffer,
     padding: number,
@@ -44,7 +58,7 @@ export interface RsaCipher
    * @param padding RSA padding mode (1=PKCS1)
    * @returns Decrypted data
    */
-  publicDecrypt(
+  static publicDecrypt(
     keyHandle: KeyObjectHandle,
     data: ArrayBuffer,
     padding: number,
@@ -57,7 +71,7 @@ export interface RsaCipher
    * @param padding RSA padding mode (1=PKCS1)
    * @returns Encrypted data
    */
-  privateEncrypt(
+  static privateEncrypt(
     keyHandle: KeyObjectHandle,
     data: ArrayBuffer,
     padding: number,
@@ -72,7 +86,7 @@ export interface RsaCipher
    * @param label Optional label for OAEP
    * @returns Decrypted data
    */
-  privateDecrypt(
+  static privateDecrypt(
     keyHandle: KeyObjectHandle,
     data: ArrayBuffer,
     padding: number,

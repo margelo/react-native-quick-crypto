@@ -1,4 +1,6 @@
-import type { HybridObject } from 'react-native-nitro-modules';
+import { Android, Apple, type HybridObject } from 'nitro-core';
+export * from '#nitro/Cipher';
+export * from '#nitro/CipherFactory';
 
 type CipherArgs = {
   isCipher: boolean;
@@ -17,7 +19,15 @@ interface CipherInfo {
   ivLength?: number;
 }
 
-export interface Cipher extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
+@Apple({
+  language: 'c++',
+  implementation: { className: 'HybridCipher', include: '"HybridCipher.hpp"' },
+})
+@Android({
+  language: 'c++',
+  implementation: { className: 'HybridCipher', include: '"HybridCipher.hpp"' },
+})
+export declare class Cipher extends HybridObject {
   update(data: ArrayBuffer): ArrayBuffer;
   final(): ArrayBuffer;
   setArgs(args: CipherArgs): void;
@@ -25,15 +35,28 @@ export interface Cipher extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
   setAutoPadding(autoPad: boolean): boolean;
   setAuthTag(tag: ArrayBuffer): boolean;
   getAuthTag(): ArrayBuffer;
-  getSupportedCiphers(): string[];
-  getCipherInfo(
+  static getSupportedCiphers(): string[];
+  static getCipherInfo(
     name: string,
     keyLength?: number,
     ivLength?: number,
   ): CipherInfo | undefined;
 }
 
-export interface CipherFactory
-  extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
-  createCipher(args: CipherArgs): Cipher;
+@Apple({
+  language: 'c++',
+  implementation: {
+    className: 'HybridCipherFactory',
+    include: '"HybridCipherFactory.hpp"',
+  },
+})
+@Android({
+  language: 'c++',
+  implementation: {
+    className: 'HybridCipherFactory',
+    include: '"HybridCipherFactory.hpp"',
+  },
+})
+export declare class CipherFactory extends HybridObject {
+  static createCipher(args: CipherArgs): Cipher;
 }

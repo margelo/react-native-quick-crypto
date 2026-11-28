@@ -1,11 +1,20 @@
-import type { HybridObject } from 'react-native-nitro-modules';
+import { Android, Apple, type HybridObject } from 'nitro-core';
+export * from '#nitro/Hkdf';
 
 // RFC 5869 stage: 'full' (extract+expand), 'extract' (PRK only), or
 // 'expand' (from an existing PRK).
 export type HkdfMode = 'full' | 'extract' | 'expand';
 
-export interface Hkdf extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
-  deriveKeySync(
+@Apple({
+  language: 'c++',
+  implementation: { className: 'HybridHkdf', include: '"HybridHkdf.hpp"' },
+})
+@Android({
+  language: 'c++',
+  implementation: { className: 'HybridHkdf', include: '"HybridHkdf.hpp"' },
+})
+export declare class Hkdf extends HybridObject {
+  static deriveKeySync(
     algorithm: string,
     key: ArrayBuffer,
     salt: ArrayBuffer,
@@ -14,7 +23,7 @@ export interface Hkdf extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
     mode: HkdfMode,
   ): ArrayBuffer;
 
-  deriveKey(
+  static deriveKey(
     algorithm: string,
     key: ArrayBuffer,
     salt: ArrayBuffer,

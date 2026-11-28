@@ -1,6 +1,5 @@
-import { NitroModules } from 'react-native-nitro-modules';
 import { Buffer } from '@craftzdog/react-native-buffer';
-import type { X509CertificateHandle } from './specs/x509certificate.nitro';
+import { X509CertificateHandle } from './specs/x509certificate.nitro';
 import { PublicKeyObject, KeyObject } from './keys';
 import type { BinaryLike } from './utils';
 import { binaryLikeToArrayBuffer } from './utils';
@@ -74,9 +73,7 @@ export class X509Certificate {
   private readonly cache = new Map<string, unknown>();
 
   constructor(buffer: BinaryLike) {
-    this.handle = NitroModules.createHybridObject<X509CertificateHandle>(
-      'X509CertificateHandle',
-    );
+    this.handle = new X509CertificateHandle();
 
     // For string input, route through binaryLikeToArrayBuffer so the result
     // is a tight ArrayBuffer of just the encoded bytes. `Buffer.from(str).buffer`

@@ -15,8 +15,8 @@ std::string HybridX509Certificate::bioToString(ncrypto::BIOPointer bio) const {
   return std::string(mem->data, mem->length);
 }
 
-void HybridX509Certificate::init(const std::shared_ptr<ArrayBuffer>& buffer) {
-  ncrypto::Buffer<const unsigned char> buf{.data = reinterpret_cast<const unsigned char*>(buffer->data()), .len = buffer->size()};
+void HybridX509Certificate::init(const ArrayBuffer& buffer) {
+  ncrypto::Buffer<const unsigned char> buf{.data = dataOrEmpty(buffer), .len = buffer.size()};
   auto result = ncrypto::X509Pointer::Parse(buf);
   if (!result) {
     throw std::runtime_error("Failed to parse X509 certificate");
@@ -86,7 +86,7 @@ std::string HybridX509Certificate::fingerprint512() {
   return cert_.view().getFingerprint(ncrypto::Digest::SHA512).value_or("");
 }
 
-std::shared_ptr<ArrayBuffer> HybridX509Certificate::raw() {
+ArrayBuffer HybridX509Certificate::raw() {
   auto bio = cert_.view().toDER();
   if (!bio) {
     throw std::runtime_error("Failed to export certificate as DER");

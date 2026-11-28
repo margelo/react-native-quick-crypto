@@ -19,7 +19,7 @@ namespace margelo::nitro::crypto {
 
 class XSalsa20Cipher : public HybridCipher {
  public:
-  XSalsa20Cipher() : HybridObject(TAG) {}
+  XSalsa20Cipher() = default;
   ~XSalsa20Cipher() override {
     // Wipe key material and any cached keystream bytes before the heap is
     // returned. Without this the secret-bearing bytes persist on the heap
@@ -30,9 +30,9 @@ class XSalsa20Cipher : public HybridCipher {
     secureZero(leftover_keystream);
   }
 
-  void init(const std::shared_ptr<ArrayBuffer> cipher_key, const std::shared_ptr<ArrayBuffer> iv) override;
-  std::shared_ptr<ArrayBuffer> update(const std::shared_ptr<ArrayBuffer>& data) override;
-  std::shared_ptr<ArrayBuffer> final() override;
+  void init(const ArrayBuffer& cipher_key, const ArrayBuffer& iv) override;
+  ArrayBuffer update(const ArrayBuffer& data) override;
+  ArrayBuffer final() override;
 
  private:
   // Salsa20 (and therefore XSalsa20) processes the keystream in 64-byte blocks.

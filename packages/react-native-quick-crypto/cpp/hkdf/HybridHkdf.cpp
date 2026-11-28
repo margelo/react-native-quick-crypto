@@ -12,22 +12,20 @@
 
 namespace margelo::nitro::crypto {
 
-std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>>
-HybridHkdf::deriveKey(const std::string& algorithm, const std::shared_ptr<ArrayBuffer>& key, const std::shared_ptr<ArrayBuffer>& salt,
-                      const std::shared_ptr<ArrayBuffer>& info, double length, HkdfMode mode) {
+Promise<ArrayBuffer> HybridHkdf::deriveKey(const std::string& algorithm, const ArrayBuffer& key, const ArrayBuffer& salt,
+                                           const ArrayBuffer& info, double length, HkdfMode mode) {
   // get owned NativeArrayBuffers before passing to sync function
   auto nativeKey = ToNativeArrayBuffer(key);
   auto nativeSalt = ToNativeArrayBuffer(salt);
   auto nativeInfo = ToNativeArrayBuffer(info);
 
-  return Promise<std::shared_ptr<ArrayBuffer>>::async([this, algorithm, nativeKey, nativeSalt, nativeInfo, length, mode]() {
-    return this->deriveKeySync(algorithm, nativeKey, nativeSalt, nativeInfo, length, mode);
+  return Promise<ArrayBuffer>::async([algorithm, nativeKey, nativeSalt, nativeInfo, length, mode]() {
+    return deriveKeySync(algorithm, nativeKey, nativeSalt, nativeInfo, length, mode);
   });
 }
 
-std::shared_ptr<ArrayBuffer> HybridHkdf::deriveKeySync(const std::string& algorithm, const std::shared_ptr<ArrayBuffer>& baseKey,
-                                                       const std::shared_ptr<ArrayBuffer>& salt, const std::shared_ptr<ArrayBuffer>& info,
-                                                       double length, HkdfMode mode) {
+ArrayBuffer HybridHkdf::deriveKeySync(const std::string& algorithm, const ArrayBuffer& baseKey, const ArrayBuffer& salt,
+                                      const ArrayBuffer& info, double length, HkdfMode mode) {
   EVP_KDF* kdf = EVP_KDF_fetch(nullptr, "HKDF", nullptr);
   if (kdf == nullptr) {
     throw std::runtime_error("Failed to fetch HKDF implementation: " + std::to_string(ERR_get_error()));
@@ -67,15 +65,15 @@ std::shared_ptr<ArrayBuffer> HybridHkdf::deriveKeySync(const std::string& algori
   // pointer even when the length is 0 ("passed a null parameter"), so pass a non-null empty
   // buffer. It must stay alive through EVP_KDF_derive, which copies the parameter.
   unsigned char emptyKey = 0;
-  if (baseKey && baseKey->size() > 0) {
-    params[paramIndex++] = OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_KEY, baseKey->data(), baseKey->size());
+  if (baseKey.size() > 0) {
+    params[paramIndex++] = OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_KEY, baseKey.data(), baseKey.size());
   } else {
     params[paramIndex++] = OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_KEY, &emptyKey, 0);
   }
 
   // Salt
-  if (salt && salt->size() > 0) {
-    params[paramIndex++] = OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_SALT, salt->data(), salt->size());
+  if (salt.size() > 0) {
+    params[paramIndex++] = OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_SALT, salt.data(), salt.size());
   } else {
     // If salt is not provided, it is set to a string of HashLen zeros.
     // OpenSSL handles missing salt as default? Or do we need to pass empty?
@@ -83,8 +81,8 @@ std::shared_ptr<ArrayBuffer> HybridHkdf::deriveKeySync(const std::string& algori
   }
 
   // Info
-  if (info && info->size() > 0) {
-    params[paramIndex++] = OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_INFO, info->data(), info->size());
+  if (info.size() > 0) {
+    params[paramIndex++] = OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_INFO, info.data(), info.size());
   }
 
   params[paramIndex++] = OSSL_PARAM_construct_end();
@@ -107,8 +105,8 @@ std::shared_ptr<ArrayBuffer> HybridHkdf::deriveKeySync(const std::string& algori
 
   EVP_KDF_CTX_free(ctx);
 
-  uint8_t* raw_ptr = out_buf.get();
-  return std::make_shared<NativeArrayBuffer>(out_buf.release(), outLen, [raw_ptr]() { delete[] raw_ptr; });
+  uint8_t* raw_ptr = out_buf.release();
+  return ArrayBuffer::wrap(raw_ptr, outLen, [raw_ptr]() { delete[] raw_ptr; });
 }
 
 } // namespace margelo::nitro::crypto

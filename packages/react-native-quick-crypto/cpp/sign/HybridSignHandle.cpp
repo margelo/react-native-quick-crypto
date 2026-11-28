@@ -17,8 +17,6 @@
 
 namespace margelo::nitro::crypto {
 
-using margelo::nitro::NativeArrayBuffer;
-
 HybridSignHandle::~HybridSignHandle() {
   if (md_ctx) {
     EVP_MD_CTX_free(md_ctx);
@@ -53,18 +51,18 @@ void HybridSignHandle::init(const std::string& algorithm) {
   }
 }
 
-void HybridSignHandle::update(const std::shared_ptr<ArrayBuffer>& data) {
+void HybridSignHandle::update(const ArrayBuffer& data) {
   if (!md_ctx) {
     throw std::runtime_error("Sign not initialized");
   }
 
   // Accumulate raw data for potential one-shot signing (Ed25519/Ed448/ML-DSA)
-  const uint8_t* ptr = reinterpret_cast<const uint8_t*>(data->data());
-  data_buffer.insert(data_buffer.end(), ptr, ptr + data->size());
+  const uint8_t* ptr = dataOrEmpty(data);
+  data_buffer.insert(data_buffer.end(), ptr, ptr + data.size());
 
   // Only update digest if we have one (not needed for pure signature schemes)
   if (md != nullptr) {
-    if (EVP_DigestUpdate(md_ctx, data->data(), data->size()) <= 0) {
+    if (EVP_DigestUpdate(md_ctx, dataOrEmpty(data), data.size()) <= 0) {
       unsigned long err = ERR_get_error();
       char err_buf[256];
       ERR_error_string_n(err, err_buf, sizeof(err_buf));
@@ -112,9 +110,8 @@ static bool isOneShotVariant(EVP_PKEY* pkey) {
 using EvpMdCtxPtr = std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)>;
 using EvpPkeyCtxPtr = std::unique_ptr<EVP_PKEY_CTX, decltype(&EVP_PKEY_CTX_free)>;
 
-std::shared_ptr<ArrayBuffer> HybridSignHandle::sign(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle,
-                                                    std::optional<double> padding, std::optional<double> saltLength,
-                                                    std::optional<double> dsaEncoding) {
+ArrayBuffer HybridSignHandle::sign(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const std::optional<double>& padding,
+                                   const std::optional<double>& saltLength, const std::optional<double>& dsaEncoding) {
   if (!md_ctx) {
     throw std::runtime_error("Sign not initialized");
   }
@@ -229,13 +226,13 @@ std::shared_ptr<ArrayBuffer> HybridSignHandle::sign(const std::shared_ptr<Hybrid
       std::memset(p1363_buf.get(), 0, 2 * n);
       if (convertSignatureToP1363(sig_buf.get(), sig_len, p1363_buf.get(), n)) {
         uint8_t* raw_ptr = p1363_buf.get();
-        return std::make_shared<NativeArrayBuffer>(p1363_buf.release(), 2 * n, [raw_ptr]() { delete[] raw_ptr; });
+        return ArrayBuffer::wrap(p1363_buf.release(), 2 * n, [raw_ptr]() { delete[] raw_ptr; });
       }
     }
   }
 
   uint8_t* raw_ptr = sig_buf.get();
-  return std::make_shared<NativeArrayBuffer>(sig_buf.release(), sig_len, [raw_ptr]() { delete[] raw_ptr; });
+  return ArrayBuffer::wrap(sig_buf.release(), sig_len, [raw_ptr]() { delete[] raw_ptr; });
 }
 
 } // namespace margelo::nitro::crypto

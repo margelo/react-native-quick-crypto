@@ -1,7 +1,16 @@
-import type { HybridObject } from 'react-native-nitro-modules';
+import { Android, Apple, type HybridObject } from 'nitro-core';
+export * from '#nitro/Scrypt';
 
-export interface Scrypt extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
-  deriveKey(
+@Apple({
+  language: 'c++',
+  implementation: { className: 'HybridScrypt', include: '"HybridScrypt.hpp"' },
+})
+@Android({
+  language: 'c++',
+  implementation: { className: 'HybridScrypt', include: '"HybridScrypt.hpp"' },
+})
+export declare class Scrypt extends HybridObject {
+  static deriveKey(
     password: ArrayBuffer,
     salt: ArrayBuffer,
     N: number,
@@ -11,7 +20,7 @@ export interface Scrypt extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
     keylen: number,
   ): Promise<ArrayBuffer>;
 
-  deriveKeySync(
+  static deriveKeySync(
     password: ArrayBuffer,
     salt: ArrayBuffer,
     N: number,

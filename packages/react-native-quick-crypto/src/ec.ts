@@ -1,6 +1,5 @@
-import { NitroModules } from 'react-native-nitro-modules';
-import type { EcKeyPair } from './specs/ecKeyPair.nitro';
-import type { KeyObjectHandle } from './specs/keyObjectHandle.nitro';
+import { EcKeyPair } from './specs/ecKeyPair.nitro';
+import { KeyObjectHandle } from './specs/keyObjectHandle.nitro';
 import {
   CryptoKey,
   KeyObject,
@@ -36,15 +35,8 @@ import { Buffer } from '@craftzdog/react-native-buffer';
 import { ECDH } from './ecdh';
 
 class EcUtils {
-  private static _native: EcKeyPair | undefined;
-  private static get native(): EcKeyPair {
-    if (!this._native) {
-      this._native = NitroModules.createHybridObject<EcKeyPair>('EcKeyPair');
-    }
-    return this._native;
-  }
   public static getSupportedCurves(): string[] {
-    return this.native.getSupportedCurves();
+    return EcKeyPair.getSupportedCurves();
   }
 }
 
@@ -56,7 +48,7 @@ export class Ec {
   native: EcKeyPair;
 
   constructor(curve: string) {
-    this.native = NitroModules.createHybridObject<EcKeyPair>('EcKeyPair');
+    this.native = new EcKeyPair();
     this.native.setCurve(curve);
   }
 
@@ -150,8 +142,7 @@ export function ecImportKey(
       );
     }
 
-    const handle =
-      NitroModules.createHybridObject<KeyObjectHandle>('KeyObjectHandle');
+    const handle = new KeyObjectHandle();
     let keyType: number | undefined;
     try {
       keyType = handle.initJwk(jwk, namedCurve as NamedCurve);
@@ -213,8 +204,7 @@ export function ecImportKey(
 
   if (format === 'raw') {
     // Raw format is only for public keys - use specialized EC raw import
-    const handle =
-      NitroModules.createHybridObject<KeyObjectHandle>('KeyObjectHandle');
+    const handle = new KeyObjectHandle();
     const curveAlias =
       kNamedCurveAliases[namedCurve as keyof typeof kNamedCurveAliases];
     // Only throw if initialization explicitly fails

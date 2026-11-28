@@ -3,45 +3,38 @@
 #include <openssl/evp.h>
 #include <string>
 
-#include "HybridEdKeyPairSpec.hpp"
 #include "QuickCryptoUtils.hpp"
+#include <QuickCrypto/HybridEdKeyPairSpec.hpp>
 
 namespace margelo::nitro::crypto {
 
 class HybridEdKeyPair : public HybridEdKeyPairSpec {
  public:
-  HybridEdKeyPair() : HybridObject(TAG) {}
+  HybridEdKeyPair() = default;
   ~HybridEdKeyPair() override = default;
 
  public:
   // Methods
-  std::shared_ptr<ArrayBuffer> diffieHellman(const std::shared_ptr<ArrayBuffer>& privateKey,
-                                             const std::shared_ptr<ArrayBuffer>& publicKey) override;
+  ArrayBuffer diffieHellman(const ArrayBuffer& privateKey, const ArrayBuffer& publicKey) override;
 
-  std::shared_ptr<Promise<void>> generateKeyPair(double publicFormat, double publicType, double privateFormat, double privateType,
-                                                 const std::optional<std::string>& cipher,
-                                                 const std::optional<std::shared_ptr<ArrayBuffer>>& passphrase) override;
+  Promise<void> generateKeyPair(double publicFormat, double publicType, double privateFormat, double privateType,
+                                const std::optional<std::string>& cipher, const std::optional<ArrayBuffer>& passphrase) override;
 
   void generateKeyPairSync(double publicFormat, double publicType, double privateFormat, double privateType,
-                           const std::optional<std::string>& cipher,
-                           const std::optional<std::shared_ptr<ArrayBuffer>>& passphrase) override;
+                           const std::optional<std::string>& cipher, const std::optional<ArrayBuffer>& passphrase) override;
 
-  std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>> sign(const std::shared_ptr<ArrayBuffer>& message,
-                                                              const std::optional<std::shared_ptr<ArrayBuffer>>& key) override;
+  Promise<ArrayBuffer> sign(const ArrayBuffer& message, const std::optional<ArrayBuffer>& key) override;
 
-  std::shared_ptr<ArrayBuffer> signSync(const std::shared_ptr<ArrayBuffer>& message,
-                                        const std::optional<std::shared_ptr<ArrayBuffer>>& key) override;
+  ArrayBuffer signSync(const ArrayBuffer& message, const std::optional<ArrayBuffer>& key) override;
 
-  std::shared_ptr<Promise<bool>> verify(const std::shared_ptr<ArrayBuffer>& signature, const std::shared_ptr<ArrayBuffer>& message,
-                                        const std::optional<std::shared_ptr<ArrayBuffer>>& key) override;
+  Promise<bool> verify(const ArrayBuffer& signature, const ArrayBuffer& message, const std::optional<ArrayBuffer>& key) override;
 
-  bool verifySync(const std::shared_ptr<ArrayBuffer>& signature, const std::shared_ptr<ArrayBuffer>& message,
-                  const std::optional<std::shared_ptr<ArrayBuffer>>& key) override;
+  bool verifySync(const ArrayBuffer& signature, const ArrayBuffer& message, const std::optional<ArrayBuffer>& key) override;
 
  protected:
-  std::shared_ptr<ArrayBuffer> getPublicKey() override;
+  ArrayBuffer getPublicKey() override;
 
-  std::shared_ptr<ArrayBuffer> getPrivateKey() override;
+  ArrayBuffer getPrivateKey() override;
 
   void checkKeyPair();
 
@@ -60,8 +53,8 @@ class HybridEdKeyPair : public HybridEdKeyPairSpec {
   int privateFormat_ = -1;
   int privateType_ = -1;
 
-  EVP_PKEY_ptr importPublicKey(const std::optional<std::shared_ptr<ArrayBuffer>>& key);
-  EVP_PKEY_ptr importPrivateKey(const std::optional<std::shared_ptr<ArrayBuffer>>& key);
+  EVP_PKEY_ptr importPublicKey(const std::optional<ArrayBuffer>& key);
+  EVP_PKEY_ptr importPrivateKey(const std::optional<ArrayBuffer>& key);
 };
 
 } // namespace margelo::nitro::crypto

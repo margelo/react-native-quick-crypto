@@ -1,7 +1,6 @@
-import { NitroModules } from 'react-native-nitro-modules';
 import { Buffer } from '@craftzdog/react-native-buffer';
 import { KeyObject, PublicKeyObject, PrivateKeyObject } from './keys/classes';
-import type { DhKeyPair } from './specs/dhKeyPair.nitro';
+import { DhKeyPair } from './specs/dhKeyPair.nitro';
 import type { GenerateKeyPairOptions, KeyPairGenConfig } from './utils/types';
 import { KFormatType, KeyEncoding } from './utils';
 import { DH_GROUPS } from './dh-groups';
@@ -10,7 +9,7 @@ export class DhKeyPairGen {
   native: DhKeyPair;
 
   constructor(options: GenerateKeyPairOptions) {
-    this.native = NitroModules.createHybridObject<DhKeyPair>('DhKeyPair');
+    this.native = new DhKeyPair();
 
     const { groupName, prime, primeLength, generator } = options;
 

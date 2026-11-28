@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "HybridECDHSpec.hpp"
+#include <QuickCrypto/HybridECDHSpec.hpp>
 
 namespace margelo::nitro::crypto {
 
@@ -18,17 +18,17 @@ using EC_GROUP_ptr = std::unique_ptr<EC_GROUP, decltype(&EC_GROUP_free)>;
 
 class HybridECDH : public HybridECDHSpec {
  public:
-  HybridECDH() : HybridObject("ECDH"), _pkey(nullptr, EVP_PKEY_free), _group(nullptr, EC_GROUP_free) {}
+  HybridECDH() : _pkey(nullptr, EVP_PKEY_free), _group(nullptr, EC_GROUP_free) {}
   virtual ~HybridECDH() = default;
 
   void init(const std::string& curveName) override;
-  std::shared_ptr<ArrayBuffer> generateKeys() override;
-  std::shared_ptr<ArrayBuffer> computeSecret(const std::shared_ptr<ArrayBuffer>& otherPublicKey) override;
-  std::shared_ptr<ArrayBuffer> getPrivateKey() override;
-  void setPrivateKey(const std::shared_ptr<ArrayBuffer>& privateKey) override;
-  std::shared_ptr<ArrayBuffer> getPublicKey() override;
-  void setPublicKey(const std::shared_ptr<ArrayBuffer>& publicKey) override;
-  std::shared_ptr<ArrayBuffer> convertKey(const std::shared_ptr<ArrayBuffer>& key, const std::string& curve, double format) override;
+  ArrayBuffer generateKeys() override;
+  ArrayBuffer computeSecret(const ArrayBuffer& otherPublicKey) override;
+  ArrayBuffer getPrivateKey() override;
+  void setPrivateKey(const ArrayBuffer& privateKey) override;
+  ArrayBuffer getPublicKey() override;
+  void setPublicKey(const ArrayBuffer& publicKey) override;
+  static ArrayBuffer convertKey(const ArrayBuffer& key, const std::string& curve, double format);
 
  private:
   EVP_PKEY_ptr _pkey;

@@ -1,6 +1,5 @@
-import { NitroModules } from 'react-native-nitro-modules';
 import { Buffer } from '@craftzdog/react-native-buffer';
-import type { Blake3 as NativeBlake3 } from './specs/blake3.nitro';
+import { Blake3 as NativeBlake3 } from './specs/blake3.nitro';
 import type { BinaryLike, Encoding } from './utils';
 import { binaryLikeToArrayBuffer, ab2str } from './utils';
 import { toArrayBuffer } from './utils/conversion';
@@ -21,7 +20,7 @@ export class Blake3 {
   private contextData?: string;
 
   constructor(opts?: Blake3Options) {
-    this.native = NitroModules.createHybridObject<NativeBlake3>('Blake3');
+    this.native = new NativeBlake3();
 
     if (opts?.key && opts?.context) {
       throw new Error(
@@ -97,9 +96,7 @@ export class Blake3 {
   }
 
   static getVersion(): string {
-    const native = NitroModules.createHybridObject<NativeBlake3>('Blake3');
-    native.initHash();
-    return native.getVersion();
+    return NativeBlake3.getVersion();
   }
 }
 

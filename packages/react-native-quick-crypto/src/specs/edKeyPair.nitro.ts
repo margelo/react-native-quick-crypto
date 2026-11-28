@@ -1,7 +1,22 @@
-import type { HybridObject } from 'react-native-nitro-modules';
+import { Android, Apple, type HybridObject } from 'nitro-core';
+export * from '#nitro/EdKeyPair';
 
-export interface EdKeyPair
-  extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
+@Apple({
+  language: 'c++',
+  implementation: {
+    className: 'HybridEdKeyPair',
+    include: '"HybridEdKeyPair.hpp"',
+  },
+})
+@Android({
+  language: 'c++',
+  implementation: {
+    className: 'HybridEdKeyPair',
+    include: '"HybridEdKeyPair.hpp"',
+  },
+})
+export declare class EdKeyPair extends HybridObject {
+  constructor();
   diffieHellman(privateKey: ArrayBuffer, publicKey: ArrayBuffer): ArrayBuffer;
 
   generateKeyPair(

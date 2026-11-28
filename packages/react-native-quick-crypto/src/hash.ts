@@ -1,9 +1,8 @@
 import { Stream } from 'readable-stream';
-import { NitroModules } from 'react-native-nitro-modules';
 import type { TransformOptions } from 'readable-stream';
 import { Buffer } from '@craftzdog/react-native-buffer';
-import type { Hash as NativeHash } from './specs/hash.nitro';
-import type { TurboShake as NativeTurboShake } from './specs/turboshake.nitro';
+import { Hash as NativeHash } from './specs/hash.nitro';
+import { TurboShake as NativeTurboShake } from './specs/turboshake.nitro';
 import type {
   BinaryLike,
   Encoding,
@@ -20,9 +19,8 @@ import { lazyDOMException } from './utils/errors';
 import { normalizeHashName } from './utils/hashnames';
 
 class HashUtils {
-  private static native = NitroModules.createHybridObject<NativeHash>('Hash');
   public static getSupportedHashAlgorithms(): string[] {
-    return this.native.getSupportedHashAlgorithms();
+    return NativeHash.getSupportedHashAlgorithms();
   }
 }
 
@@ -80,7 +78,7 @@ class Hash extends Stream.Transform {
       return;
     }
 
-    this.native = NitroModules.createHybridObject<NativeHash>('Hash');
+    this.native = new NativeHash();
     this.native.createHash(this.algorithm, this.options.outputLength);
   }
 
@@ -181,7 +179,7 @@ class Hash extends Stream.Transform {
    * @since v1.0.0
    */
   getOpenSSLVersion(): string {
-    return this.native.getOpenSSLVersion();
+    return NativeHash.getOpenSSLVersion();
   }
 
   // Stream interface — surface synchronous errors via the callback so
@@ -305,16 +303,7 @@ export const asyncDigest = async (
 
 // TurboSHAKE / KangarooTwelve are not exposed by OpenSSL EVP, so we route
 // them to a dedicated Nitro module (cpp/turboshake) that ports the Node.js
-// reference implementation. Lazy-load to keep the module out of the hot path
-// for callers that only use SHA-2/SHA-3.
-let nativeTurboShake: NativeTurboShake | undefined;
-const getTurboShake = (): NativeTurboShake => {
-  if (!nativeTurboShake) {
-    nativeTurboShake =
-      NitroModules.createHybridObject<NativeTurboShake>('TurboShake');
-  }
-  return nativeTurboShake;
-};
+// reference implementation.
 
 // RFC 9861 §2.2 default per the WICG Modern Algos draft for TurboSHAKE.
 const kDefaultTurboShakeDomainSeparation = 0x1f;
@@ -351,7 +340,7 @@ const turboShakeDigest = async (
       'OperationError',
     );
   }
-  return getTurboShake().turboShake(
+  return NativeTurboShake.turboShake(
     name,
     ds,
     algorithm.outputLength / 8,
@@ -383,7 +372,7 @@ const kangarooTwelveDigest = async (
     algorithm.customization !== undefined
       ? bufferLikeToArrayBuffer(algorithm.customization)
       : undefined;
-  return getTurboShake().kangarooTwelve(
+  return NativeTurboShake.kangarooTwelve(
     name,
     algorithm.outputLength / 8,
     bufferLikeToArrayBuffer(data),

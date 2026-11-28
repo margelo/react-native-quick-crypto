@@ -10,21 +10,19 @@
 
 namespace margelo::nitro::crypto {
 
-std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>> HybridScrypt::deriveKey(const std::shared_ptr<ArrayBuffer>& password,
-                                                                               const std::shared_ptr<ArrayBuffer>& salt, double N, double r,
-                                                                               double p, double maxmem, double keylen) {
+Promise<ArrayBuffer> HybridScrypt::deriveKey(const ArrayBuffer& password, const ArrayBuffer& salt, double N, double r, double p,
+                                             double maxmem, double keylen) {
   // get owned NativeArrayBuffers before passing to sync function
   auto nativePassword = ToNativeArrayBuffer(password);
   auto nativeSalt = ToNativeArrayBuffer(salt);
 
-  return Promise<std::shared_ptr<ArrayBuffer>>::async([this, nativePassword, nativeSalt, N, r, p, maxmem, keylen]() {
-    return this->deriveKeySync(nativePassword, nativeSalt, N, r, p, maxmem, keylen);
+  return Promise<ArrayBuffer>::async([nativePassword, nativeSalt, N, r, p, maxmem, keylen]() {
+    return deriveKeySync(nativePassword, nativeSalt, N, r, p, maxmem, keylen);
   });
 }
 
-std::shared_ptr<ArrayBuffer> HybridScrypt::deriveKeySync(const std::shared_ptr<ArrayBuffer>& password,
-                                                         const std::shared_ptr<ArrayBuffer>& salt, double N, double r, double p,
-                                                         double maxmem, double keylen) {
+ArrayBuffer HybridScrypt::deriveKeySync(const ArrayBuffer& password, const ArrayBuffer& salt, double N, double r, double p, double maxmem,
+                                        double keylen) {
   // Use EVP_PBE_scrypt to match Node.js implementation exactly
   // All parameters are uint64_t for this API (unlike EVP_KDF which uses uint32_t for r/p)
   uint64_t n_val = static_cast<uint64_t>(N);
@@ -38,12 +36,12 @@ std::shared_ptr<ArrayBuffer> HybridScrypt::deriveKeySync(const std::shared_ptr<A
   }
 
   // Prepare password and salt pointers
-  const char* pass_data = password && password->size() > 0 ? reinterpret_cast<const char*>(password->data()) : "";
-  size_t pass_len = password ? password->size() : 0;
+  const char* pass_data = password.size() > 0 ? reinterpret_cast<const char*>(password.data()) : "";
+  size_t pass_len = password.size();
 
   const unsigned char* salt_data =
-      salt && salt->size() > 0 ? reinterpret_cast<const unsigned char*>(salt->data()) : reinterpret_cast<const unsigned char*>("");
-  size_t salt_len = salt ? salt->size() : 0;
+      salt.size() > 0 ? reinterpret_cast<const unsigned char*>(salt.data()) : reinterpret_cast<const unsigned char*>("");
+  size_t salt_len = salt.size();
 
   // Allocate output buffer
   auto out_buf = std::make_unique<uint8_t[]>(outLen);
@@ -57,8 +55,8 @@ std::shared_ptr<ArrayBuffer> HybridScrypt::deriveKeySync(const std::shared_ptr<A
     throw std::runtime_error("SCRYPT derivation failed: " + getOpenSSLError());
   }
 
-  uint8_t* raw_ptr = out_buf.get();
-  return std::make_shared<NativeArrayBuffer>(out_buf.release(), outLen, [raw_ptr]() { delete[] raw_ptr; });
+  uint8_t* raw_ptr = out_buf.release();
+  return ArrayBuffer::wrap(raw_ptr, outLen, [raw_ptr]() { delete[] raw_ptr; });
 }
 
 } // namespace margelo::nitro::crypto

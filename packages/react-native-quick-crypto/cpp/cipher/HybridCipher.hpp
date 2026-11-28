@@ -9,8 +9,8 @@
 #include <string>
 #include <vector>
 
-#include "CipherInfo.hpp"
-#include "HybridCipherSpec.hpp"
+#include <QuickCrypto/CipherInfo.hpp>
+#include <QuickCrypto/HybridCipherSpec.hpp>
 
 namespace margelo::nitro::crypto {
 
@@ -28,31 +28,31 @@ constexpr unsigned kDefaultAuthTagLength = 16;
 
 class HybridCipher : public HybridCipherSpec {
  public:
-  HybridCipher() : HybridObject(TAG) {}
+  HybridCipher() = default;
   ~HybridCipher() override;
 
  public:
   // Methods
-  std::shared_ptr<ArrayBuffer> update(const std::shared_ptr<ArrayBuffer>& data) override;
+  ArrayBuffer update(const ArrayBuffer& data) override;
 
-  std::shared_ptr<ArrayBuffer> final() override;
+  ArrayBuffer final() override;
 
-  virtual void init(const std::shared_ptr<ArrayBuffer> cipher_key, const std::shared_ptr<ArrayBuffer> iv);
+  virtual void init(const ArrayBuffer& cipher_key, const ArrayBuffer& iv);
 
   void setArgs(const CipherArgs& args) override;
 
-  bool setAAD(const std::shared_ptr<ArrayBuffer>& data, std::optional<double> plaintextLength) override;
+  bool setAAD(const ArrayBuffer& data, const std::optional<double>& plaintextLength) override;
 
   bool setAutoPadding(bool autoPad) override;
 
-  bool setAuthTag(const std::shared_ptr<ArrayBuffer>& tag) override;
+  bool setAuthTag(const ArrayBuffer& tag) override;
 
-  std::shared_ptr<ArrayBuffer> getAuthTag() override;
+  ArrayBuffer getAuthTag() override;
 
-  std::vector<std::string> getSupportedCiphers() override;
+  static std::vector<std::string> getSupportedCiphers();
 
-  std::optional<CipherInfo> getCipherInfo(const std::string& name, std::optional<double> keyLength,
-                                          std::optional<double> ivLength) override;
+  static std::optional<CipherInfo> getCipherInfo(const std::string& name, const std::optional<double>& keyLength,
+                                                 const std::optional<double>& ivLength);
 
  protected:
   // Protected enums for state management

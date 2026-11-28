@@ -6,14 +6,14 @@ namespace margelo::nitro::crypto {
 
 class CCMCipher : public HybridCipher {
  public:
-  CCMCipher() : HybridObject(TAG) {}
+  CCMCipher() = default;
   // Destructor defaulted: HybridCipher's unique_ptr ctx frees itself.
   ~CCMCipher() override = default;
 
-  void init(const std::shared_ptr<ArrayBuffer> cipher_key, const std::shared_ptr<ArrayBuffer> iv) override;
-  std::shared_ptr<ArrayBuffer> update(const std::shared_ptr<ArrayBuffer>& data) override;
-  std::shared_ptr<ArrayBuffer> final() override;
-  bool setAAD(const std::shared_ptr<ArrayBuffer>& data, std::optional<double> plaintextLength) override;
+  void init(const ArrayBuffer& cipher_key, const ArrayBuffer& iv) override;
+  ArrayBuffer update(const ArrayBuffer& data) override;
+  ArrayBuffer final() override;
+  bool setAAD(const ArrayBuffer& data, const std::optional<double>& plaintextLength) override;
 
  private:
   // CCM mode supports messages up to 2^(8L) - 1 bytes where L is the length of nonce

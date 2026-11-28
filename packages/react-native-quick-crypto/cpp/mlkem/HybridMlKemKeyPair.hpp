@@ -4,32 +4,32 @@
 #include <openssl/evp.h>
 #include <string>
 
-#include "HybridMlKemKeyPairSpec.hpp"
 #include "QuickCryptoUtils.hpp"
+#include <QuickCrypto/HybridMlKemKeyPairSpec.hpp>
 
 namespace margelo::nitro::crypto {
 
 class HybridMlKemKeyPair : public HybridMlKemKeyPairSpec {
  public:
-  HybridMlKemKeyPair() : HybridObject(TAG) {}
+  HybridMlKemKeyPair() = default;
   ~HybridMlKemKeyPair() override = default;
 
   void setVariant(const std::string& variant) override;
 
-  std::shared_ptr<Promise<void>> generateKeyPair(double publicFormat, double publicType, double privateFormat, double privateType) override;
+  Promise<void> generateKeyPair(double publicFormat, double publicType, double privateFormat, double privateType) override;
   void generateKeyPairSync(double publicFormat, double publicType, double privateFormat, double privateType) override;
 
-  std::shared_ptr<ArrayBuffer> getPublicKey() override;
-  std::shared_ptr<ArrayBuffer> getPrivateKey() override;
+  ArrayBuffer getPublicKey() override;
+  ArrayBuffer getPrivateKey() override;
 
-  void setPublicKey(const std::shared_ptr<ArrayBuffer>& keyData, double format, double type) override;
-  void setPrivateKey(const std::shared_ptr<ArrayBuffer>& keyData, double format, double type) override;
+  void setPublicKey(const ArrayBuffer& keyData, double format, double type) override;
+  void setPrivateKey(const ArrayBuffer& keyData, double format, double type) override;
 
-  std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>> encapsulate() override;
-  std::shared_ptr<ArrayBuffer> encapsulateSync() override;
+  Promise<ArrayBuffer> encapsulate() override;
+  ArrayBuffer encapsulateSync() override;
 
-  std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>> decapsulate(const std::shared_ptr<ArrayBuffer>& ciphertext) override;
-  std::shared_ptr<ArrayBuffer> decapsulateSync(const std::shared_ptr<ArrayBuffer>& ciphertext) override;
+  Promise<ArrayBuffer> decapsulate(const ArrayBuffer& ciphertext) override;
+  ArrayBuffer decapsulateSync(const ArrayBuffer& ciphertext) override;
 
  private:
   std::string variant_;

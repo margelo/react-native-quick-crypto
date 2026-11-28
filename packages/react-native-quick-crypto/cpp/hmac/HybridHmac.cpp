@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "HybridHmac.hpp"
+#include "QuickCryptoUtils.hpp"
 
 namespace margelo::nitro::crypto {
 
@@ -17,7 +18,7 @@ HybridHmac::~HybridHmac() {
   }
 }
 
-void HybridHmac::createHmac(const std::string& hmacAlgorithm, const std::shared_ptr<ArrayBuffer>& secretKey) {
+void HybridHmac::createHmac(const std::string& hmacAlgorithm, const ArrayBuffer& secretKey) {
   algorithm = hmacAlgorithm;
 
   // Create and use EVP_MAC locally
@@ -44,8 +45,8 @@ void HybridHmac::createHmac(const std::string& hmacAlgorithm, const std::shared_
   params[0] = OSSL_PARAM_construct_utf8_string("digest", const_cast<char*>(algorithm.c_str()), 0);
   params[1] = OSSL_PARAM_construct_end();
 
-  const uint8_t* keyData = reinterpret_cast<const uint8_t*>(secretKey->data());
-  size_t keySize = secretKey->size();
+  const uint8_t* keyData = dataOrEmpty(secretKey);
+  size_t keySize = secretKey.size();
 
   // Handle empty key case by providing a dummy key
   static const uint8_t dummyKey = 0;
@@ -60,7 +61,7 @@ void HybridHmac::createHmac(const std::string& hmacAlgorithm, const std::shared_
   }
 }
 
-void HybridHmac::update(const std::variant<std::shared_ptr<ArrayBuffer>, std::string>& data) {
+void HybridHmac::update(const std::variant<ArrayBuffer, std::string>& data) {
   if (!ctx) {
     throw std::runtime_error("HMAC context not initialized");
   }
@@ -73,14 +74,14 @@ void HybridHmac::update(const std::variant<std::shared_ptr<ArrayBuffer>, std::st
     }
   } else {
     // Handle ArrayBuffer
-    const std::shared_ptr<ArrayBuffer>& buffer = std::get<std::shared_ptr<ArrayBuffer>>(data);
-    if (EVP_MAC_update(ctx, reinterpret_cast<const uint8_t*>(buffer->data()), buffer->size()) != 1) {
+    const ArrayBuffer& buffer = std::get<ArrayBuffer>(data);
+    if (EVP_MAC_update(ctx, dataOrEmpty(buffer), buffer.size()) != 1) {
       throw std::runtime_error("Failed to update HMAC: " + std::to_string(ERR_get_error()));
     }
   }
 }
 
-std::shared_ptr<ArrayBuffer> HybridHmac::digest() {
+ArrayBuffer HybridHmac::digest() {
   if (!ctx) {
     throw std::runtime_error("HMAC context not initialized");
   }
@@ -96,7 +97,7 @@ std::shared_ptr<ArrayBuffer> HybridHmac::digest() {
   }
 
   uint8_t* raw_ptr = hmacBuffer.get();
-  return std::make_shared<NativeArrayBuffer>(hmacBuffer.release(), hmacLength, [raw_ptr]() { delete[] raw_ptr; });
+  return ArrayBuffer::wrap(hmacBuffer.release(), hmacLength, [raw_ptr]() { delete[] raw_ptr; });
 }
 
 } // namespace margelo::nitro::crypto

@@ -1,7 +1,6 @@
-import { NitroModules } from 'react-native-nitro-modules';
 import { Buffer } from '@craftzdog/react-native-buffer';
 import { KeyObject, PublicKeyObject, PrivateKeyObject } from './keys/classes';
-import type { DsaKeyPair } from './specs/dsaKeyPair.nitro';
+import { DsaKeyPair } from './specs/dsaKeyPair.nitro';
 import type { GenerateKeyPairOptions, KeyPairGenConfig } from './utils/types';
 import { KFormatType, KeyEncoding } from './utils';
 
@@ -9,7 +8,7 @@ export class Dsa {
   native: DsaKeyPair;
 
   constructor(modulusLength: number, divisorLength?: number) {
-    this.native = NitroModules.createHybridObject<DsaKeyPair>('DsaKeyPair');
+    this.native = new DsaKeyPair();
     this.native.setModulusLength(modulusLength);
     if (divisorLength !== undefined && divisorLength >= 0) {
       this.native.setDivisorLength(divisorLength);

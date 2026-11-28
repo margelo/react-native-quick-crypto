@@ -563,6 +563,15 @@ export interface SlhDsaPrivateKeyFactoryHandle extends KeyObjectHandleType {
   ): Promise<KeyObjectHandle>;
 }
 
+export function isSlhDsaPrivateKeyFactoryHandle(
+  handle: KeyObjectHandleType,
+): handle is SlhDsaPrivateKeyFactoryHandle {
+  return (
+    'importSlhDsaRawPrivateKey' in handle &&
+    typeof handle.importSlhDsaRawPrivateKey === 'function'
+  );
+}
+
 export type RawDiffieHellmanKeyInput = {
   key: ArrayBuffer | ArrayBufferView | string;
   format: 'raw-public' | 'raw-private' | 'raw-seed';

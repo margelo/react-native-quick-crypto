@@ -51,7 +51,7 @@ bool HybridCipher::maybePassAuthTagToOpenSSL() {
   return true;
 }
 
-void HybridCipher::init(const std::shared_ptr<ArrayBuffer> cipher_key, const std::shared_ptr<ArrayBuffer> iv) {
+void HybridCipher::init(const ArrayBuffer& cipher_key, const ArrayBuffer& iv) {
   // Resetting the unique_ptr frees any previous context.
   ctx.reset();
   is_finalized = false;
@@ -83,8 +83,8 @@ void HybridCipher::init(const std::shared_ptr<ArrayBuffer> cipher_key, const std
 
   // For base hybrid cipher, set key and IV immediately.
   // Derived classes like CCM might override init and handle this differently.
-  const unsigned char* key_ptr = reinterpret_cast<const unsigned char*>(cipher_key->data());
-  const unsigned char* iv_ptr = reinterpret_cast<const unsigned char*>(iv->data());
+  const unsigned char* key_ptr = dataOrEmpty(cipher_key);
+  const unsigned char* iv_ptr = dataOrEmpty(iv);
 
   if (EVP_CipherInit_ex(ctx.get(), nullptr, nullptr, key_ptr, iv_ptr, is_cipher) != 1) {
     unsigned long err = ERR_get_error();
@@ -103,11 +103,11 @@ void HybridCipher::init(const std::shared_ptr<ArrayBuffer> cipher_key, const std
   }
 }
 
-std::shared_ptr<ArrayBuffer> HybridCipher::update(const std::shared_ptr<ArrayBuffer>& data) {
+ArrayBuffer HybridCipher::update(const ArrayBuffer& data) {
   checkCtx();
   checkNotFinalized();
   has_update_called = true;
-  size_t in_len = data->size();
+  size_t in_len = data.size();
   if (in_len > INT_MAX) {
     throw std::runtime_error("Message too long");
   }
@@ -116,7 +116,7 @@ std::shared_ptr<ArrayBuffer> HybridCipher::update(const std::shared_ptr<ArrayBuf
   auto out_buf = std::make_unique<uint8_t[]>(out_len);
   // Perform the cipher update operation. The real size of the output is
   // returned in out_len
-  int ret = EVP_CipherUpdate(ctx.get(), out_buf.get(), &out_len, data->data(), in_len);
+  int ret = EVP_CipherUpdate(ctx.get(), out_buf.get(), &out_len, dataOrEmpty(data), in_len);
 
   if (!ret) {
     unsigned long err = ERR_get_error();
@@ -127,10 +127,10 @@ std::shared_ptr<ArrayBuffer> HybridCipher::update(const std::shared_ptr<ArrayBuf
 
   // Create and return a new buffer of exact size needed
   uint8_t* raw_ptr = out_buf.get();
-  return std::make_shared<NativeArrayBuffer>(out_buf.release(), out_len, [raw_ptr]() { delete[] raw_ptr; });
+  return ArrayBuffer::wrap(out_buf.release(), out_len, [raw_ptr]() { delete[] raw_ptr; });
 }
 
-std::shared_ptr<ArrayBuffer> HybridCipher::final() {
+ArrayBuffer HybridCipher::final() {
   checkCtx();
   checkNotFinalized();
   // Block size is max output size for final, unless EVP_CIPH_NO_PADDING is set
@@ -152,8 +152,7 @@ std::shared_ptr<ArrayBuffer> HybridCipher::final() {
   // Get raw pointer before releasing unique_ptr
   uint8_t* raw_ptr = out_buf.get();
   // Create the specific NativeArrayBuffer first, using full namespace
-  auto native_final_chunk = std::make_shared<margelo::nitro::NativeArrayBuffer>(out_buf.release(), static_cast<size_t>(out_len),
-                                                                                [raw_ptr]() { delete[] raw_ptr; });
+  auto native_final_chunk = ArrayBuffer::wrap(out_buf.release(), static_cast<size_t>(out_len), [raw_ptr]() { delete[] raw_ptr; });
 
   // Context should NOT be freed here. It might be needed for getAuthTag() for GCM/OCB.
   // The context will be freed by the destructor (~HybridCipher) when the object goes out of scope.
@@ -162,12 +161,12 @@ std::shared_ptr<ArrayBuffer> HybridCipher::final() {
   return native_final_chunk;
 }
 
-bool HybridCipher::setAAD(const std::shared_ptr<ArrayBuffer>& data, std::optional<double> plaintextLength) {
+bool HybridCipher::setAAD(const ArrayBuffer& data, const std::optional<double>& plaintextLength) {
   checkCtx();
   checkAADBeforeUpdate();
   // Set the AAD
   int out_len;
-  if (!EVP_CipherUpdate(ctx.get(), nullptr, &out_len, data->data(), data->size())) {
+  if (!EVP_CipherUpdate(ctx.get(), nullptr, &out_len, dataOrEmpty(data), data.size())) {
     return false;
   }
 
@@ -180,15 +179,15 @@ bool HybridCipher::setAutoPadding(bool autoPad) {
   return EVP_CIPHER_CTX_set_padding(ctx.get(), autoPad) == 1;
 }
 
-bool HybridCipher::setAuthTag(const std::shared_ptr<ArrayBuffer>& tag) {
+bool HybridCipher::setAuthTag(const ArrayBuffer& tag) {
   checkCtx();
 
   if (is_cipher) {
     throw std::runtime_error("setAuthTag can only be called during decryption.");
   }
 
-  size_t tag_len = tag->size();
-  uint8_t* tag_ptr = tag->data();
+  size_t tag_len = tag.size();
+  uint8_t* tag_ptr = tag.data();
 
   int mode = EVP_CIPHER_CTX_mode(ctx.get());
 
@@ -229,7 +228,7 @@ bool HybridCipher::setAuthTag(const std::shared_ptr<ArrayBuffer>& tag) {
   }
 }
 
-std::shared_ptr<ArrayBuffer> HybridCipher::getAuthTag() {
+ArrayBuffer HybridCipher::getAuthTag() {
   checkCtx();
 
   int mode = EVP_CIPHER_CTX_mode(ctx.get());
@@ -253,8 +252,7 @@ std::shared_ptr<ArrayBuffer> HybridCipher::getAuthTag() {
     }
 
     uint8_t* raw_ptr = tag_buf.get();
-    auto final_tag_buffer =
-        std::make_shared<margelo::nitro::NativeArrayBuffer>(tag_buf.release(), auth_tag_len, [raw_ptr]() { delete[] raw_ptr; });
+    auto final_tag_buffer = ArrayBuffer::wrap(tag_buf.release(), auth_tag_len, [raw_ptr]() { delete[] raw_ptr; });
     return final_tag_buffer;
 
   } else if (mode == EVP_CIPH_CCM_MODE) {
@@ -264,8 +262,7 @@ std::shared_ptr<ArrayBuffer> HybridCipher::getAuthTag() {
       auto tag_buf = std::make_unique<uint8_t[]>(auth_tag_len);
       std::memcpy(tag_buf.get(), auth_tag, auth_tag_len);
       uint8_t* raw_ptr = tag_buf.get();
-      auto final_tag_buffer =
-          std::make_shared<margelo::nitro::NativeArrayBuffer>(tag_buf.release(), auth_tag_len, [raw_ptr]() { delete[] raw_ptr; });
+      auto final_tag_buffer = ArrayBuffer::wrap(tag_buf.release(), auth_tag_len, [raw_ptr]() { delete[] raw_ptr; });
       return final_tag_buffer;
     } else {
       throw std::runtime_error("CCM: Auth tag not available. Ensure encryption is finalized before calling getAuthTag.");
@@ -343,8 +340,8 @@ std::vector<std::string> HybridCipher::getSupportedCiphers() {
   return cipher_names;
 }
 
-std::optional<CipherInfo> HybridCipher::getCipherInfo(const std::string& name, std::optional<double> keyLength,
-                                                      std::optional<double> ivLength) {
+std::optional<CipherInfo> HybridCipher::getCipherInfo(const std::string& name, const std::optional<double>& keyLength,
+                                                      const std::optional<double>& ivLength) {
   auto cipher = ncrypto::Cipher::FromName(name.c_str());
   if (!cipher)
     return std::nullopt;

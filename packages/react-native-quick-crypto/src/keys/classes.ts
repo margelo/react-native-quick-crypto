@@ -1,14 +1,13 @@
 import { Buffer } from '@craftzdog/react-native-buffer';
-import { NitroModules } from 'react-native-nitro-modules';
 import type {
   AsymmetricKeyType,
   EncodingOptions,
   JWK,
   KeyDetail,
-  KeyObjectHandle,
   KeyUsage,
   SubtleAlgorithm,
 } from '../utils';
+import { KeyObjectHandle } from '../specs/keyObjectHandle.nitro';
 import { KeyType, KFormatType, KeyEncoding, getSortedUsages } from '../utils';
 import { parsePrivateKeyEncoding, parsePublicKeyEncoding } from './utils';
 
@@ -105,7 +104,7 @@ export class KeyObject {
       throw new Error(`invalid KeyObject type: ${type}`);
 
     if (handleOrKey instanceof ArrayBuffer) {
-      this.handle = NitroModules.createHybridObject('KeyObjectHandle');
+      this.handle = new KeyObjectHandle();
       let keyType: KeyType;
       switch (type) {
         case 'public':
@@ -155,9 +154,7 @@ export class KeyObject {
     if (type !== 'secret' && type !== 'public' && type !== 'private')
       throw new Error(`invalid KeyObject type: ${type}`);
 
-    const handle = NitroModules.createHybridObject(
-      'KeyObjectHandle',
-    ) as KeyObjectHandle;
+    const handle = new KeyObjectHandle();
     let keyType: KeyType;
     switch (type) {
       case 'public':

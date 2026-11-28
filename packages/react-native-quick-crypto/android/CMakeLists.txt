@@ -74,7 +74,8 @@ add_library(
 
 target_compile_definitions(${PACKAGE_NAME} PRIVATE NCRYPTO_EVP_ONLY=1)
 
-# add Nitrogen specs
+# add Nitrogen specs (bare output links nitro-core, which RN hosts provide via the shim)
+set(nitro-core_DIR "${CMAKE_CURRENT_SOURCE_DIR}/cmake/nitro-core")
 include(${CMAKE_SOURCE_DIR}/../nitrogen/generated/android/QuickCrypto+autolinking.cmake)
 
 # local includes

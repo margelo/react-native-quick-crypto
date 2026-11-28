@@ -1,6 +1,16 @@
-import type { HybridObject } from 'react-native-nitro-modules';
+import { Android, Apple, type HybridObject } from 'nitro-core';
+export * from '#nitro/Kmac';
 
-export interface Kmac extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
+@Apple({
+  language: 'c++',
+  implementation: { className: 'HybridKmac', include: '"HybridKmac.hpp"' },
+})
+@Android({
+  language: 'c++',
+  implementation: { className: 'HybridKmac', include: '"HybridKmac.hpp"' },
+})
+export declare class Kmac extends HybridObject {
+  constructor();
   createKmac(
     algorithm: string,
     key: ArrayBuffer,

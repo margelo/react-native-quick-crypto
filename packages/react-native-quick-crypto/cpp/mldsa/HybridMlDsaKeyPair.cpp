@@ -40,8 +40,7 @@ void HybridMlDsaKeyPair::setVariant(const std::string& variant) {
   variant_ = variant;
 }
 
-std::shared_ptr<Promise<void>> HybridMlDsaKeyPair::generateKeyPair(double publicFormat, double publicType, double privateFormat,
-                                                                   double privateType) {
+Promise<void> HybridMlDsaKeyPair::generateKeyPair(double publicFormat, double publicType, double privateFormat, double privateType) {
   auto self = this->shared_cast<HybridMlDsaKeyPair>();
   return Promise<void>::async([self, publicFormat, publicType, privateFormat, privateType]() {
     self->generateKeyPairSync(publicFormat, publicType, privateFormat, privateType);
@@ -82,7 +81,7 @@ void HybridMlDsaKeyPair::generateKeyPairSync(double publicFormat, double publicT
 #endif
 }
 
-std::shared_ptr<ArrayBuffer> HybridMlDsaKeyPair::getPublicKey() {
+ArrayBuffer HybridMlDsaKeyPair::getPublicKey() {
 #if !RNQC_HAS_ML_DSA
   throw std::runtime_error("ML-DSA requires OpenSSL 3.5+");
 #else
@@ -115,11 +114,11 @@ std::shared_ptr<ArrayBuffer> HybridMlDsaKeyPair::getPublicKey() {
   BIO_free(bio);
 
   uint8_t* raw_ptr = buf.get();
-  return std::make_shared<NativeArrayBuffer>(buf.release(), len, [raw_ptr]() { delete[] raw_ptr; });
+  return ArrayBuffer::wrap(buf.release(), len, [raw_ptr]() { delete[] raw_ptr; });
 #endif
 }
 
-std::shared_ptr<ArrayBuffer> HybridMlDsaKeyPair::getPrivateKey() {
+ArrayBuffer HybridMlDsaKeyPair::getPrivateKey() {
 #if !RNQC_HAS_ML_DSA
   throw std::runtime_error("ML-DSA requires OpenSSL 3.5+");
 #else
@@ -154,17 +153,17 @@ std::shared_ptr<ArrayBuffer> HybridMlDsaKeyPair::getPrivateKey() {
   BIO_free(bio);
 
   uint8_t* raw_ptr = buf.get();
-  return std::make_shared<NativeArrayBuffer>(buf.release(), len, [raw_ptr]() { delete[] raw_ptr; });
+  return ArrayBuffer::wrap(buf.release(), len, [raw_ptr]() { delete[] raw_ptr; });
 #endif
 }
 
-std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>> HybridMlDsaKeyPair::sign(const std::shared_ptr<ArrayBuffer>& message) {
+Promise<ArrayBuffer> HybridMlDsaKeyPair::sign(const ArrayBuffer& message) {
   auto nativeMessage = ToNativeArrayBuffer(message);
   auto self = this->shared_cast<HybridMlDsaKeyPair>();
-  return Promise<std::shared_ptr<ArrayBuffer>>::async([self, nativeMessage]() { return self->signSync(nativeMessage); });
+  return Promise<ArrayBuffer>::async([self, nativeMessage]() { return self->signSync(nativeMessage); });
 }
 
-std::shared_ptr<ArrayBuffer> HybridMlDsaKeyPair::signSync(const std::shared_ptr<ArrayBuffer>& message) {
+ArrayBuffer HybridMlDsaKeyPair::signSync(const ArrayBuffer& message) {
 #if !RNQC_HAS_ML_DSA
   throw std::runtime_error("ML-DSA requires OpenSSL 3.5+");
 #else
@@ -183,30 +182,29 @@ std::shared_ptr<ArrayBuffer> HybridMlDsaKeyPair::signSync(const std::shared_ptr<
   }
 
   size_t sig_len = 0;
-  if (EVP_DigestSign(md_ctx.get(), nullptr, &sig_len, message->data(), message->size()) <= 0) {
+  if (EVP_DigestSign(md_ctx.get(), nullptr, &sig_len, dataOrEmpty(message), message.size()) <= 0) {
     throw std::runtime_error("Failed to calculate signature size: " + getOpenSSLError());
   }
 
   auto sig = std::make_unique<uint8_t[]>(sig_len);
 
-  if (EVP_DigestSign(md_ctx.get(), sig.get(), &sig_len, message->data(), message->size()) <= 0) {
+  if (EVP_DigestSign(md_ctx.get(), sig.get(), &sig_len, dataOrEmpty(message), message.size()) <= 0) {
     throw std::runtime_error("Failed to sign message: " + getOpenSSLError());
   }
 
   uint8_t* raw_ptr = sig.get();
-  return std::make_shared<NativeArrayBuffer>(sig.release(), sig_len, [raw_ptr]() { delete[] raw_ptr; });
+  return ArrayBuffer::wrap(sig.release(), sig_len, [raw_ptr]() { delete[] raw_ptr; });
 #endif
 }
 
-std::shared_ptr<Promise<bool>> HybridMlDsaKeyPair::verify(const std::shared_ptr<ArrayBuffer>& signature,
-                                                          const std::shared_ptr<ArrayBuffer>& message) {
+Promise<bool> HybridMlDsaKeyPair::verify(const ArrayBuffer& signature, const ArrayBuffer& message) {
   auto nativeSignature = ToNativeArrayBuffer(signature);
   auto nativeMessage = ToNativeArrayBuffer(message);
   auto self = this->shared_cast<HybridMlDsaKeyPair>();
   return Promise<bool>::async([self, nativeSignature, nativeMessage]() { return self->verifySync(nativeSignature, nativeMessage); });
 }
 
-bool HybridMlDsaKeyPair::verifySync(const std::shared_ptr<ArrayBuffer>& signature, const std::shared_ptr<ArrayBuffer>& message) {
+bool HybridMlDsaKeyPair::verifySync(const ArrayBuffer& signature, const ArrayBuffer& message) {
 #if !RNQC_HAS_ML_DSA
   throw std::runtime_error("ML-DSA requires OpenSSL 3.5+");
 #else
@@ -224,7 +222,7 @@ bool HybridMlDsaKeyPair::verifySync(const std::shared_ptr<ArrayBuffer>& signatur
     throw std::runtime_error("Failed to initialize verification: " + getOpenSSLError());
   }
 
-  int result = EVP_DigestVerify(md_ctx.get(), signature->data(), signature->size(), message->data(), message->size());
+  int result = EVP_DigestVerify(md_ctx.get(), dataOrEmpty(signature), signature.size(), dataOrEmpty(message), message.size());
 
   if (result < 0) {
     throw std::runtime_error("Verification error: " + getOpenSSLError());

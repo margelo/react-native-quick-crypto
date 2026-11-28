@@ -1,5 +1,4 @@
-import { NitroModules } from 'react-native-nitro-modules';
-import type { MlKemKeyPair } from './specs/mlKemKeyPair.nitro';
+import { MlKemKeyPair } from './specs/mlKemKeyPair.nitro';
 import {
   CryptoKey,
   KeyObject,
@@ -65,7 +64,7 @@ export class MlKem {
 
   constructor(variant: MlKemVariant) {
     this.variant = variant;
-    this.native = NitroModules.createHybridObject<MlKemKeyPair>('MlKemKeyPair');
+    this.native = new MlKemKeyPair();
     this.native.setVariant(variant);
   }
 

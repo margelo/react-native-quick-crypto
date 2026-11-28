@@ -1,6 +1,5 @@
 import { Buffer } from '@craftzdog/react-native-buffer';
-import { NitroModules } from 'react-native-nitro-modules';
-import type {
+import {
   SignHandle as SignHandleSpec,
   VerifyHandle as VerifyHandleSpec,
 } from '../specs/sign.nitro';
@@ -159,7 +158,7 @@ export class Sign {
   private handle: SignHandleSpec;
 
   constructor(algorithm: string) {
-    this.handle = NitroModules.createHybridObject<SignHandleSpec>('SignHandle');
+    this.handle = new SignHandleSpec();
     this.handle.init(algorithm);
   }
 
@@ -196,8 +195,7 @@ export class Verify {
   private handle: VerifyHandleSpec;
 
   constructor(algorithm: string) {
-    this.handle =
-      NitroModules.createHybridObject<VerifyHandleSpec>('VerifyHandle');
+    this.handle = new VerifyHandleSpec();
     this.handle.init(algorithm);
   }
 

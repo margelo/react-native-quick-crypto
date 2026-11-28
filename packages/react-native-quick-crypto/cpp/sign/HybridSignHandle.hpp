@@ -7,8 +7,8 @@
 #include <string>
 #include <vector>
 
-#include "HybridKeyObjectHandleSpec.hpp"
-#include "HybridSignHandleSpec.hpp"
+#include <QuickCrypto/HybridKeyObjectHandleSpec.hpp>
+#include <QuickCrypto/HybridSignHandleSpec.hpp>
 
 namespace margelo::nitro::crypto {
 
@@ -16,14 +16,14 @@ using namespace facebook;
 
 class HybridSignHandle : public HybridSignHandleSpec {
  public:
-  HybridSignHandle() : HybridObject(TAG) {}
+  HybridSignHandle() = default;
   ~HybridSignHandle();
 
  public:
   void init(const std::string& algorithm) override;
-  void update(const std::shared_ptr<ArrayBuffer>& data) override;
-  std::shared_ptr<ArrayBuffer> sign(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, std::optional<double> padding,
-                                    std::optional<double> saltLength, std::optional<double> dsaEncoding) override;
+  void update(const ArrayBuffer& data) override;
+  ArrayBuffer sign(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const std::optional<double>& padding,
+                   const std::optional<double>& saltLength, const std::optional<double>& dsaEncoding) override;
 
  private:
   EVP_MD_CTX* md_ctx = nullptr;

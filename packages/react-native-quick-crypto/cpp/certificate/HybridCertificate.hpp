@@ -1,16 +1,14 @@
 #pragma once
 
-#include "HybridCertificateSpec.hpp"
+#include <QuickCrypto/HybridCertificateSpec.hpp>
 
 namespace margelo::nitro::crypto {
 
 class HybridCertificate : public HybridCertificateSpec {
  public:
-  HybridCertificate() : HybridObject(TAG) {}
-
-  bool verifySpkac(const std::shared_ptr<ArrayBuffer>& spkac) override;
-  std::shared_ptr<ArrayBuffer> exportPublicKey(const std::shared_ptr<ArrayBuffer>& spkac) override;
-  std::shared_ptr<ArrayBuffer> exportChallenge(const std::shared_ptr<ArrayBuffer>& spkac) override;
+  static bool verifySpkac(const ArrayBuffer& spkac);
+  static ArrayBuffer exportPublicKey(const ArrayBuffer& spkac);
+  static ArrayBuffer exportChallenge(const ArrayBuffer& spkac);
 };
 
 } // namespace margelo::nitro::crypto

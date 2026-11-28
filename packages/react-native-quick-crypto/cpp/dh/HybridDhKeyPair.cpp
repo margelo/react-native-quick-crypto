@@ -28,16 +28,17 @@ void HybridDhKeyPair::setPrimeLength(double primeLength) {
   primeLength_ = static_cast<int>(primeLength);
 }
 
-void HybridDhKeyPair::setPrime(const std::shared_ptr<ArrayBuffer>& prime) {
-  prime_.assign(prime->data(), prime->data() + prime->size());
+void HybridDhKeyPair::setPrime(const ArrayBuffer& prime) {
+  prime_.assign(dataOrEmpty(prime), dataOrEmpty(prime) + prime.size());
 }
 
 void HybridDhKeyPair::setGenerator(double generator) {
   generator_ = static_cast<int>(generator);
 }
 
-std::shared_ptr<Promise<void>> HybridDhKeyPair::generateKeyPair() {
-  return Promise<void>::async([this]() { this->generateKeyPairSync(); });
+Promise<void> HybridDhKeyPair::generateKeyPair() {
+  auto self = this->shared_cast<HybridDhKeyPair>();
+  return Promise<void>::async([self]() { self->generateKeyPairSync(); });
 }
 
 void HybridDhKeyPair::generateKeyPairSync() {
@@ -128,7 +129,7 @@ void HybridDhKeyPair::generateKeyPairSync() {
   pkey_.reset(raw_pkey);
 }
 
-std::shared_ptr<ArrayBuffer> HybridDhKeyPair::getPublicKey() {
+ArrayBuffer HybridDhKeyPair::getPublicKey() {
   if (!pkey_) {
     throw std::runtime_error("DH: no key pair generated");
   }
@@ -151,7 +152,7 @@ std::shared_ptr<ArrayBuffer> HybridDhKeyPair::getPublicKey() {
   return ToNativeArrayBuffer(derData);
 }
 
-std::shared_ptr<ArrayBuffer> HybridDhKeyPair::getPrivateKey() {
+ArrayBuffer HybridDhKeyPair::getPrivateKey() {
   if (!pkey_) {
     throw std::runtime_error("DH: no key pair generated");
   }

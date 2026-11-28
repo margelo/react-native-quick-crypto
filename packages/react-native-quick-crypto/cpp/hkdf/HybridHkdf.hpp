@@ -5,7 +5,7 @@
 #include <openssl/evp.h>
 #include <string>
 
-#include "HybridHkdfSpec.hpp"
+#include <QuickCrypto/HybridHkdfSpec.hpp>
 
 namespace margelo::nitro::crypto {
 
@@ -13,17 +13,10 @@ using namespace facebook;
 
 class HybridHkdf : public HybridHkdfSpec {
  public:
-  HybridHkdf() : HybridObject(TAG) {}
-
- public:
-  // Methods
-  std::shared_ptr<ArrayBuffer> deriveKeySync(const std::string& algorithm, const std::shared_ptr<ArrayBuffer>& key,
-                                             const std::shared_ptr<ArrayBuffer>& salt, const std::shared_ptr<ArrayBuffer>& info,
-                                             double length, HkdfMode mode) override;
-  std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>> deriveKey(const std::string& algorithm, const std::shared_ptr<ArrayBuffer>& key,
-                                                                   const std::shared_ptr<ArrayBuffer>& salt,
-                                                                   const std::shared_ptr<ArrayBuffer>& info, double length,
-                                                                   HkdfMode mode) override;
+  static ArrayBuffer deriveKeySync(const std::string& algorithm, const ArrayBuffer& key, const ArrayBuffer& salt, const ArrayBuffer& info,
+                                   double length, HkdfMode mode);
+  static Promise<ArrayBuffer> deriveKey(const std::string& algorithm, const ArrayBuffer& key, const ArrayBuffer& salt,
+                                        const ArrayBuffer& info, double length, HkdfMode mode);
 };
 
 } // namespace margelo::nitro::crypto

@@ -1,5 +1,4 @@
-import { NitroModules } from 'react-native-nitro-modules';
-import type { DiffieHellman as DiffieHellmanInterface } from './specs/diffie-hellman.nitro';
+import { DiffieHellman as DiffieHellmanInterface } from './specs/diffie-hellman.nitro';
 import { Buffer } from '@craftzdog/react-native-buffer';
 import { DH_GROUPS } from './dh-groups';
 import { toArrayBuffer } from './utils/conversion';
@@ -12,8 +11,7 @@ export class DiffieHellman {
     generator?: number | Buffer | string,
     encoding?: BufferEncoding,
   ) {
-    this._hybrid =
-      NitroModules.createHybridObject<DiffieHellmanInterface>('DiffieHellman');
+    this._hybrid = new DiffieHellmanInterface();
 
     if (typeof sizeOrPrime === 'number') {
       const gen = typeof generator === 'number' ? generator : 2;

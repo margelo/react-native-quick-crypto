@@ -1,0 +1,485 @@
+{
+  "version": 2,
+  "classes": {
+    "Argon2": {
+      "android": {
+        "implementation": {
+          "className": "HybridArgon2",
+          "include": "\"HybridArgon2.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridArgon2",
+          "include": "\"HybridArgon2.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "Blake3": {
+      "android": {
+        "implementation": {
+          "className": "HybridBlake3",
+          "include": "\"HybridBlake3.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridBlake3",
+          "include": "\"HybridBlake3.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "Certificate": {
+      "android": {
+        "implementation": {
+          "className": "HybridCertificate",
+          "include": "\"HybridCertificate.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridCertificate",
+          "include": "\"HybridCertificate.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "Cipher": {
+      "android": {
+        "implementation": {
+          "className": "HybridCipher",
+          "include": "\"HybridCipher.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridCipher",
+          "include": "\"HybridCipher.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "CipherFactory": {
+      "android": {
+        "implementation": {
+          "className": "HybridCipherFactory",
+          "include": "\"HybridCipherFactory.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridCipherFactory",
+          "include": "\"HybridCipherFactory.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "DhKeyPair": {
+      "android": {
+        "implementation": {
+          "className": "HybridDhKeyPair",
+          "include": "\"HybridDhKeyPair.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridDhKeyPair",
+          "include": "\"HybridDhKeyPair.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "DiffieHellman": {
+      "android": {
+        "implementation": {
+          "className": "HybridDiffieHellman",
+          "include": "\"HybridDiffieHellman.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridDiffieHellman",
+          "include": "\"HybridDiffieHellman.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "DsaKeyPair": {
+      "android": {
+        "implementation": {
+          "className": "HybridDsaKeyPair",
+          "include": "\"HybridDsaKeyPair.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridDsaKeyPair",
+          "include": "\"HybridDsaKeyPair.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "ECDH": {
+      "android": {
+        "implementation": {
+          "className": "HybridECDH",
+          "include": "\"HybridECDH.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridECDH",
+          "include": "\"HybridECDH.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "EcKeyPair": {
+      "android": {
+        "implementation": {
+          "className": "HybridEcKeyPair",
+          "include": "\"HybridEcKeyPair.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridEcKeyPair",
+          "include": "\"HybridEcKeyPair.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "EdKeyPair": {
+      "android": {
+        "implementation": {
+          "className": "HybridEdKeyPair",
+          "include": "\"HybridEdKeyPair.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridEdKeyPair",
+          "include": "\"HybridEdKeyPair.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "Hash": {
+      "android": {
+        "implementation": {
+          "className": "HybridHash",
+          "include": "\"HybridHash.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHash",
+          "include": "\"HybridHash.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "Hkdf": {
+      "android": {
+        "implementation": {
+          "className": "HybridHkdf",
+          "include": "\"HybridHkdf.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHkdf",
+          "include": "\"HybridHkdf.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "Hmac": {
+      "android": {
+        "implementation": {
+          "className": "HybridHmac",
+          "include": "\"HybridHmac.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridHmac",
+          "include": "\"HybridHmac.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "KeyObjectHandle": {
+      "android": {
+        "implementation": {
+          "className": "HybridKeyObjectHandle",
+          "include": "\"HybridKeyObjectHandle.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridKeyObjectHandle",
+          "include": "\"HybridKeyObjectHandle.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "Kmac": {
+      "android": {
+        "implementation": {
+          "className": "HybridKmac",
+          "include": "\"HybridKmac.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridKmac",
+          "include": "\"HybridKmac.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "MlDsaKeyPair": {
+      "android": {
+        "implementation": {
+          "className": "HybridMlDsaKeyPair",
+          "include": "\"HybridMlDsaKeyPair.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridMlDsaKeyPair",
+          "include": "\"HybridMlDsaKeyPair.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "MlKemKeyPair": {
+      "android": {
+        "implementation": {
+          "className": "HybridMlKemKeyPair",
+          "include": "\"HybridMlKemKeyPair.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridMlKemKeyPair",
+          "include": "\"HybridMlKemKeyPair.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "Pbkdf2": {
+      "android": {
+        "implementation": {
+          "className": "HybridPbkdf2",
+          "include": "\"HybridPbkdf2.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridPbkdf2",
+          "include": "\"HybridPbkdf2.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "Prime": {
+      "android": {
+        "implementation": {
+          "className": "HybridPrime",
+          "include": "\"HybridPrime.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridPrime",
+          "include": "\"HybridPrime.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "Random": {
+      "android": {
+        "implementation": {
+          "className": "HybridRandom",
+          "include": "\"HybridRandom.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridRandom",
+          "include": "\"HybridRandom.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "RsaCipher": {
+      "android": {
+        "implementation": {
+          "className": "HybridRsaCipher",
+          "include": "\"HybridRsaCipher.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridRsaCipher",
+          "include": "\"HybridRsaCipher.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "RsaKeyPair": {
+      "android": {
+        "implementation": {
+          "className": "HybridRsaKeyPair",
+          "include": "\"HybridRsaKeyPair.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridRsaKeyPair",
+          "include": "\"HybridRsaKeyPair.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "Scrypt": {
+      "android": {
+        "implementation": {
+          "className": "HybridScrypt",
+          "include": "\"HybridScrypt.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridScrypt",
+          "include": "\"HybridScrypt.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "SignHandle": {
+      "android": {
+        "implementation": {
+          "className": "HybridSignHandle",
+          "include": "\"HybridSignHandle.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridSignHandle",
+          "include": "\"HybridSignHandle.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "SlhDsaKeyPair": {
+      "android": {
+        "implementation": {
+          "className": "HybridSlhDsaKeyPair",
+          "include": "\"HybridSlhDsaKeyPair.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridSlhDsaKeyPair",
+          "include": "\"HybridSlhDsaKeyPair.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "TurboShake": {
+      "android": {
+        "implementation": {
+          "className": "HybridTurboShake",
+          "include": "\"HybridTurboShake.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridTurboShake",
+          "include": "\"HybridTurboShake.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "Utils": {
+      "android": {
+        "implementation": {
+          "className": "HybridUtils",
+          "include": "\"HybridUtils.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridUtils",
+          "include": "\"HybridUtils.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "VerifyHandle": {
+      "android": {
+        "implementation": {
+          "className": "HybridVerifyHandle",
+          "include": "\"HybridVerifyHandle.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridVerifyHandle",
+          "include": "\"HybridVerifyHandle.hpp\""
+        },
+        "language": "c++"
+      }
+    },
+    "X509CertificateHandle": {
+      "android": {
+        "implementation": {
+          "className": "HybridX509Certificate",
+          "include": "\"HybridX509Certificate.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridX509Certificate",
+          "include": "\"HybridX509Certificate.hpp\""
+        },
+        "language": "c++"
+      }
+    }
+  }
+}

@@ -261,15 +261,15 @@ namespace {
 
 } // anonymous namespace
 
-bool HybridUtils::timingSafeEqual(const std::shared_ptr<ArrayBuffer>& a, const std::shared_ptr<ArrayBuffer>& b) {
-  size_t aLen = a->size();
-  size_t bLen = b->size();
+bool HybridUtils::timingSafeEqual(const ArrayBuffer& a, const ArrayBuffer& b) {
+  size_t aLen = a.size();
+  size_t bLen = b.size();
 
   if (aLen != bLen) {
     throw std::runtime_error("Input buffers must have the same byte length");
   }
 
-  return CRYPTO_memcmp(a->data(), b->data(), aLen) == 0;
+  return CRYPTO_memcmp(a.data(), b.data(), aLen) == 0;
 }
 
 bool HybridUtils::isHermesRuntime(facebook::jsi::Runtime& runtime) {
@@ -293,9 +293,9 @@ facebook::jsi::Value HybridUtils::bufferToJsiString(facebook::jsi::Runtime& runt
   try {
     // bufferToString(buffer: ArrayBuffer, encoding: string, start: number, end: number): string;
     // Defined in utils/conversion.ts
-    auto buffer = JSIConverter<std::shared_ptr<ArrayBuffer>>::fromJSI(runtime, args[0]);
+    auto buffer = JSIConverter<ArrayBuffer>::fromJSI(runtime, args[0]);
     std::string encoding = JSIConverter<std::string>::fromJSI(runtime, args[1]);
-    const size_t bufferSize = buffer->size();
+    const size_t bufferSize = buffer.size();
     // `start` and `end` are normalized in the TS code
     // so it's safe to use `static_cast<size_t>` here
     const size_t start = static_cast<size_t>(JSIConverter<double>::fromJSI(runtime, args[2]));
@@ -308,7 +308,7 @@ facebook::jsi::Value HybridUtils::bufferToJsiString(facebook::jsi::Runtime& runt
     const size_t offset = start;
     const size_t length = end - start;
 
-    const auto* data = reinterpret_cast<const uint8_t*>(buffer->data() + offset);
+    const auto* data = reinterpret_cast<const uint8_t*>(buffer.data() + offset);
 
     if (encoding == "hex") {
       return facebook::jsi::String::createFromAscii(runtime, encodeHex(data, length));
@@ -360,24 +360,23 @@ facebook::jsi::Value HybridUtils::jsiStringToBuffer(facebook::jsi::Runtime& runt
 
     if (encoding == "hex") {
       auto decoded = decodeHex(str.utf8(runtime));
-      return JSIConverter<std::shared_ptr<ArrayBuffer>>::toJSI(runtime, ArrayBuffer::move(std::move(decoded)));
+      return JSIConverter<ArrayBuffer>::toJSI(runtime, ArrayBuffer::move(std::move(decoded)));
     }
     if (encoding == "base64" || encoding == "base64url") {
       auto decoded = decodeBase64(str.utf8(runtime));
-      return JSIConverter<std::shared_ptr<ArrayBuffer>>::toJSI(runtime, ArrayBuffer::move(std::move(decoded)));
+      return JSIConverter<ArrayBuffer>::toJSI(runtime, ArrayBuffer::move(std::move(decoded)));
     }
     if (encoding == "utf8" || encoding == "utf-8") {
       auto utf8Str = str.utf8(runtime);
-      return JSIConverter<std::shared_ptr<ArrayBuffer>>::toJSI(
-          runtime, ArrayBuffer::copy(reinterpret_cast<const uint8_t*>(utf8Str.data()), utf8Str.size()));
+      return JSIConverter<ArrayBuffer>::toJSI(runtime, ArrayBuffer::copy(reinterpret_cast<const uint8_t*>(utf8Str.data()), utf8Str.size()));
     }
     if (encoding == "latin1" || encoding == "binary" || encoding == "ascii") {
       auto decoded = decodeLatin1(runtime, isHermesRuntime(runtime), str);
-      return JSIConverter<std::shared_ptr<ArrayBuffer>>::toJSI(runtime, ArrayBuffer::move(std::move(decoded)));
+      return JSIConverter<ArrayBuffer>::toJSI(runtime, ArrayBuffer::move(std::move(decoded)));
     }
     if (encoding == "utf16le") {
       auto decoded = decodeUtf16Le(runtime, str);
-      return JSIConverter<std::shared_ptr<ArrayBuffer>>::toJSI(runtime, ArrayBuffer::move(std::move(decoded)));
+      return JSIConverter<ArrayBuffer>::toJSI(runtime, ArrayBuffer::move(std::move(decoded)));
     }
     throw std::runtime_error("Unsupported encoding: " + encoding);
   } catch (const std::exception& exception) {
@@ -388,12 +387,12 @@ facebook::jsi::Value HybridUtils::jsiStringToBuffer(facebook::jsi::Runtime& runt
   }
 }
 
-void HybridUtils::loadHybridMethods() {
-  HybridUtilsSpec::loadHybridMethods();
-  registerHybrids(this, [](Prototype& prototype) {
-    prototype.registerRawHybridMethod("bufferToString", 4, &HybridUtils::bufferToJsiString);
-    prototype.registerRawHybridMethod("stringToBuffer", 2, &HybridUtils::jsiStringToBuffer);
+const std::shared_ptr<const HybridClass>& HybridUtils::Class::get() {
+  static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
+    clazz.registerRawHybridMethod("bufferToString", 4, &HybridUtils::bufferToJsiString);
+    clazz.registerRawHybridMethod("stringToBuffer", 2, &HybridUtils::jsiStringToBuffer);
   });
+  return hybridClass;
 }
 
 } // namespace margelo::nitro::crypto

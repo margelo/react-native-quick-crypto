@@ -6,10 +6,10 @@ import {
   sign,
   verify,
   type SlhDsaKeyPairType,
+  isSlhDsaPrivateKeyFactoryHandle,
   type KeyObjectHandle,
-  type SlhDsaPrivateKeyFactoryHandle,
 } from 'react-native-quick-crypto';
-import { NitroModules } from 'react-native-nitro-modules';
+import { KeyObjectHandle as NativeKeyObjectHandle } from 'react-native-quick-crypto/src/specs/keyObjectHandle.nitro';
 import { expect } from 'chai';
 import { assertThrowsAsync, test } from '../util';
 
@@ -198,10 +198,10 @@ test(SUITE, 'imports validated handles with bounded admission', async () => {
     'SLH-DSA raw private keys require createPrivateKeyAsync()',
   );
 
-  const factory =
-    NitroModules.createHybridObject<SlhDsaPrivateKeyFactoryHandle>(
-      'KeyObjectHandle',
-    );
+  const factory = new NativeKeyObjectHandle();
+  if (!isSlhDsaPrivateKeyFactoryHandle(factory)) {
+    throw new Error('SLH-DSA raw private key import is unavailable');
+  }
   try {
     for (const value of [null, 1, {}, new Uint8Array(64)]) {
       await assertThrowsAsync(

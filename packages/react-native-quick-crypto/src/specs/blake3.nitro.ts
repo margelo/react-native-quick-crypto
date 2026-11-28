@@ -1,6 +1,16 @@
-import type { HybridObject } from 'react-native-nitro-modules';
+import { Android, Apple, type HybridObject } from 'nitro-core';
+export * from '#nitro/Blake3';
 
-export interface Blake3 extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
+@Apple({
+  language: 'c++',
+  implementation: { className: 'HybridBlake3', include: '"HybridBlake3.hpp"' },
+})
+@Android({
+  language: 'c++',
+  implementation: { className: 'HybridBlake3', include: '"HybridBlake3.hpp"' },
+})
+export declare class Blake3 extends HybridObject {
+  constructor();
   initHash(): void;
   initKeyed(key: ArrayBuffer): void;
   initDeriveKey(context: string): void;
@@ -8,5 +18,5 @@ export interface Blake3 extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
   digest(length?: number): ArrayBuffer;
   reset(): void;
   copy(): Blake3;
-  getVersion(): string;
+  static getVersion(): string;
 }

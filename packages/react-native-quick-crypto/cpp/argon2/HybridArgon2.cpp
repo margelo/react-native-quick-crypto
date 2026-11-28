@@ -23,10 +23,9 @@ static ncrypto::Argon2Type parseAlgorithm(const std::string& algo) {
   throw std::runtime_error("Unknown argon2 algorithm: " + algo);
 }
 
-static std::shared_ptr<ArrayBuffer> hashImpl(const std::string& algorithm, const std::shared_ptr<ArrayBuffer>& message,
-                                             const std::shared_ptr<ArrayBuffer>& nonce, double parallelism, double tagLength, double memory,
-                                             double passes, double version, const std::optional<std::shared_ptr<ArrayBuffer>>& secret,
-                                             const std::optional<std::shared_ptr<ArrayBuffer>>& associatedData) {
+static ArrayBuffer hashImpl(const std::string& algorithm, const ArrayBuffer& message, const ArrayBuffer& nonce, double parallelism,
+                            double tagLength, double memory, double passes, double version, const std::optional<ArrayBuffer>& secret,
+                            const std::optional<ArrayBuffer>& associatedData) {
 
   auto type = parseAlgorithm(algorithm);
 
@@ -39,20 +38,19 @@ static std::shared_ptr<ArrayBuffer> hashImpl(const std::string& algorithm, const
   uint32_t passesU = validateUInt<uint32_t>(passes, "Argon2 passes");
   uint32_t versionU = validateUInt<uint32_t>(version, "Argon2 version");
 
-  ncrypto::Buffer<const char> passBuf{message->size() > 0 ? reinterpret_cast<const char*>(message->data()) : "", message->size()};
+  ncrypto::Buffer<const char> passBuf{message.size() > 0 ? reinterpret_cast<const char*>(message.data()) : "", message.size()};
 
-  ncrypto::Buffer<const unsigned char> saltBuf{nonce->size() > 0 ? reinterpret_cast<const unsigned char*>(nonce->data())
-                                                                 : reinterpret_cast<const unsigned char*>(""),
-                                               nonce->size()};
+  ncrypto::Buffer<const unsigned char> saltBuf{
+      nonce.size() > 0 ? reinterpret_cast<const unsigned char*>(nonce.data()) : reinterpret_cast<const unsigned char*>(""), nonce.size()};
 
   ncrypto::Buffer<const unsigned char> secretBuf{nullptr, 0};
-  if (secret.has_value() && secret.value()->size() > 0) {
-    secretBuf = {reinterpret_cast<const unsigned char*>(secret.value()->data()), secret.value()->size()};
+  if (secret.has_value() && secret.value().size() > 0) {
+    secretBuf = {reinterpret_cast<const unsigned char*>(secret.value().data()), secret.value().size()};
   }
 
   ncrypto::Buffer<const unsigned char> adBuf{nullptr, 0};
-  if (associatedData.has_value() && associatedData.value()->size() > 0) {
-    adBuf = {reinterpret_cast<const unsigned char*>(associatedData.value()->data()), associatedData.value()->size()};
+  if (associatedData.has_value() && associatedData.value().size() > 0) {
+    adBuf = {reinterpret_cast<const unsigned char*>(associatedData.value().data()), associatedData.value().size()};
   }
 
   auto result = ncrypto::argon2(passBuf, saltBuf, parallelismU, tagLengthU, memoryU, passesU, versionU, secretBuf, adBuf, type);
@@ -69,25 +67,23 @@ static std::shared_ptr<ArrayBuffer> hashImpl(const std::string& algorithm, const
 #endif // OPENSSL_NO_ARGON2
 #endif // OPENSSL_VERSION_NUMBER
 
-std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>>
-HybridArgon2::hash(const std::string& algorithm, const std::shared_ptr<ArrayBuffer>& message, const std::shared_ptr<ArrayBuffer>& nonce,
-                   double parallelism, double tagLength, double memory, double passes, double version,
-                   const std::optional<std::shared_ptr<ArrayBuffer>>& secret,
-                   const std::optional<std::shared_ptr<ArrayBuffer>>& associatedData) {
+Promise<ArrayBuffer> HybridArgon2::hash(const std::string& algorithm, const ArrayBuffer& message, const ArrayBuffer& nonce,
+                                        double parallelism, double tagLength, double memory, double passes, double version,
+                                        const std::optional<ArrayBuffer>& secret, const std::optional<ArrayBuffer>& associatedData) {
 #if OPENSSL_VERSION_NUMBER >= 0x30200000L && !defined(OPENSSL_NO_ARGON2)
   auto nativeMessage = ToNativeArrayBuffer(message);
   auto nativeNonce = ToNativeArrayBuffer(nonce);
-  std::optional<std::shared_ptr<ArrayBuffer>> nativeSecret;
+  std::optional<ArrayBuffer> nativeSecret;
   if (secret.has_value()) {
     nativeSecret = ToNativeArrayBuffer(secret.value());
   }
-  std::optional<std::shared_ptr<ArrayBuffer>> nativeAd;
+  std::optional<ArrayBuffer> nativeAd;
   if (associatedData.has_value()) {
     nativeAd = ToNativeArrayBuffer(associatedData.value());
   }
 
-  return Promise<std::shared_ptr<ArrayBuffer>>::async([algorithm, nativeMessage, nativeNonce, parallelism, tagLength, memory, passes,
-                                                       version, nativeSecret = std::move(nativeSecret), nativeAd = std::move(nativeAd)]() {
+  return Promise<ArrayBuffer>::async([algorithm, nativeMessage, nativeNonce, parallelism, tagLength, memory, passes, version,
+                                      nativeSecret = std::move(nativeSecret), nativeAd = std::move(nativeAd)]() {
     return hashImpl(algorithm, nativeMessage, nativeNonce, parallelism, tagLength, memory, passes, version, nativeSecret, nativeAd);
   });
 #else
@@ -95,11 +91,9 @@ HybridArgon2::hash(const std::string& algorithm, const std::shared_ptr<ArrayBuff
 #endif
 }
 
-std::shared_ptr<ArrayBuffer> HybridArgon2::hashSync(const std::string& algorithm, const std::shared_ptr<ArrayBuffer>& message,
-                                                    const std::shared_ptr<ArrayBuffer>& nonce, double parallelism, double tagLength,
-                                                    double memory, double passes, double version,
-                                                    const std::optional<std::shared_ptr<ArrayBuffer>>& secret,
-                                                    const std::optional<std::shared_ptr<ArrayBuffer>>& associatedData) {
+ArrayBuffer HybridArgon2::hashSync(const std::string& algorithm, const ArrayBuffer& message, const ArrayBuffer& nonce, double parallelism,
+                                   double tagLength, double memory, double passes, double version, const std::optional<ArrayBuffer>& secret,
+                                   const std::optional<ArrayBuffer>& associatedData) {
 #if OPENSSL_VERSION_NUMBER >= 0x30200000L && !defined(OPENSSL_NO_ARGON2)
   return hashImpl(algorithm, message, nonce, parallelism, tagLength, memory, passes, version, secret, associatedData);
 #else

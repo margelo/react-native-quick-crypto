@@ -6,7 +6,7 @@
 
 namespace margelo::nitro::crypto {
 
-void ChaCha20Poly1305Cipher::init(const std::shared_ptr<ArrayBuffer> cipher_key, const std::shared_ptr<ArrayBuffer> iv) {
+void ChaCha20Poly1305Cipher::init(const ArrayBuffer& cipher_key, const ArrayBuffer& iv) {
   // Resetting the unique_ptr frees any previous context.
   ctx.reset();
 
@@ -33,17 +33,17 @@ void ChaCha20Poly1305Cipher::init(const std::shared_ptr<ArrayBuffer> cipher_key,
 
   // Set key and IV
   // Validate key size
-  if (cipher_key->size() != kKeySize) {
+  if (cipher_key.size() != kKeySize) {
     throw std::runtime_error("ChaCha20-Poly1305 key must be 32 bytes");
   }
 
   // Validate nonce size
-  if (iv->size() != kNonceSize) {
+  if (iv.size() != kNonceSize) {
     throw std::runtime_error("ChaCha20-Poly1305 nonce must be 12 bytes");
   }
 
-  const unsigned char* key_ptr = reinterpret_cast<const unsigned char*>(cipher_key->data());
-  const unsigned char* iv_ptr = reinterpret_cast<const unsigned char*>(iv->data());
+  const unsigned char* key_ptr = dataOrEmpty(cipher_key);
+  const unsigned char* iv_ptr = dataOrEmpty(iv);
 
   if (EVP_CipherInit_ex(ctx.get(), nullptr, nullptr, key_ptr, iv_ptr, is_cipher) != 1) {
     unsigned long err = ERR_get_error();
@@ -59,11 +59,11 @@ void ChaCha20Poly1305Cipher::init(const std::shared_ptr<ArrayBuffer> cipher_key,
   auth_tag_state = kAuthTagUnknown;
 }
 
-std::shared_ptr<ArrayBuffer> ChaCha20Poly1305Cipher::update(const std::shared_ptr<ArrayBuffer>& data) {
+ArrayBuffer ChaCha20Poly1305Cipher::update(const ArrayBuffer& data) {
   checkCtx();
   checkNotFinalized();
   has_update_called = true;
-  size_t in_len = data->size();
+  size_t in_len = data.size();
   if (in_len > INT_MAX) {
     throw std::runtime_error("Message too long");
   }
@@ -73,7 +73,7 @@ std::shared_ptr<ArrayBuffer> ChaCha20Poly1305Cipher::update(const std::shared_pt
   auto out_buf = std::make_unique<uint8_t[]>(out_len);
 
   // Perform the cipher update operation
-  if (EVP_CipherUpdate(ctx.get(), out_buf.get(), &out_len, data->data(), in_len) != 1) {
+  if (EVP_CipherUpdate(ctx.get(), out_buf.get(), &out_len, dataOrEmpty(data), in_len) != 1) {
     unsigned long err = ERR_get_error();
     char err_buf[256];
     ERR_error_string_n(err, err_buf, sizeof(err_buf));
@@ -82,10 +82,10 @@ std::shared_ptr<ArrayBuffer> ChaCha20Poly1305Cipher::update(const std::shared_pt
 
   // Create and return a new buffer of exact size needed
   uint8_t* raw_ptr = out_buf.get();
-  return std::make_shared<NativeArrayBuffer>(out_buf.release(), out_len, [raw_ptr]() { delete[] raw_ptr; });
+  return ArrayBuffer::wrap(out_buf.release(), out_len, [raw_ptr]() { delete[] raw_ptr; });
 }
 
-std::shared_ptr<ArrayBuffer> ChaCha20Poly1305Cipher::final() {
+ArrayBuffer ChaCha20Poly1305Cipher::final() {
   checkCtx();
   checkNotFinalized();
 
@@ -111,17 +111,17 @@ std::shared_ptr<ArrayBuffer> ChaCha20Poly1305Cipher::final() {
 
   is_finalized = true;
   unsigned char* raw_ptr = out_buf.get();
-  return std::make_shared<NativeArrayBuffer>(out_buf.release(), out_len, [raw_ptr]() { delete[] raw_ptr; });
+  return ArrayBuffer::wrap(out_buf.release(), out_len, [raw_ptr]() { delete[] raw_ptr; });
 }
 
-bool ChaCha20Poly1305Cipher::setAAD(const std::shared_ptr<ArrayBuffer>& data, std::optional<double> plaintextLength) {
+bool ChaCha20Poly1305Cipher::setAAD(const ArrayBuffer& data, const std::optional<double>& plaintextLength) {
   checkCtx();
   checkAADBeforeUpdate();
-  size_t aad_len = data->size();
+  size_t aad_len = data.size();
 
   // Set AAD data
   int out_len = 0;
-  if (EVP_CipherUpdate(ctx.get(), nullptr, &out_len, data->data(), aad_len) != 1) {
+  if (EVP_CipherUpdate(ctx.get(), nullptr, &out_len, dataOrEmpty(data), aad_len) != 1) {
     unsigned long err = ERR_get_error();
     char err_buf[256];
     ERR_error_string_n(err, err_buf, sizeof(err_buf));
@@ -130,7 +130,7 @@ bool ChaCha20Poly1305Cipher::setAAD(const std::shared_ptr<ArrayBuffer>& data, st
   return true;
 }
 
-std::shared_ptr<ArrayBuffer> ChaCha20Poly1305Cipher::getAuthTag() {
+ArrayBuffer ChaCha20Poly1305Cipher::getAuthTag() {
   checkCtx();
   if (!is_cipher) {
     throw std::runtime_error("getAuthTag can only be called during encryption");
@@ -149,20 +149,20 @@ std::shared_ptr<ArrayBuffer> ChaCha20Poly1305Cipher::getAuthTag() {
   }
 
   uint8_t* raw_ptr = tag_buf.get();
-  return std::make_shared<NativeArrayBuffer>(tag_buf.release(), kTagSize, [raw_ptr]() { delete[] raw_ptr; });
+  return ArrayBuffer::wrap(tag_buf.release(), kTagSize, [raw_ptr]() { delete[] raw_ptr; });
 }
 
-bool ChaCha20Poly1305Cipher::setAuthTag(const std::shared_ptr<ArrayBuffer>& tag) {
+bool ChaCha20Poly1305Cipher::setAuthTag(const ArrayBuffer& tag) {
   checkCtx();
   if (is_cipher) {
     throw std::runtime_error("setAuthTag can only be called during decryption");
   }
 
-  if (tag->size() != kTagSize) {
+  if (tag.size() != kTagSize) {
     throw std::runtime_error("ChaCha20-Poly1305 tag must be 16 bytes");
   }
 
-  if (EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_AEAD_SET_TAG, kTagSize, tag->data()) != 1) {
+  if (EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_AEAD_SET_TAG, kTagSize, tag.data()) != 1) {
     unsigned long err = ERR_get_error();
     char err_buf[256];
     ERR_error_string_n(err, err_buf, sizeof(err_buf));

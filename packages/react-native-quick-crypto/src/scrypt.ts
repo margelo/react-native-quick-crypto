@@ -1,6 +1,5 @@
 import { Buffer } from '@craftzdog/react-native-buffer';
-import { NitroModules } from 'react-native-nitro-modules';
-import type { Scrypt as NativeScrypt } from './specs/scrypt.nitro';
+import { Scrypt as NativeScrypt } from './specs/scrypt.nitro';
 import { binaryLikeToArrayBuffer } from './utils';
 import type { BinaryLike } from './utils';
 
@@ -18,15 +17,6 @@ export interface ScryptOptions {
 }
 
 type ScryptCallback = (err: Error | null, derivedKey?: Buffer) => void;
-
-// Lazy load native module
-let native: NativeScrypt;
-function getNative(): NativeScrypt {
-  if (native == null) {
-    native = NitroModules.createHybridObject<NativeScrypt>('Scrypt');
-  }
-  return native;
-}
 
 const defaults = {
   N: 16384,
@@ -158,17 +148,22 @@ export function scrypt(
 
     validateScryptKeylen(keylen);
 
-    const nativeMod = getNative();
-    nativeMod
-      .deriveKey(sanitizedPassword, sanitizedSalt, N, r, p, maxmem, keylen)
-      .then(
-        res => {
-          cb(null, Buffer.from(res));
-        },
-        err => {
-          cb(err);
-        },
-      );
+    NativeScrypt.deriveKey(
+      sanitizedPassword,
+      sanitizedSalt,
+      N,
+      r,
+      p,
+      maxmem,
+      keylen,
+    ).then(
+      res => {
+        cb(null, Buffer.from(res));
+      },
+      err => {
+        cb(err);
+      },
+    );
   } catch (err) {
     cb(err as Error);
   }
@@ -186,8 +181,7 @@ export function scryptSync(
 
   validateScryptKeylen(keylen);
 
-  const nativeMod = getNative();
-  const result = nativeMod.deriveKeySync(
+  const result = NativeScrypt.deriveKeySync(
     sanitizedPassword,
     sanitizedSalt,
     N,

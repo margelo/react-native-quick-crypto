@@ -6,9 +6,9 @@ namespace margelo::nitro::crypto {
 
 class GCMCipher : public HybridCipher {
  public:
-  GCMCipher() : HybridObject(TAG) {}
+  GCMCipher() = default;
 
-  void init(const std::shared_ptr<ArrayBuffer> cipher_key, const std::shared_ptr<ArrayBuffer> iv) override;
+  void init(const ArrayBuffer& cipher_key, const ArrayBuffer& iv) override;
 };
 
 } // namespace margelo::nitro::crypto

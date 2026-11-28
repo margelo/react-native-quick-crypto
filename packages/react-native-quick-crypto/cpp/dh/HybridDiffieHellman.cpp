@@ -22,7 +22,7 @@ static constexpr int kMinDHPrimeBits = 2048;
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
-void HybridDiffieHellman::init(const std::shared_ptr<ArrayBuffer>& prime, const std::shared_ptr<ArrayBuffer>& generator) {
+void HybridDiffieHellman::init(const ArrayBuffer& prime, const ArrayBuffer& generator) {
   // Create DH structure
   DH_ptr dh(DH_new(), DH_free);
   if (!dh) {
@@ -30,8 +30,8 @@ void HybridDiffieHellman::init(const std::shared_ptr<ArrayBuffer>& prime, const 
   }
 
   // Convert prime and generator to BIGNUMs
-  BIGNUM* p = BN_bin2bn(prime->data(), static_cast<int>(prime->size()), nullptr);
-  BIGNUM* g = BN_bin2bn(generator->data(), static_cast<int>(generator->size()), nullptr);
+  BIGNUM* p = BN_bin2bn(dataOrEmpty(prime), static_cast<int>(prime.size()), nullptr);
+  BIGNUM* g = BN_bin2bn(dataOrEmpty(generator), static_cast<int>(generator.size()), nullptr);
 
   if (!p || !g) {
     if (p)
@@ -98,7 +98,7 @@ void HybridDiffieHellman::initWithSize(double primeLength, double generator) {
   _pkey.reset(params);
 }
 
-std::shared_ptr<ArrayBuffer> HybridDiffieHellman::generateKeys() {
+ArrayBuffer HybridDiffieHellman::generateKeys() {
   ensureInitialized();
 
   // EVP_PKEY_get1_DH returns a mutable, ref-counted DH copy so we can
@@ -126,7 +126,7 @@ std::shared_ptr<ArrayBuffer> HybridDiffieHellman::generateKeys() {
   return getPublicKey();
 }
 
-std::shared_ptr<ArrayBuffer> HybridDiffieHellman::computeSecret(const std::shared_ptr<ArrayBuffer>& otherPublicKey) {
+ArrayBuffer HybridDiffieHellman::computeSecret(const ArrayBuffer& otherPublicKey) {
   ensureInitialized();
 
   const DH* ourDh = getDH();
@@ -140,7 +140,7 @@ std::shared_ptr<ArrayBuffer> HybridDiffieHellman::computeSecret(const std::share
   // Match the ncrypto pattern (DHPointer::checkPublicKey) and Node.js error
   // surface so callers see why the key was rejected.
   {
-    BN_ptr peerPubCheck(BN_bin2bn(otherPublicKey->data(), static_cast<int>(otherPublicKey->size()), nullptr), BN_free);
+    BN_ptr peerPubCheck(BN_bin2bn(dataOrEmpty(otherPublicKey), static_cast<int>(otherPublicKey.size()), nullptr), BN_free);
     if (!peerPubCheck) {
       throw std::runtime_error("DiffieHellman: failed to parse peer public key");
     }
@@ -171,7 +171,7 @@ std::shared_ptr<ArrayBuffer> HybridDiffieHellman::computeSecret(const std::share
   // Duplicate parameters for peer
   BIGNUM* peerP = BN_dup(p);
   BIGNUM* peerG = BN_dup(g);
-  BIGNUM* peerPubKey = BN_bin2bn(otherPublicKey->data(), static_cast<int>(otherPublicKey->size()), nullptr);
+  BIGNUM* peerPubKey = BN_bin2bn(dataOrEmpty(otherPublicKey), static_cast<int>(otherPublicKey.size()), nullptr);
 
   if (!peerP || !peerG || !peerPubKey) {
     if (peerP)
@@ -241,7 +241,7 @@ std::shared_ptr<ArrayBuffer> HybridDiffieHellman::computeSecret(const std::share
   return ToNativeArrayBuffer(secret);
 }
 
-std::shared_ptr<ArrayBuffer> HybridDiffieHellman::getPrime() {
+ArrayBuffer HybridDiffieHellman::getPrime() {
   ensureInitialized();
   const DH* dh = getDH();
 
@@ -258,7 +258,7 @@ std::shared_ptr<ArrayBuffer> HybridDiffieHellman::getPrime() {
   return ToNativeArrayBuffer(buf);
 }
 
-std::shared_ptr<ArrayBuffer> HybridDiffieHellman::getGenerator() {
+ArrayBuffer HybridDiffieHellman::getGenerator() {
   ensureInitialized();
   const DH* dh = getDH();
 
@@ -275,7 +275,7 @@ std::shared_ptr<ArrayBuffer> HybridDiffieHellman::getGenerator() {
   return ToNativeArrayBuffer(buf);
 }
 
-std::shared_ptr<ArrayBuffer> HybridDiffieHellman::getPublicKey() {
+ArrayBuffer HybridDiffieHellman::getPublicKey() {
   ensureInitialized();
   const DH* dh = getDH();
 
@@ -292,7 +292,7 @@ std::shared_ptr<ArrayBuffer> HybridDiffieHellman::getPublicKey() {
   return ToNativeArrayBuffer(buf);
 }
 
-std::shared_ptr<ArrayBuffer> HybridDiffieHellman::getPrivateKey() {
+ArrayBuffer HybridDiffieHellman::getPrivateKey() {
   ensureInitialized();
   const DH* dh = getDH();
 
@@ -309,7 +309,7 @@ std::shared_ptr<ArrayBuffer> HybridDiffieHellman::getPrivateKey() {
   return ToNativeArrayBuffer(buf);
 }
 
-void HybridDiffieHellman::setPublicKey(const std::shared_ptr<ArrayBuffer>& publicKey) {
+void HybridDiffieHellman::setPublicKey(const ArrayBuffer& publicKey) {
   ensureInitialized();
   const DH* dh = getDH();
 
@@ -351,7 +351,7 @@ void HybridDiffieHellman::setPublicKey(const std::shared_ptr<ArrayBuffer>& publi
   }
 
   // Convert new public key
-  BIGNUM* newPub = BN_bin2bn(publicKey->data(), static_cast<int>(publicKey->size()), nullptr);
+  BIGNUM* newPub = BN_bin2bn(dataOrEmpty(publicKey), static_cast<int>(publicKey.size()), nullptr);
   BIGNUM* newPriv = oldPriv ? BN_dup(oldPriv) : nullptr;
 
   if (!newPub) {
@@ -381,7 +381,7 @@ void HybridDiffieHellman::setPublicKey(const std::shared_ptr<ArrayBuffer>& publi
   _pkey = std::move(newPkey);
 }
 
-void HybridDiffieHellman::setPrivateKey(const std::shared_ptr<ArrayBuffer>& privateKey) {
+void HybridDiffieHellman::setPrivateKey(const ArrayBuffer& privateKey) {
   ensureInitialized();
   const DH* dh = getDH();
 
@@ -424,7 +424,7 @@ void HybridDiffieHellman::setPrivateKey(const std::shared_ptr<ArrayBuffer>& priv
 
   // Convert new private key
   BIGNUM* newPub = oldPub ? BN_dup(oldPub) : nullptr;
-  BIGNUM* newPriv = BN_bin2bn(privateKey->data(), static_cast<int>(privateKey->size()), nullptr);
+  BIGNUM* newPriv = BN_bin2bn(dataOrEmpty(privateKey), static_cast<int>(privateKey.size()), nullptr);
 
   if (!newPriv) {
     if (newPub)

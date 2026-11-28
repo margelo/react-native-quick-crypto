@@ -1,7 +1,22 @@
-import type { HybridObject } from 'react-native-nitro-modules';
+import { Android, Apple, type HybridObject } from 'nitro-core';
+export * from '#nitro/DiffieHellman';
 
-export interface DiffieHellman
-  extends HybridObject<{ ios: 'c++'; android: 'c++' }> {
+@Apple({
+  language: 'c++',
+  implementation: {
+    className: 'HybridDiffieHellman',
+    include: '"HybridDiffieHellman.hpp"',
+  },
+})
+@Android({
+  language: 'c++',
+  implementation: {
+    className: 'HybridDiffieHellman',
+    include: '"HybridDiffieHellman.hpp"',
+  },
+})
+export declare class DiffieHellman extends HybridObject {
+  constructor();
   init(prime: ArrayBuffer, generator: ArrayBuffer): void;
   initWithSize(primeLength: number, generator: number): void;
   generateKeys(): ArrayBuffer;

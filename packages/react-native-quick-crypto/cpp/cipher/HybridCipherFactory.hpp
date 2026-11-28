@@ -8,12 +8,12 @@
 #include "ChaCha20Cipher.hpp"
 #include "ChaCha20Poly1305Cipher.hpp"
 #include "GCMCipher.hpp"
-#include "HybridCipherFactorySpec.hpp"
 #include "OCBCipher.hpp"
 #include "QuickCryptoUtils.hpp"
 #include "XChaCha20Poly1305Cipher.hpp"
 #include "XSalsa20Cipher.hpp"
 #include "XSalsa20Poly1305Cipher.hpp"
+#include <QuickCrypto/HybridCipherFactorySpec.hpp>
 
 namespace margelo::nitro::crypto {
 
@@ -21,12 +21,8 @@ using namespace facebook;
 
 class HybridCipherFactory : public HybridCipherFactorySpec {
  public:
-  HybridCipherFactory() : HybridObject(TAG) {}
-  ~HybridCipherFactory() = default;
-
- public:
   // Factory method exposed to JS
-  inline std::shared_ptr<HybridCipherSpec> createCipher(const CipherArgs& args) {
+  static inline std::shared_ptr<HybridCipherSpec> createCipher(const CipherArgs& args) {
     // Create the appropriate cipher instance based on mode
     std::shared_ptr<HybridCipher> cipherInstance;
 
