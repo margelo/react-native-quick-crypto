@@ -9,7 +9,7 @@ Outcome: the shared JS entry imports no React Native module, an RN entry install
 - [x] Phase 1: shared JS without React Native, RN entry, `exports`.
 - [x] Phase 2: Android RN library cleanup (Kotlin package, Gradle, CMake).
 - [x] Phase 3: iOS autolinking metadata (`react-native.config.js`, `swiftpmConfig`).
-- [ ] Phase 4: bare-host documentation.
+- [x] Phase 4: bare-host documentation.
 - [ ] Qualification: tsc, lint, format, Jest, Android example build and launch.
 - [ ] Independent review (Opus).
 - [ ] Move plan to `plans/done/`, deliver PR against `next`.
@@ -41,6 +41,8 @@ From #1100 and the issue: one package, no rename; nitrogen `bare`; Nitro peers o
 - macOS, 217c9cb5: read-only Fable recon verified the state above.
 - macOS, this commit: `bun --filter=react-native-quick-crypto prepare` exit 0 (lib/module/index.rn.js, lib/commonjs/index.js, lib/typescript/index.rn.d.ts emitted); root `bun tsc`, `bun lint`, `bun format` exit 0; package `bun run test` 3 suites, 19 tests pass; `bun run circular` clean; `require.resolve('react-native-quick-crypto/jest')` and root resolve from example succeed.
 - macOS, Android (arm64-v8a build), this commit: `cd example && bun run build:android` exit 0 (BUILD SUCCESSFUL, `react-native-quick-crypto:compileDebugKotlin` and `buildCMakeDebug[arm64-v8a]` ran); `llvm-nm -D --defined-only libQuickCrypto.so | grep -c -E ' (EVP_|ERR_get_error)'` = 0; `libQuickCrypto.so` packaged in the debug APK.
+
+- macOS, phase 4: `cd docs && bun run types:check` passed; new guide `docs/content/docs/guides/bare-host.mdx` registered in `guides/meta.json`. Nitro link target checked against `~/dev/nitro-v1-src/docs/sidebars.ts` (`guides/entry-point`).
 
 ## Unverified
 

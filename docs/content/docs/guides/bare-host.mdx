@@ -1,0 +1,59 @@
+---
+title: Bare Host (No React Native)
+description: Load RNQC in a JSI runtime without React Native
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+RNQC 2.0 is generated for Nitro Modules v1 with nitrogen's `bare` environment. The same package runs in a React Native 0.88+ app and in any host that provides a `jsi::Runtime`, such as Hermes embedded without React Native.
+
+<Callout type="warn">
+  Bare-host support is new in RNQC 2.0. Native packaging for bare hosts (Swift Package Manager on Apple, CMake on Android) is still being finalized.
+</Callout>
+
+## Install
+
+A bare host needs `nitro-core`, but not `react-native` or `react-native-nitro-modules`:
+
+```bash
+bun add react-native-quick-crypto nitro-core
+```
+
+Both Nitro packages are optional peers of RNQC. React Native apps install `react-native-nitro-modules`, and bare hosts install `nitro-core`. Use the exact Nitro Modules v1 version that RNQC's `peerDependencies` pins.
+
+## Install Nitro in the runtime
+
+Before any JavaScript imports RNQC, install Nitro into your runtime with `margelo::nitro::install`:
+
+```cpp
+#include <jsi/jsi.h>
+#include <NitroModules/InstallNitro.hpp>
+#include <NitroModules/Dispatcher.hpp>
+
+jsi::Runtime& runtime = ...;
+std::shared_ptr<margelo::nitro::Dispatcher> dispatcher = ...;
+margelo::nitro::install(runtime, dispatcher);
+```
+
+The `Dispatcher` schedules calls on the runtime's thread. RNQC's async APIs (promises and callbacks) need a dispatcher. See Nitro's [entry point guide](https://nitro.margelo.com/docs/guides/entry-point) for details.
+
+## Register RNQC's hybrid objects
+
+Register RNQC's native classes once, before JavaScript looks them up:
+
+- **Android:** load `libQuickCrypto.so`. Its `JNI_OnLoad` calls `margelo::nitro::crypto::registerAllNatives()`.
+- **Apple:** call `margelo::nitro::crypto::registerHybridClasses()` from `<QuickCrypto/QuickCryptoAutolinking.hpp>`. Skip this call if your build also compiles the generated `QuickCryptoAutolinking.mm`, which registers the classes when the binary loads.
+
+## Load RNQC from JavaScript
+
+Bundle for your host without the `react-native` export condition. RNQC's `exports` then resolve to the shared entry, which imports no React Native module:
+
+```ts
+import { createHash, install } from 'react-native-quick-crypto';
+
+install(); // optional: sets global.crypto and global.Buffer
+
+createHash('sha256').update('abc').digest('hex');
+```
+
+The `react-native` condition selects an entry that imports `react-native-nitro-modules` and `react-native-quick-base64` first. In a bare host, `install()` doesn't set the `base64ToArrayBuffer` or `base64FromArrayBuffer` globals.
