@@ -6,13 +6,13 @@ namespace margelo::nitro::crypto {
 
 class ChaCha20Cipher : public HybridCipher {
  public:
-  ChaCha20Cipher() : HybridObject(TAG) {}
+  ChaCha20Cipher() = default;
   // Destructor defaulted: HybridCipher's unique_ptr ctx frees itself.
   ~ChaCha20Cipher() override = default;
 
-  void init(const std::shared_ptr<ArrayBuffer> cipher_key, const std::shared_ptr<ArrayBuffer> iv) override;
-  std::shared_ptr<ArrayBuffer> update(const std::shared_ptr<ArrayBuffer>& data) override;
-  std::shared_ptr<ArrayBuffer> final() override;
+  void init(const ArrayBuffer& cipher_key, const ArrayBuffer& iv) override;
+  ArrayBuffer update(const ArrayBuffer& data) override;
+  ArrayBuffer final() override;
 
  private:
   // ChaCha20 uses a 256-bit key (32 bytes) and a 128-bit IV (16 bytes)

@@ -9,17 +9,18 @@ Done when RNQC compiles against Nitro Modules v1 on Android (real example build)
 - [x] Phase 1: JS/toolchain flip. Bump Nitro packages, rewrite `nitro.json`, port specs, regenerate, replace call sites, fix bob, Metro and tsconfig for decorators and `#nitro/*`.
 - [x] Phase 2: C++ foundation and stateless modules, plus the standalone compile script.
 - [ ] Phase 3: C++ stateful modules. The compile script passes for every TU on both targets.
+  - [x] 3a: cipher (base, CCM, ChaCha20, ChaCha20-Poly1305, GCM, OCB, XChaCha20-Poly1305, XSalsa20, XSalsa20-Poly1305, factory), Hash, Hmac, Kmac, Blake3, SignHandle, VerifyHandle, X509Certificate.
+  - [ ] 3b: keypair modules (below).
 - [ ] Phase 4: Android compile proof (cpp-adapter, nitro-core cmake shim, `bun run build:android`) and the deprecation script.
 - [ ] Independent review and fixes.
 - [ ] Move plan, push `next` and the branch, open PR into `next`.
 
-## Phase 3 remaining TUs
+## Phase 3 remaining TUs (after 3a)
 
-`scripts/check-nitro-v1-compile.sh` (both targets) fails on exactly these at Phase 2, each because its header still includes the unported `"HybridXSpec.hpp"`:
+`scripts/check-nitro-v1-compile.sh` (both targets) fails on exactly these 3b TUs, each because its header still includes the unported `"HybridXSpec.hpp"`:
 
-- Hand-written (26): `blake3/HybridBlake3`, `cipher/{CCMCipher,ChaCha20Cipher,ChaCha20Poly1305Cipher,GCMCipher,HybridCipher,OCBCipher,XChaCha20Poly1305Cipher,XSalsa20Cipher,XSalsa20Poly1305Cipher}`, `dh/{HybridDhKeyPair,HybridDiffieHellman}`, `dsa/HybridDsaKeyPair`, `ec/HybridEcKeyPair`, `ecdh/HybridECDH`, `ed25519/HybridEdKeyPair`, `hash/HybridHash`, `hmac/HybridHmac`, `kmac/HybridKmac`, `mldsa/HybridMlDsaKeyPair`, `mlkem/HybridMlKemKeyPair`, `rsa/HybridRsaKeyPair`, `sign/{HybridSignHandle,HybridVerifyHandle}`, `slhdsa/HybridSlhDsaKeyPair`, `x509/HybridX509Certificate`.
-- Header-only, ported with their owners: `cipher/HybridCipherFactory.hpp` (statics: `createCipher`), `sign/SignUtils.hpp`.
-- Generated SpecClass TUs that go green once the matching impl header is ported (19 per target): Blake3, Cipher, CipherFactory, DhKeyPair, DiffieHellman, DsaKeyPair, ECDH, EcKeyPair, EdKeyPair, Hash, Hmac, Kmac, MlDsaKeyPair, MlKemKeyPair, RsaKeyPair, SignHandle, SlhDsaKeyPair, VerifyHandle, X509CertificateHandle.
+- Hand-written (10): `dh/{HybridDhKeyPair,HybridDiffieHellman}`, `dsa/HybridDsaKeyPair`, `ec/HybridEcKeyPair`, `ecdh/HybridECDH`, `ed25519/HybridEdKeyPair`, `mldsa/HybridMlDsaKeyPair`, `mlkem/HybridMlKemKeyPair`, `rsa/HybridRsaKeyPair`, `slhdsa/HybridSlhDsaKeyPair`.
+- Generated SpecClass TUs that go green once the matching impl header is ported (10 per target): DhKeyPair, DiffieHellman, DsaKeyPair, ECDH, EcKeyPair, EdKeyPair, MlDsaKeyPair, MlKemKeyPair, RsaKeyPair, SlhDsaKeyPair.
 
 Phase 3 callers of ported helpers: `KeyObjectData::CreateSecret`/`GetSymmetricKey` and `GetPublicOrPrivateKey`/`GetPrivateKey` now take/return value `ArrayBuffer`/`std::optional<ArrayBuffer>`; `ToNativeArrayBuffer(...)` returns `ArrayBuffer` (deep copy); `dataOrEmpty(const ArrayBuffer&)` is the null-safe pointer helper.
 
@@ -45,6 +46,9 @@ Phase 3 callers of ported helpers: `KeyObjectData::CreateSecret`/`GetSymmetricKe
 - v1 structs lost their default constructors, so `KeyDetail{}` became an all-`nullopt` `emptyKeyDetail()` helper in `HybridKeyObjectHandle.cpp`.
 - `KeyObjectData::Data::symmetric_key` is a `const std::optional<ArrayBuffer>` (no default `ArrayBuffer`); `KeyObjectHandle.init` and `initJwk` still deep-copy into it before `CreateSecret`.
 - The nested `Class` for `KeyObjectHandle` and `Utils` keeps the spec `name`, extends `Spec::Class`, and overrides `getHybridClass()`; the registered class stays `Spec::Class` whose generated constructor builds the extended instance.
+- Phase 3a: `HybridCipher` is not `final`; subclasses override `init(const ArrayBuffer&, const ArrayBuffer&)` and `HybridCipherFactory::createCipher` stays `static inline` returning `shared_ptr<HybridCipherSpec>` (subclasses reached via `static_pointer_cast`). `getSupportedCiphers`/`getCipherInfo` are plain statics; the public default constructor stays because the factory instantiates the base. Spec parameters `std::optional<double>` became `const std::optional<double>&`.
+- Phase 3a: zero-length results (`CCM` decrypt final, `ChaCha20` final, libsodium update/final empties) use `ArrayBuffer::empty()` instead of a wrapped zero-length or null-pointer buffer. No `wrap` site in 3a used a cleansing deleter, so none was removed; the destructor wipes (`secureZero`, `sodium_memzero`) are untouched. `CRYPTO_memcmp` is not used by these ciphers (OpenSSL and libsodium verify tags internally), so no comparison changed.
+- Phase 3a: `data()` of empty `ArrayBuffer`s feeding OpenSSL, libsodium memcpy and blake3 goes through `dataOrEmpty(...)`. Kmac and Hmac key handling is unchanged (empty KMAC key still rejected; empty HMAC key still replaced by the dummy byte). `HybridBlake3::update` lost its `if (!data)` null check because `ArrayBuffer` is a value type.
 - The PR targets `next`, so the `agentscm/local-validation` attestation does not apply (`docs/local-e2e.md`).
 
 ## Evidence
@@ -52,6 +56,8 @@ Phase 3 callers of ported helpers: `KeyObjectData::CreateSecret`/`GetSymmetricKe
 - Phase 1 (macOS, commit 435b2de1): `bun install`; `bun --filter="react-native-quick-crypto" specs` (nitrogen v1: Generated 30/30 HybridObjects); `bun tsc` (root, both workspaces) exit 0; `bun lint` exit 0; `bun format` exit 0; `bun --filter="react-native-quick-crypto" prepare` (tsc + bob build, commonjs/module/typescript) exit 0; `cd packages/react-native-quick-crypto && bun run test` 3 suites, 19 tests passed; `bun run circular` no cycles. Native does not compile at this commit (C++ unported).
 
 - Phase 2 (macOS, Xcode iphonesimulator SDK, NDK 29.0.14206865, commit f9d82ee8): `scripts/check-nitro-v1-compile.sh` with no files on `arm64-apple-ios16.0-simulator` and `aarch64-linux-android26`. Every Phase 2 TU passes on both (all `cpp/{argon2,certificate,hkdf,keys,pbkdf2,prime,random,scrypt,turboshake,utils}`, `cpp/cipher/HybridRsaCipher.cpp`, generated shared, Apple and Android Class TUs for the ported modules, `QuickCryptoAutolinking.cpp`, `QuickCryptoOnLoad.cpp`, ncrypto sources). 63 of 108 TUs pass per target; the 45 failures are the Phase 3 list above. Negative control: `scripts/check-nitro-v1-compile.sh cpp/hash/HybridHash.cpp` exits 1 (`'HybridHashSpec.hpp' file not found`). `clang-format -i` on modified C++ files. `OPENSSL_ROOT_DIR=/opt/homebrew/opt/openssl@3.6 scripts/check-ncrypto-openssl-deprecations.sh` exit 0 (OpenSSL 3.6.2); without the override the script picks Homebrew `openssl@4` (4.1 deprecations in unmodified `ncrypto.cpp`) and fails, unrelated to this diff. No TypeScript changed.
+
+- Phase 3a (macOS, Xcode iphonesimulator SDK, NDK 29.0.14206865, working tree on top of df3344ab, committed as the Phase 3a commit): `scripts/check-nitro-v1-compile.sh` with no files on `arm64-apple-ios16.0-simulator` and `aarch64-linux-android26`: 88 of 108 TUs pass per target; the 20 failures per target are exactly the Phase 3b list above (10 hand-written, 10 generated SpecClass). All 3a TUs and their generated Spec/SpecClass TUs pass on both targets. `SODIUM_ENABLED=1 scripts/check-nitro-v1-compile.sh cpp/cipher/X*.cpp` (XChaCha20-Poly1305, XSalsa20, XSalsa20-Poly1305 with the libsodium branches compiled in) passes on both targets. `clang-format -i` on modified C++ files. No runtime run.
 
 ## Unverified
 

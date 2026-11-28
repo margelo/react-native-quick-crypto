@@ -17,13 +17,13 @@ void HybridBlake3::initHash() {
   initialized = true;
 }
 
-void HybridBlake3::initKeyed(const std::shared_ptr<ArrayBuffer>& keyBuffer) {
-  if (!keyBuffer || keyBuffer->size() != BLAKE3_KEY_LEN) {
+void HybridBlake3::initKeyed(const ArrayBuffer& keyBuffer) {
+  if (keyBuffer.size() != BLAKE3_KEY_LEN) {
     throw std::runtime_error("BLAKE3 key must be exactly 32 bytes");
   }
 
   std::array<uint8_t, BLAKE3_KEY_LEN> keyArray;
-  std::memcpy(keyArray.data(), keyBuffer->data(), BLAKE3_KEY_LEN);
+  std::memcpy(keyArray.data(), keyBuffer.data(), BLAKE3_KEY_LEN);
 
   blake3_hasher_init_keyed(&hasher, keyArray.data());
   mode = Mode::Keyed;
@@ -44,17 +44,14 @@ void HybridBlake3::initDeriveKey(const std::string& ctx) {
   initialized = true;
 }
 
-void HybridBlake3::update(const std::shared_ptr<ArrayBuffer>& data) {
+void HybridBlake3::update(const ArrayBuffer& data) {
   if (!initialized) {
     throw std::runtime_error("BLAKE3 hasher not initialized");
   }
-  if (!data) {
-    return;
-  }
-  blake3_hasher_update(&hasher, data->data(), data->size());
+  blake3_hasher_update(&hasher, dataOrEmpty(data), data.size());
 }
 
-std::shared_ptr<ArrayBuffer> HybridBlake3::digest(std::optional<double> length) {
+ArrayBuffer HybridBlake3::digest(const std::optional<double>& length) {
   if (!initialized) {
     throw std::runtime_error("BLAKE3 hasher not initialized");
   }
@@ -72,7 +69,7 @@ std::shared_ptr<ArrayBuffer> HybridBlake3::digest(std::optional<double> length) 
   blake3_hasher_finalize(&hasher, output.get(), outLen);
 
   uint8_t* raw_ptr = output.get();
-  return std::make_shared<margelo::nitro::NativeArrayBuffer>(output.release(), outLen, [raw_ptr]() { delete[] raw_ptr; });
+  return ArrayBuffer::wrap(output.release(), outLen, [raw_ptr]() { delete[] raw_ptr; });
 }
 
 void HybridBlake3::reset() {

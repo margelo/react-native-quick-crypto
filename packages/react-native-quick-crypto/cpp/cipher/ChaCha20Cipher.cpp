@@ -6,7 +6,7 @@
 
 namespace margelo::nitro::crypto {
 
-void ChaCha20Cipher::init(const std::shared_ptr<ArrayBuffer> cipher_key, const std::shared_ptr<ArrayBuffer> iv) {
+void ChaCha20Cipher::init(const ArrayBuffer& cipher_key, const ArrayBuffer& iv) {
   // Resetting the unique_ptr frees any previous context.
   ctx.reset();
 
@@ -33,17 +33,17 @@ void ChaCha20Cipher::init(const std::shared_ptr<ArrayBuffer> cipher_key, const s
 
   // Set key and IV
   // Validate key size
-  if (cipher_key->size() != kKeySize) {
+  if (cipher_key.size() != kKeySize) {
     throw std::runtime_error("ChaCha20 key must be 32 bytes");
   }
 
   // Validate IV size
-  if (iv->size() != kIVSize) {
+  if (iv.size() != kIVSize) {
     throw std::runtime_error("ChaCha20 IV must be 16 bytes");
   }
 
-  const unsigned char* key_ptr = reinterpret_cast<const unsigned char*>(cipher_key->data());
-  const unsigned char* iv_ptr = reinterpret_cast<const unsigned char*>(iv->data());
+  const unsigned char* key_ptr = dataOrEmpty(cipher_key);
+  const unsigned char* iv_ptr = dataOrEmpty(iv);
 
   if (EVP_CipherInit_ex(ctx.get(), nullptr, nullptr, key_ptr, iv_ptr, is_cipher) != 1) {
     unsigned long err = ERR_get_error();
@@ -54,10 +54,10 @@ void ChaCha20Cipher::init(const std::shared_ptr<ArrayBuffer> cipher_key, const s
   }
 }
 
-std::shared_ptr<ArrayBuffer> ChaCha20Cipher::update(const std::shared_ptr<ArrayBuffer>& data) {
+ArrayBuffer ChaCha20Cipher::update(const ArrayBuffer& data) {
   checkCtx();
   checkNotFinalized();
-  size_t in_len = data->size();
+  size_t in_len = data.size();
   if (in_len > INT_MAX) {
     throw std::runtime_error("Message too long");
   }
@@ -67,7 +67,7 @@ std::shared_ptr<ArrayBuffer> ChaCha20Cipher::update(const std::shared_ptr<ArrayB
   auto out_buf = std::make_unique<uint8_t[]>(out_len);
 
   // Perform the cipher update operation
-  if (EVP_CipherUpdate(ctx.get(), out_buf.get(), &out_len, data->data(), in_len) != 1) {
+  if (EVP_CipherUpdate(ctx.get(), out_buf.get(), &out_len, dataOrEmpty(data), in_len) != 1) {
     unsigned long err = ERR_get_error();
     char err_buf[256];
     ERR_error_string_n(err, err_buf, sizeof(err_buf));
@@ -76,16 +76,14 @@ std::shared_ptr<ArrayBuffer> ChaCha20Cipher::update(const std::shared_ptr<ArrayB
 
   // Create and return a new buffer of exact size needed
   uint8_t* raw_ptr = out_buf.get();
-  return std::make_shared<NativeArrayBuffer>(out_buf.release(), out_len, [raw_ptr]() { delete[] raw_ptr; });
+  return ArrayBuffer::wrap(out_buf.release(), out_len, [raw_ptr]() { delete[] raw_ptr; });
 }
 
-std::shared_ptr<ArrayBuffer> ChaCha20Cipher::final() {
+ArrayBuffer ChaCha20Cipher::final() {
   checkCtx();
   checkNotFinalized();
   is_finalized = true;
-  auto empty_buf = std::make_unique<unsigned char[]>(0);
-  unsigned char* raw_ptr = empty_buf.get();
-  return std::make_shared<NativeArrayBuffer>(empty_buf.release(), 0, [raw_ptr]() { delete[] raw_ptr; });
+  return ArrayBuffer::empty();
 }
 
 } // namespace margelo::nitro::crypto

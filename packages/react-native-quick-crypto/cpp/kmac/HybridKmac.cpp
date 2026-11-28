@@ -7,11 +7,12 @@
 #include <vector>
 
 #include "HybridKmac.hpp"
+#include "QuickCryptoUtils.hpp"
 
 namespace margelo::nitro::crypto {
 
-void HybridKmac::createKmac(const std::string& algorithm, const std::shared_ptr<ArrayBuffer>& key, double outputLength,
-                            const std::optional<std::shared_ptr<ArrayBuffer>>& customization) {
+void HybridKmac::createKmac(const std::string& algorithm, const ArrayBuffer& key, double outputLength,
+                            const std::optional<ArrayBuffer>& customization) {
   outputLen = static_cast<size_t>(outputLength);
   if (outputLen == 0) {
     throw std::runtime_error("KMAC output length must be greater than 0");
@@ -33,16 +34,16 @@ void HybridKmac::createKmac(const std::string& algorithm, const std::shared_ptr<
   params[paramCount++] = OSSL_PARAM_construct_size_t(OSSL_MAC_PARAM_SIZE, &outputLen);
 
   std::vector<uint8_t> custData;
-  if (customization.has_value() && customization.value()->size() > 0) {
+  if (customization.has_value() && customization.value().size() > 0) {
     const auto& custBuf = customization.value();
-    custData.assign(reinterpret_cast<const uint8_t*>(custBuf->data()), reinterpret_cast<const uint8_t*>(custBuf->data()) + custBuf->size());
+    custData.assign(reinterpret_cast<const uint8_t*>(custBuf.data()), reinterpret_cast<const uint8_t*>(custBuf.data()) + custBuf.size());
     params[paramCount++] = OSSL_PARAM_construct_octet_string(OSSL_MAC_PARAM_CUSTOM, custData.data(), custData.size());
   }
 
   params[paramCount] = OSSL_PARAM_construct_end();
 
-  const uint8_t* keyData = reinterpret_cast<const uint8_t*>(key->data());
-  size_t keySize = key->size();
+  const uint8_t* keyData = dataOrEmpty(key);
+  size_t keySize = key.size();
 
   if (keySize == 0) {
     throw std::runtime_error("KMAC key must not be empty");
@@ -53,17 +54,17 @@ void HybridKmac::createKmac(const std::string& algorithm, const std::shared_ptr<
   }
 }
 
-void HybridKmac::update(const std::shared_ptr<ArrayBuffer>& data) {
+void HybridKmac::update(const ArrayBuffer& data) {
   if (!ctx) {
     throw std::runtime_error("KMAC context not initialized");
   }
 
-  if (EVP_MAC_update(ctx.get(), reinterpret_cast<const uint8_t*>(data->data()), data->size()) != 1) {
+  if (EVP_MAC_update(ctx.get(), dataOrEmpty(data), data.size()) != 1) {
     throw std::runtime_error("Failed to update KMAC: " + std::to_string(ERR_get_error()));
   }
 }
 
-std::shared_ptr<ArrayBuffer> HybridKmac::digest() {
+ArrayBuffer HybridKmac::digest() {
   if (!ctx) {
     throw std::runtime_error("KMAC context not initialized");
   }
@@ -77,7 +78,7 @@ std::shared_ptr<ArrayBuffer> HybridKmac::digest() {
   ctx.reset();
 
   uint8_t* raw_ptr = buffer.get();
-  return std::make_shared<NativeArrayBuffer>(buffer.release(), outputLen, [raw_ptr]() { delete[] raw_ptr; });
+  return ArrayBuffer::wrap(buffer.release(), outputLen, [raw_ptr]() { delete[] raw_ptr; });
 }
 
 } // namespace margelo::nitro::crypto

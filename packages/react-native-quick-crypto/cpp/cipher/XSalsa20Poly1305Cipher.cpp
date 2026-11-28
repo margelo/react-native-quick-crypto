@@ -19,38 +19,38 @@ XSalsa20Poly1305Cipher::~XSalsa20Poly1305Cipher() {
   data_buffer_.clear();
 }
 
-void XSalsa20Poly1305Cipher::init(const std::shared_ptr<ArrayBuffer> cipher_key, const std::shared_ptr<ArrayBuffer> iv) {
-  if (cipher_key->size() != kKeySize) {
-    throw std::runtime_error("XSalsa20-Poly1305 key must be 32 bytes, got " + std::to_string(cipher_key->size()) + " bytes");
+void XSalsa20Poly1305Cipher::init(const ArrayBuffer& cipher_key, const ArrayBuffer& iv) {
+  if (cipher_key.size() != kKeySize) {
+    throw std::runtime_error("XSalsa20-Poly1305 key must be 32 bytes, got " + std::to_string(cipher_key.size()) + " bytes");
   }
 
-  if (iv->size() != kNonceSize) {
-    throw std::runtime_error("XSalsa20-Poly1305 nonce must be 24 bytes, got " + std::to_string(iv->size()) + " bytes");
+  if (iv.size() != kNonceSize) {
+    throw std::runtime_error("XSalsa20-Poly1305 nonce must be 24 bytes, got " + std::to_string(iv.size()) + " bytes");
   }
 
-  std::memcpy(key_, cipher_key->data(), kKeySize);
-  std::memcpy(nonce_, iv->data(), kNonceSize);
+  std::memcpy(key_, cipher_key.data(), kKeySize);
+  std::memcpy(nonce_, iv.data(), kNonceSize);
 
   data_buffer_.clear();
   is_finalized = false;
 }
 
-std::shared_ptr<ArrayBuffer> XSalsa20Poly1305Cipher::update(const std::shared_ptr<ArrayBuffer>& data) {
+ArrayBuffer XSalsa20Poly1305Cipher::update(const ArrayBuffer& data) {
   checkNotFinalized();
 #ifndef BLSALLOC_SODIUM
   throw std::runtime_error("XSalsa20Poly1305Cipher: libsodium must be enabled (BLSALLOC_SODIUM)");
 #else
-  size_t data_len = data->size();
+  size_t data_len = data.size();
 
   size_t old_size = data_buffer_.size();
   data_buffer_.resize(old_size + data_len);
-  std::memcpy(data_buffer_.data() + old_size, data->data(), data_len);
+  std::memcpy(data_buffer_.data() + old_size, dataOrEmpty(data), data_len);
 
-  return std::make_shared<NativeArrayBuffer>(nullptr, 0, nullptr);
+  return ArrayBuffer::empty();
 #endif
 }
 
-std::shared_ptr<ArrayBuffer> XSalsa20Poly1305Cipher::final() {
+ArrayBuffer XSalsa20Poly1305Cipher::final() {
   checkNotFinalized();
 #ifndef BLSALLOC_SODIUM
   throw std::runtime_error("XSalsa20Poly1305Cipher: libsodium must be enabled (BLSALLOC_SODIUM)");
@@ -68,11 +68,11 @@ std::shared_ptr<ArrayBuffer> XSalsa20Poly1305Cipher::final() {
     is_finalized = true;
     size_t ct_len = data_buffer_.size();
     uint8_t* raw_ptr = ciphertext.get();
-    return std::make_shared<NativeArrayBuffer>(ciphertext.release(), ct_len, [raw_ptr]() { delete[] raw_ptr; });
+    return ArrayBuffer::wrap(ciphertext.release(), ct_len, [raw_ptr]() { delete[] raw_ptr; });
   } else {
     if (data_buffer_.empty()) {
       is_finalized = true;
-      return std::make_shared<NativeArrayBuffer>(nullptr, 0, nullptr);
+      return ArrayBuffer::empty();
     }
 
     auto plaintext = std::make_unique<uint8_t[]>(data_buffer_.size());
@@ -87,16 +87,16 @@ std::shared_ptr<ArrayBuffer> XSalsa20Poly1305Cipher::final() {
     is_finalized = true;
     size_t pt_len = data_buffer_.size();
     uint8_t* raw_ptr = plaintext.get();
-    return std::make_shared<NativeArrayBuffer>(plaintext.release(), pt_len, [raw_ptr]() { delete[] raw_ptr; });
+    return ArrayBuffer::wrap(plaintext.release(), pt_len, [raw_ptr]() { delete[] raw_ptr; });
   }
 #endif
 }
 
-bool XSalsa20Poly1305Cipher::setAAD(const std::shared_ptr<ArrayBuffer>& data, std::optional<double> plaintextLength) {
+bool XSalsa20Poly1305Cipher::setAAD(const ArrayBuffer& data, const std::optional<double>& plaintextLength) {
   throw std::runtime_error("AAD is not supported for xsalsa20-poly1305 (use xchacha20-poly1305 instead)");
 }
 
-std::shared_ptr<ArrayBuffer> XSalsa20Poly1305Cipher::getAuthTag() {
+ArrayBuffer XSalsa20Poly1305Cipher::getAuthTag() {
 #ifndef BLSALLOC_SODIUM
   throw std::runtime_error("XSalsa20Poly1305Cipher: libsodium must be enabled (BLSALLOC_SODIUM)");
 #else
@@ -110,11 +110,11 @@ std::shared_ptr<ArrayBuffer> XSalsa20Poly1305Cipher::getAuthTag() {
   auto tag_copy = std::make_unique<uint8_t[]>(kTagSize);
   std::memcpy(tag_copy.get(), auth_tag_, kTagSize);
   uint8_t* raw_ptr = tag_copy.get();
-  return std::make_shared<NativeArrayBuffer>(tag_copy.release(), kTagSize, [raw_ptr]() { delete[] raw_ptr; });
+  return ArrayBuffer::wrap(tag_copy.release(), kTagSize, [raw_ptr]() { delete[] raw_ptr; });
 #endif
 }
 
-bool XSalsa20Poly1305Cipher::setAuthTag(const std::shared_ptr<ArrayBuffer>& tag) {
+bool XSalsa20Poly1305Cipher::setAuthTag(const ArrayBuffer& tag) {
 #ifndef BLSALLOC_SODIUM
   throw std::runtime_error("XSalsa20Poly1305Cipher: libsodium must be enabled (BLSALLOC_SODIUM)");
 #else
@@ -122,11 +122,11 @@ bool XSalsa20Poly1305Cipher::setAuthTag(const std::shared_ptr<ArrayBuffer>& tag)
     throw std::runtime_error("setAuthTag can only be called during decryption");
   }
 
-  if (tag->size() != kTagSize) {
-    throw std::runtime_error("XSalsa20-Poly1305 tag must be 16 bytes, got " + std::to_string(tag->size()) + " bytes");
+  if (tag.size() != kTagSize) {
+    throw std::runtime_error("XSalsa20-Poly1305 tag must be 16 bytes, got " + std::to_string(tag.size()) + " bytes");
   }
 
-  std::memcpy(auth_tag_, tag->data(), kTagSize);
+  std::memcpy(auth_tag_, tag.data(), kTagSize);
   return true;
 #endif
 }

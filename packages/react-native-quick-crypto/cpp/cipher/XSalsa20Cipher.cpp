@@ -12,21 +12,21 @@ namespace margelo::nitro::crypto {
 /**
  * Initialize the cipher with a key and a nonce (using iv argument as nonce)
  */
-void XSalsa20Cipher::init(const std::shared_ptr<ArrayBuffer> cipher_key, const std::shared_ptr<ArrayBuffer> iv) {
+void XSalsa20Cipher::init(const ArrayBuffer& cipher_key, const ArrayBuffer& iv) {
   // Validate key size
-  if (cipher_key->size() < crypto_stream_KEYBYTES) {
+  if (cipher_key.size() < crypto_stream_KEYBYTES) {
     throw std::runtime_error("XSalsa20 key too short: expected " + std::to_string(crypto_stream_KEYBYTES) + " bytes, got " +
-                             std::to_string(cipher_key->size()) + " bytes.");
+                             std::to_string(cipher_key.size()) + " bytes.");
   }
   // Validate nonce size
-  if (iv->size() < crypto_stream_NONCEBYTES) {
+  if (iv.size() < crypto_stream_NONCEBYTES) {
     throw std::runtime_error("XSalsa20 nonce too short: expected " + std::to_string(crypto_stream_NONCEBYTES) + " bytes, got " +
-                             std::to_string(iv->size()) + " bytes.");
+                             std::to_string(iv.size()) + " bytes.");
   }
 
   // Copy key and nonce data
-  std::memcpy(key, cipher_key->data(), crypto_stream_KEYBYTES);
-  std::memcpy(nonce, iv->data(), crypto_stream_NONCEBYTES);
+  std::memcpy(key, cipher_key.data(), crypto_stream_KEYBYTES);
+  std::memcpy(nonce, iv.data(), crypto_stream_NONCEBYTES);
 
   // Reset streaming state so a re-init'd cipher does not accidentally reuse
   // keystream bytes from a previous session.
@@ -49,20 +49,20 @@ void XSalsa20Cipher::init(const std::shared_ptr<ArrayBuffer> cipher_key, const s
  *      block, XOR the requested prefix, and stash the unused suffix for the
  *      next update() call.
  */
-std::shared_ptr<ArrayBuffer> XSalsa20Cipher::update(const std::shared_ptr<ArrayBuffer>& data) {
+ArrayBuffer XSalsa20Cipher::update(const ArrayBuffer& data) {
   checkNotFinalized();
 #ifndef BLSALLOC_SODIUM
   throw std::runtime_error("XSalsa20Cipher: libsodium must be enabled to use this cipher (BLSALLOC_SODIUM is not defined).");
 #else
-  const std::size_t data_size = data->size();
+  const std::size_t data_size = data.size();
 
   if (data_size == 0) {
-    return std::make_shared<NativeArrayBuffer>(nullptr, 0, nullptr);
+    return ArrayBuffer::empty();
   }
 
   // Owning buffer: prevents leaking `output` if we throw on the way out.
   auto output = std::make_unique<uint8_t[]>(data_size);
-  const uint8_t* input = data->data();
+  const uint8_t* input = dataOrEmpty(data);
   std::size_t pos = 0;
 
   // (1) Drain any unused keystream from the previous update()'s tail block.
@@ -107,20 +107,20 @@ std::shared_ptr<ArrayBuffer> XSalsa20Cipher::update(const std::shared_ptr<ArrayB
   }
 
   uint8_t* raw = output.release();
-  return std::make_shared<NativeArrayBuffer>(raw, data_size, [=]() { delete[] raw; });
+  return ArrayBuffer::wrap(raw, data_size, [=]() { delete[] raw; });
 #endif
 }
 
 /**
  * xsalsa20 does not have a final step, returns empty buffer
  */
-std::shared_ptr<ArrayBuffer> XSalsa20Cipher::final() {
+ArrayBuffer XSalsa20Cipher::final() {
   checkNotFinalized();
 #ifndef BLSALLOC_SODIUM
   throw std::runtime_error("XSalsa20Cipher: libsodium must be enabled to use this cipher (BLSALLOC_SODIUM is not defined).");
 #else
   is_finalized = true;
-  return std::make_shared<NativeArrayBuffer>(nullptr, 0, nullptr);
+  return ArrayBuffer::empty();
 #endif
 }
 

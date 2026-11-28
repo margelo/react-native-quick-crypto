@@ -22,7 +22,7 @@ HybridHash::~HybridHash() {
   }
 }
 
-void HybridHash::createHash(const std::string& hashAlgorithmArg, const std::optional<double> outputLengthArg) {
+void HybridHash::createHash(const std::string& hashAlgorithmArg, const std::optional<double>& outputLengthArg) {
   // Clear any previous OpenSSL errors to prevent pollution
   clearOpenSSLErrors();
 
@@ -68,7 +68,7 @@ void HybridHash::createHash(const std::string& hashAlgorithmArg, const std::opti
   }
 }
 
-void HybridHash::update(const std::variant<std::shared_ptr<ArrayBuffer>, std::string>& data) {
+void HybridHash::update(const std::variant<ArrayBuffer, std::string>& data) {
   if (!ctx) {
     throw std::runtime_error("Hash context not initialized");
   }
@@ -79,14 +79,14 @@ void HybridHash::update(const std::variant<std::shared_ptr<ArrayBuffer>, std::st
       throw std::runtime_error("Failed to update hash digest: " + std::to_string(ERR_get_error()));
     }
   } else {
-    const std::shared_ptr<ArrayBuffer>& buffer = std::get<std::shared_ptr<ArrayBuffer>>(data);
-    if (EVP_DigestUpdate(ctx, reinterpret_cast<const uint8_t*>(buffer->data()), buffer->size()) != 1) {
+    const ArrayBuffer& buffer = std::get<ArrayBuffer>(data);
+    if (EVP_DigestUpdate(ctx, dataOrEmpty(buffer), buffer.size()) != 1) {
       throw std::runtime_error("Failed to update hash digest: " + std::to_string(ERR_get_error()));
     }
   }
 }
 
-std::shared_ptr<ArrayBuffer> HybridHash::digest(const std::optional<std::string>& encoding) {
+ArrayBuffer HybridHash::digest(const std::optional<std::string>& encoding) {
   if (!ctx) {
     throw std::runtime_error("Hash context not initialized");
   }
@@ -116,10 +116,10 @@ std::shared_ptr<ArrayBuffer> HybridHash::digest(const std::optional<std::string>
   }
 
   uint8_t* raw_ptr = hashBuffer.get();
-  return std::make_shared<NativeArrayBuffer>(hashBuffer.release(), hashLength, [raw_ptr]() { delete[] raw_ptr; });
+  return ArrayBuffer::wrap(hashBuffer.release(), hashLength, [raw_ptr]() { delete[] raw_ptr; });
 }
 
-std::shared_ptr<margelo::nitro::crypto::HybridHashSpec> HybridHash::copy(const std::optional<double> outputLengthArg) {
+std::shared_ptr<margelo::nitro::crypto::HybridHashSpec> HybridHash::copy(const std::optional<double>& outputLengthArg) {
   if (!ctx) {
     throw std::runtime_error("Hash context not initialized");
   }

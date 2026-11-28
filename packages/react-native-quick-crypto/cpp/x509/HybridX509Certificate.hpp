@@ -1,6 +1,6 @@
 #pragma once
 
-#include "HybridX509CertificateHandleSpec.hpp"
+#include <QuickCrypto/HybridX509CertificateHandleSpec.hpp>
 #include <ncrypto.h>
 #include <string>
 
@@ -8,9 +8,9 @@ namespace margelo::nitro::crypto {
 
 class HybridX509Certificate : public HybridX509CertificateHandleSpec {
  public:
-  HybridX509Certificate() : HybridObject(TAG) {}
+  HybridX509Certificate() = default;
 
-  void init(const std::shared_ptr<ArrayBuffer>& buffer) override;
+  void init(const ArrayBuffer& buffer) override;
 
   std::string subject() override;
   std::string subjectAltName() override;
@@ -28,7 +28,7 @@ class HybridX509Certificate : public HybridX509CertificateHandleSpec {
   std::string fingerprint256() override;
   std::string fingerprint512() override;
 
-  std::shared_ptr<ArrayBuffer> raw() override;
+  ArrayBuffer raw() override;
   std::string pem() override;
 
   std::shared_ptr<HybridKeyObjectHandleSpec> publicKey() override;

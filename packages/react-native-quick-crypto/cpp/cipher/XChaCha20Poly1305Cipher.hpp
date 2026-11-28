@@ -16,15 +16,15 @@ namespace margelo::nitro::crypto {
 
 class XChaCha20Poly1305Cipher : public HybridCipher {
  public:
-  XChaCha20Poly1305Cipher() : HybridObject(TAG) {}
+  XChaCha20Poly1305Cipher() = default;
   ~XChaCha20Poly1305Cipher();
 
-  void init(const std::shared_ptr<ArrayBuffer> cipher_key, const std::shared_ptr<ArrayBuffer> iv) override;
-  std::shared_ptr<ArrayBuffer> update(const std::shared_ptr<ArrayBuffer>& data) override;
-  std::shared_ptr<ArrayBuffer> final() override;
-  bool setAAD(const std::shared_ptr<ArrayBuffer>& data, std::optional<double> plaintextLength) override;
-  std::shared_ptr<ArrayBuffer> getAuthTag() override;
-  bool setAuthTag(const std::shared_ptr<ArrayBuffer>& tag) override;
+  void init(const ArrayBuffer& cipher_key, const ArrayBuffer& iv) override;
+  ArrayBuffer update(const ArrayBuffer& data) override;
+  ArrayBuffer final() override;
+  bool setAAD(const ArrayBuffer& data, const std::optional<double>& plaintextLength) override;
+  ArrayBuffer getAuthTag() override;
+  bool setAuthTag(const ArrayBuffer& tag) override;
   bool setAutoPadding(bool autoPad) override;
 
  private:

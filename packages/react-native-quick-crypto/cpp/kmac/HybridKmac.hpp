@@ -5,7 +5,7 @@
 #include <openssl/evp.h>
 #include <string>
 
-#include "HybridKmacSpec.hpp"
+#include <QuickCrypto/HybridKmacSpec.hpp>
 
 namespace margelo::nitro::crypto {
 
@@ -15,13 +15,13 @@ using EVP_MAC_CTX_ptr = std::unique_ptr<EVP_MAC_CTX, decltype(&EVP_MAC_CTX_free)
 
 class HybridKmac : public HybridKmacSpec {
  public:
-  HybridKmac() : HybridObject(TAG) {}
+  HybridKmac() = default;
 
  public:
-  void createKmac(const std::string& algorithm, const std::shared_ptr<ArrayBuffer>& key, double outputLength,
-                  const std::optional<std::shared_ptr<ArrayBuffer>>& customization) override;
-  void update(const std::shared_ptr<ArrayBuffer>& data) override;
-  std::shared_ptr<ArrayBuffer> digest() override;
+  void createKmac(const std::string& algorithm, const ArrayBuffer& key, double outputLength,
+                  const std::optional<ArrayBuffer>& customization) override;
+  void update(const ArrayBuffer& data) override;
+  ArrayBuffer digest() override;
 
  private:
   EVP_MAC_CTX_ptr ctx{nullptr, EVP_MAC_CTX_free};
