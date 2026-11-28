@@ -4,55 +4,60 @@
 #include <optional>
 #include <string>
 
-#include "HybridKeyObjectHandleSpec.hpp"
-#include "JWK.hpp"
-#include "KeyDetail.hpp"
 #include "KeyObjectData.hpp"
-#include "KeyType.hpp"
-#include "NamedCurve.hpp"
+#include <QuickCrypto/HybridKeyObjectHandleSpec.hpp>
+#include <QuickCrypto/JWK.hpp>
+#include <QuickCrypto/KeyDetail.hpp>
+#include <QuickCrypto/KeyType.hpp>
+#include <QuickCrypto/NamedCurve.hpp>
 
 namespace margelo::nitro::crypto {
 
 class HybridKeyObjectHandle : public HybridKeyObjectHandleSpec {
  public:
+  struct Class {
+    using Base = HybridKeyObjectHandleSpec::Class;
+    static constexpr const char* name = "KeyObjectHandle";
+    static const std::shared_ptr<const HybridClass>& get();
+  };
+
   HybridKeyObjectHandle();
   void dispose() override;
 
  public:
-  std::shared_ptr<ArrayBuffer> exportKey(std::optional<KFormatType> format, std::optional<KeyEncoding> type,
-                                         const std::optional<std::string>& cipher,
-                                         const std::optional<std::shared_ptr<ArrayBuffer>>& passphrase) override;
+  ArrayBuffer exportKey(const std::optional<KFormatType>& format, const std::optional<KeyEncoding>& type,
+                        const std::optional<std::string>& cipher, const std::optional<ArrayBuffer>& passphrase) override;
 
   JWK exportJwk(const JWK& key, bool handleRsaPss) override;
 
-  std::shared_ptr<ArrayBuffer> exportRawPublic() override;
+  ArrayBuffer exportRawPublic() override;
 
-  std::shared_ptr<ArrayBuffer> exportRawPrivate() override;
+  ArrayBuffer exportRawPrivate() override;
 
-  std::shared_ptr<ArrayBuffer> exportRawSeed() override;
+  ArrayBuffer exportRawSeed() override;
 
-  std::shared_ptr<ArrayBuffer> exportECPublicRaw(bool compressed) override;
+  ArrayBuffer exportECPublicRaw(bool compressed) override;
 
-  std::shared_ptr<ArrayBuffer> exportECPrivateRaw() override;
+  ArrayBuffer exportECPrivateRaw() override;
 
   AsymmetricKeyType getAsymmetricKeyType() override;
 
-  bool init(KeyType keyType, const std::variant<std::shared_ptr<ArrayBuffer>, std::string>& key, std::optional<KFormatType> format,
-            std::optional<KeyEncoding> type, const std::optional<std::shared_ptr<ArrayBuffer>>& passphrase) override;
+  bool init(KeyType keyType, const std::variant<ArrayBuffer, std::string>& key, const std::optional<KFormatType>& format,
+            const std::optional<KeyEncoding>& type, const std::optional<ArrayBuffer>& passphrase) override;
 
-  bool initECRaw(const std::string& namedCurve, const std::shared_ptr<ArrayBuffer>& keyData) override;
+  bool initECRaw(const std::string& namedCurve, const ArrayBuffer& keyData) override;
 
-  bool initPqcRaw(const std::string& algorithmName, const std::shared_ptr<ArrayBuffer>& keyData, bool isPublic) override;
+  bool initPqcRaw(const std::string& algorithmName, const ArrayBuffer& keyData, bool isPublic) override;
 
-  bool initRawPublic(const std::string& asymmetricKeyType, const std::shared_ptr<ArrayBuffer>& keyData,
+  bool initRawPublic(const std::string& asymmetricKeyType, const ArrayBuffer& keyData,
                      const std::optional<std::string>& namedCurve) override;
 
-  bool initRawPrivate(const std::string& asymmetricKeyType, const std::shared_ptr<ArrayBuffer>& keyData,
+  bool initRawPrivate(const std::string& asymmetricKeyType, const ArrayBuffer& keyData,
                       const std::optional<std::string>& namedCurve) override;
 
-  bool initRawSeed(const std::string& asymmetricKeyType, const std::shared_ptr<ArrayBuffer>& keyData) override;
+  bool initRawSeed(const std::string& asymmetricKeyType, const ArrayBuffer& keyData) override;
 
-  std::optional<KeyType> initJwk(const JWK& keyData, std::optional<NamedCurve> namedCurve) override;
+  std::optional<KeyType> initJwk(const JWK& keyData, const std::optional<NamedCurve>& namedCurve) override;
 
   KeyDetail keyDetail() override;
 
@@ -71,14 +76,16 @@ class HybridKeyObjectHandle : public HybridKeyObjectHandleSpec {
   }
 
  protected:
-  void loadHybridMethods() override;
+  const std::shared_ptr<const HybridClass>& getHybridClass() override {
+    return Class::get();
+  }
 
  private:
   facebook::jsi::Value importSlhDsaRawPrivateKey(facebook::jsi::Runtime& runtime, const facebook::jsi::Value& thisArg,
                                                  const facebook::jsi::Value* args, size_t argCount);
   KeyObjectData data_;
 
-  bool initRawKey(KeyType keyType, std::shared_ptr<ArrayBuffer> keyData);
+  bool initRawKey(KeyType keyType, const ArrayBuffer& keyData);
 };
 
 } // namespace margelo::nitro::crypto

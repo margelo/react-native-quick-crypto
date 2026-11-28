@@ -4,17 +4,17 @@
 
 #include <NitroModules/ArrayBuffer.hpp>
 
-#include "KFormatType.hpp"
-#include "KeyEncoding.hpp"
-#include "KeyType.hpp"
 #include "QuickCryptoUtils.hpp"
+#include <QuickCrypto/KFormatType.hpp>
+#include <QuickCrypto/KeyEncoding.hpp>
+#include <QuickCrypto/KeyType.hpp>
 #include <ncrypto.h>
 
 namespace margelo::nitro::crypto {
 
 class KeyObjectData final {
  public:
-  static KeyObjectData CreateSecret(std::shared_ptr<ArrayBuffer> key);
+  static KeyObjectData CreateSecret(ArrayBuffer key);
 
   static KeyObjectData CreateAsymmetric(KeyType type, ncrypto::EVPKeyPointer&& pkey);
 
@@ -29,15 +29,14 @@ class KeyObjectData final {
   // These functions allow unprotected access to the raw key material and should
   // only be used to implement cryptographic operations requiring the key.
   const ncrypto::EVPKeyPointer& GetAsymmetricKey() const;
-  std::shared_ptr<ArrayBuffer> GetSymmetricKey() const;
+  ArrayBuffer GetSymmetricKey() const;
   size_t GetSymmetricKeySize() const;
 
-  static KeyObjectData GetPublicOrPrivateKey(std::shared_ptr<ArrayBuffer> key, std::optional<KFormatType> format,
-                                             std::optional<KeyEncoding> type,
-                                             const std::optional<std::shared_ptr<ArrayBuffer>>& passphrase);
+  static KeyObjectData GetPublicOrPrivateKey(const ArrayBuffer& key, std::optional<KFormatType> format, std::optional<KeyEncoding> type,
+                                             const std::optional<ArrayBuffer>& passphrase);
 
-  static KeyObjectData GetPrivateKey(std::shared_ptr<ArrayBuffer> key, std::optional<KFormatType> format, std::optional<KeyEncoding> type,
-                                     const std::optional<std::shared_ptr<ArrayBuffer>>& passphrase, bool isPublic);
+  static KeyObjectData GetPrivateKey(const ArrayBuffer& key, std::optional<KFormatType> format, std::optional<KeyEncoding> type,
+                                     const std::optional<ArrayBuffer>& passphrase, bool isPublic);
 
   inline KeyObjectData addRef() const {
     return KeyObjectData(key_type_, data_);
@@ -48,7 +47,7 @@ class KeyObjectData final {
   }
 
  private:
-  explicit KeyObjectData(std::shared_ptr<ArrayBuffer> symmetric_key);
+  explicit KeyObjectData(ArrayBuffer symmetric_key);
   explicit KeyObjectData(KeyType type, ncrypto::EVPKeyPointer&& pkey);
 
   //   static KeyObjectData GetParsedKey(KeyType type,
@@ -60,9 +59,9 @@ class KeyObjectData final {
   KeyType key_type_;
 
   struct Data {
-    const std::shared_ptr<ArrayBuffer> symmetric_key;
+    const std::optional<ArrayBuffer> symmetric_key;
     const ncrypto::EVPKeyPointer asymmetric_key;
-    explicit Data(std::shared_ptr<ArrayBuffer> symmetric_key) : symmetric_key(std::move(symmetric_key)) {}
+    explicit Data(ArrayBuffer symmetric_key) : symmetric_key(std::move(symmetric_key)) {}
     explicit Data(ncrypto::EVPKeyPointer asymmetric_key) : asymmetric_key(std::move(asymmetric_key)) {}
   };
   std::shared_ptr<Data> data_;

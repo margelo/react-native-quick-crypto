@@ -1,7 +1,9 @@
+#pragma once
+
 #include <openssl/evp.h>
 
-#include "HybridPbkdf2Spec.hpp"
 #include "fastpbkdf2.h"
+#include <QuickCrypto/HybridPbkdf2Spec.hpp>
 
 namespace margelo::nitro::crypto {
 
@@ -9,16 +11,11 @@ using namespace facebook;
 
 class HybridPbkdf2 : public HybridPbkdf2Spec {
  public:
-  HybridPbkdf2() : HybridObject(TAG) {}
+  static Promise<ArrayBuffer> pbkdf2(const ArrayBuffer& password, const ArrayBuffer& salt, double iterations, double keylen,
+                                     const std::string& digest);
 
- public:
-  // Methods
-  std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>> pbkdf2(const std::shared_ptr<ArrayBuffer>& password,
-                                                                const std::shared_ptr<ArrayBuffer>& salt, double iterations, double keylen,
-                                                                const std::string& digest) override;
-
-  std::shared_ptr<ArrayBuffer> pbkdf2Sync(const std::shared_ptr<ArrayBuffer>& password, const std::shared_ptr<ArrayBuffer>& salt,
-                                          double iterations, double keylen, const std::string& digest) override;
+  static ArrayBuffer pbkdf2Sync(const ArrayBuffer& password, const ArrayBuffer& salt, double iterations, double keylen,
+                                const std::string& digest);
 };
 
 } // namespace margelo::nitro::crypto

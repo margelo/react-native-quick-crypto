@@ -37,32 +37,27 @@ inline void clearOpenSSLErrors() {
   ERR_clear_error();
 }
 
-// copy a JSArrayBuffer that we do not own into a NativeArrayBuffer that we do own
-inline std::shared_ptr<margelo::nitro::NativeArrayBuffer> ToNativeArrayBuffer(const std::shared_ptr<margelo::nitro::ArrayBuffer>& buffer) {
-  size_t bufferSize = buffer.get()->size();
-  uint8_t* data = new uint8_t[bufferSize];
-  memcpy(data, buffer.get()->data(), bufferSize);
-  return std::make_shared<margelo::nitro::NativeArrayBuffer>(data, bufferSize, [=]() { delete[] data; });
+// copy a buffer we may not own (e.g. a JS-backed ArrayBuffer) into one we do own
+inline margelo::nitro::ArrayBuffer ToNativeArrayBuffer(const margelo::nitro::ArrayBuffer& buffer) {
+  return margelo::nitro::ArrayBuffer::copy(buffer);
 }
 
-inline std::shared_ptr<margelo::nitro::NativeArrayBuffer> ToNativeArrayBuffer(std::string str) {
-  size_t size = str.size();
-  uint8_t* data = new uint8_t[size];
-  memcpy(data, str.data(), size);
-  return std::make_shared<margelo::nitro::NativeArrayBuffer>(data, size, [=]() { delete[] data; });
+inline margelo::nitro::ArrayBuffer ToNativeArrayBuffer(const std::string& str) {
+  return margelo::nitro::ArrayBuffer::copy(reinterpret_cast<const uint8_t*>(str.data()), str.size());
 }
 
-inline std::shared_ptr<margelo::nitro::NativeArrayBuffer> ToNativeArrayBuffer(const std::vector<uint8_t>& vec) {
-  size_t size = vec.size();
-  uint8_t* data = new uint8_t[size];
-  memcpy(data, vec.data(), size);
-  return std::make_shared<margelo::nitro::NativeArrayBuffer>(data, size, [=]() { delete[] data; });
+inline margelo::nitro::ArrayBuffer ToNativeArrayBuffer(const std::vector<uint8_t>& vec) {
+  return margelo::nitro::ArrayBuffer::copy(vec);
 }
 
-inline std::shared_ptr<margelo::nitro::NativeArrayBuffer> ToNativeArrayBuffer(const uint8_t* ptr, size_t size) {
-  uint8_t* data = new uint8_t[size];
-  memcpy(data, ptr, size);
-  return std::make_shared<margelo::nitro::NativeArrayBuffer>(data, size, [=]() { delete[] data; });
+inline margelo::nitro::ArrayBuffer ToNativeArrayBuffer(const uint8_t* ptr, size_t size) {
+  return margelo::nitro::ArrayBuffer::copy(ptr, size);
+}
+
+// ArrayBuffer::data() is nullptr for empty buffers, which some OpenSSL and libc entry points reject even for length 0
+inline const uint8_t* dataOrEmpty(const margelo::nitro::ArrayBuffer& buffer) {
+  static const uint8_t kEmpty = 0;
+  return buffer.data() != nullptr ? buffer.data() : &kEmpty;
 }
 
 inline bool CheckIsUint32(double value) {

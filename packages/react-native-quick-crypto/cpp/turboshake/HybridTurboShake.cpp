@@ -310,9 +310,8 @@ namespace {
 
 } // namespace
 
-std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>> HybridTurboShake::turboShake(TurboShakeVariant variant, double domainSeparation,
-                                                                                    double outputLength,
-                                                                                    const std::shared_ptr<ArrayBuffer>& data) {
+Promise<ArrayBuffer> HybridTurboShake::turboShake(TurboShakeVariant variant, double domainSeparation, double outputLength,
+                                                  const ArrayBuffer& data) {
   uint8_t ds = parseDomainSeparation(domainSeparation);
   uint32_t outLen = parseOutputLength(outputLength);
 
@@ -320,60 +319,58 @@ std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>> HybridTurboShake::turboSh
 
   auto nativeData = ToNativeArrayBuffer(data);
 
-  return Promise<std::shared_ptr<ArrayBuffer>>::async([is128, ds, outLen, nativeData]() -> std::shared_ptr<ArrayBuffer> {
+  return Promise<ArrayBuffer>::async([is128, ds, outLen, nativeData]() -> ArrayBuffer {
     auto outBuf = std::make_unique<uint8_t[]>(outLen);
-    const uint8_t* in = reinterpret_cast<const uint8_t*>(nativeData->data());
-    size_t inLen = nativeData->size();
+    const uint8_t* in = dataOrEmpty(nativeData);
+    size_t inLen = nativeData.size();
     if (is128) {
       TurboSHAKE128(in, inLen, ds, outBuf.get(), outLen);
     } else {
       TurboSHAKE256(in, inLen, ds, outBuf.get(), outLen);
     }
-    uint8_t* raw = outBuf.get();
-    return std::make_shared<NativeArrayBuffer>(outBuf.release(), outLen, [raw]() { delete[] raw; });
+    uint8_t* raw = outBuf.release();
+    return ArrayBuffer::wrap(raw, outLen, [raw]() { delete[] raw; });
   });
 }
 
-std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>>
-HybridTurboShake::kangarooTwelve(KangarooTwelveVariant variant, double outputLength, const std::shared_ptr<ArrayBuffer>& data,
-                                 const std::optional<std::shared_ptr<ArrayBuffer>>& customization) {
+Promise<ArrayBuffer> HybridTurboShake::kangarooTwelve(KangarooTwelveVariant variant, double outputLength, const ArrayBuffer& data,
+                                                      const std::optional<ArrayBuffer>& customization) {
   uint32_t outLen = parseOutputLength(outputLength);
 
   bool is128 = variant == KangarooTwelveVariant::KT128;
 
   auto nativeData = ToNativeArrayBuffer(data);
-  std::optional<std::shared_ptr<ArrayBuffer>> nativeCustom;
+  std::optional<ArrayBuffer> nativeCustom;
   if (customization.has_value()) {
     nativeCustom = ToNativeArrayBuffer(customization.value());
   }
 
-  return Promise<std::shared_ptr<ArrayBuffer>>::async(
-      [is128, outLen, nativeData, nativeCustom = std::move(nativeCustom)]() -> std::shared_ptr<ArrayBuffer> {
-        const uint8_t* in = reinterpret_cast<const uint8_t*>(nativeData->data());
-        size_t inLen = nativeData->size();
-        const uint8_t* custom = nullptr;
-        size_t customLen = 0;
-        if (nativeCustom.has_value() && nativeCustom.value()->size() > 0) {
-          custom = reinterpret_cast<const uint8_t*>(nativeCustom.value()->data());
-          customLen = nativeCustom.value()->size();
-        }
+  return Promise<ArrayBuffer>::async([is128, outLen, nativeData, nativeCustom = std::move(nativeCustom)]() -> ArrayBuffer {
+    const uint8_t* in = dataOrEmpty(nativeData);
+    size_t inLen = nativeData.size();
+    const uint8_t* custom = nullptr;
+    size_t customLen = 0;
+    if (nativeCustom.has_value() && nativeCustom.value().size() > 0) {
+      custom = reinterpret_cast<const uint8_t*>(nativeCustom.value().data());
+      customLen = nativeCustom.value().size();
+    }
 
-        // Mirror Node's overflow guard for s_len = msg + custom + length_encode(|custom|).
-        // length_encode produces at most sizeof(size_t) + 1 bytes.
-        constexpr size_t kMaxLengthEncodeSize = sizeof(size_t) + 1;
-        if (inLen > SIZE_MAX - customLen || inLen + customLen > SIZE_MAX - kMaxLengthEncodeSize) {
-          throw std::runtime_error("KangarooTwelve input length overflow");
-        }
+    // Mirror Node's overflow guard for s_len = msg + custom + length_encode(|custom|).
+    // length_encode produces at most sizeof(size_t) + 1 bytes.
+    constexpr size_t kMaxLengthEncodeSize = sizeof(size_t) + 1;
+    if (inLen > SIZE_MAX - customLen || inLen + customLen > SIZE_MAX - kMaxLengthEncodeSize) {
+      throw std::runtime_error("KangarooTwelve input length overflow");
+    }
 
-        auto outBuf = std::make_unique<uint8_t[]>(outLen);
-        if (is128) {
-          KT128(in, inLen, custom, customLen, outBuf.get(), outLen);
-        } else {
-          KT256(in, inLen, custom, customLen, outBuf.get(), outLen);
-        }
-        uint8_t* raw = outBuf.get();
-        return std::make_shared<NativeArrayBuffer>(outBuf.release(), outLen, [raw]() { delete[] raw; });
-      });
+    auto outBuf = std::make_unique<uint8_t[]>(outLen);
+    if (is128) {
+      KT128(in, inLen, custom, customLen, outBuf.get(), outLen);
+    } else {
+      KT256(in, inLen, custom, customLen, outBuf.get(), outLen);
+    }
+    uint8_t* raw = outBuf.release();
+    return ArrayBuffer::wrap(raw, outLen, [raw]() { delete[] raw; });
+  });
 }
 
 } // namespace margelo::nitro::crypto

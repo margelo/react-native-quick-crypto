@@ -6,7 +6,7 @@
 #include <optional>
 #include <string>
 
-#include "HybridTurboShakeSpec.hpp"
+#include <QuickCrypto/HybridTurboShakeSpec.hpp>
 
 namespace margelo::nitro::crypto {
 
@@ -14,15 +14,10 @@ using namespace facebook;
 
 class HybridTurboShake : public HybridTurboShakeSpec {
  public:
-  HybridTurboShake() : HybridObject(TAG) {}
+  static Promise<ArrayBuffer> turboShake(TurboShakeVariant variant, double domainSeparation, double outputLength, const ArrayBuffer& data);
 
- public:
-  std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>> turboShake(TurboShakeVariant variant, double domainSeparation, double outputLength,
-                                                                    const std::shared_ptr<ArrayBuffer>& data) override;
-
-  std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>>
-  kangarooTwelve(KangarooTwelveVariant variant, double outputLength, const std::shared_ptr<ArrayBuffer>& data,
-                 const std::optional<std::shared_ptr<ArrayBuffer>>& customization) override;
+  static Promise<ArrayBuffer> kangarooTwelve(KangarooTwelveVariant variant, double outputLength, const ArrayBuffer& data,
+                                             const std::optional<ArrayBuffer>& customization);
 };
 
 } // namespace margelo::nitro::crypto

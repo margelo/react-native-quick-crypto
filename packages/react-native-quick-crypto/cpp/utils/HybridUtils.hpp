@@ -1,18 +1,23 @@
 #pragma once
 
-#include "HybridUtilsSpec.hpp"
+#include <QuickCrypto/HybridUtilsSpec.hpp>
 
 namespace margelo::nitro::crypto {
 
 class HybridUtils : public HybridUtilsSpec {
  public:
-  HybridUtils() : HybridObject(TAG) {}
+  struct Class {
+    using Base = HybridUtilsSpec::Class;
+    static constexpr const char* name = "Utils";
+    static const std::shared_ptr<const HybridClass>& get();
+  };
 
- public:
-  bool timingSafeEqual(const std::shared_ptr<ArrayBuffer>& a, const std::shared_ptr<ArrayBuffer>& b) override;
+  static bool timingSafeEqual(const ArrayBuffer& a, const ArrayBuffer& b);
 
  protected:
-  void loadHybridMethods() override;
+  const std::shared_ptr<const HybridClass>& getHybridClass() override {
+    return Class::get();
+  }
 
  private:
   facebook::jsi::Runtime* cachedRuntime_ = nullptr;

@@ -1,20 +1,17 @@
 #pragma once
 
-#include "HybridPrimeSpec.hpp"
+#include <QuickCrypto/HybridPrimeSpec.hpp>
 
 namespace margelo::nitro::crypto {
 
 class HybridPrime : public HybridPrimeSpec {
  public:
-  HybridPrime() : HybridObject(TAG) {}
-
-  std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>> generatePrime(double size, bool safe,
-                                                                       const std::optional<std::shared_ptr<ArrayBuffer>>& add,
-                                                                       const std::optional<std::shared_ptr<ArrayBuffer>>& rem) override;
-  std::shared_ptr<ArrayBuffer> generatePrimeSync(double size, bool safe, const std::optional<std::shared_ptr<ArrayBuffer>>& add,
-                                                 const std::optional<std::shared_ptr<ArrayBuffer>>& rem) override;
-  std::shared_ptr<Promise<bool>> checkPrime(const std::shared_ptr<ArrayBuffer>& candidate, double checks) override;
-  bool checkPrimeSync(const std::shared_ptr<ArrayBuffer>& candidate, double checks) override;
+  static Promise<ArrayBuffer> generatePrime(double size, bool safe, const std::optional<ArrayBuffer>& add,
+                                            const std::optional<ArrayBuffer>& rem);
+  static ArrayBuffer generatePrimeSync(double size, bool safe, const std::optional<ArrayBuffer>& add,
+                                       const std::optional<ArrayBuffer>& rem);
+  static Promise<bool> checkPrime(const ArrayBuffer& candidate, double checks);
+  static bool checkPrimeSync(const ArrayBuffer& candidate, double checks);
 };
 
 } // namespace margelo::nitro::crypto

@@ -23,26 +23,22 @@ size_t checkOffset(double offset) {
   return static_cast<size_t>(offset);
 }
 
-std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>> HybridRandom::randomFill(const std::shared_ptr<ArrayBuffer>& buffer, double dOffset,
-                                                                                double dSize) {
-  // get owned NativeArrayBuffer before passing to sync function
+Promise<ArrayBuffer> HybridRandom::randomFill(const ArrayBuffer& buffer, double dOffset, double dSize) {
   auto nativeBuffer = ToNativeArrayBuffer(buffer);
+  return Promise<ArrayBuffer>::async([nativeBuffer, dOffset, dSize]() { return randomFillSync(nativeBuffer, dOffset, dSize); });
+}
 
-  return Promise<std::shared_ptr<ArrayBuffer>>::async(
-      [this, nativeBuffer, dOffset, dSize]() { return this->randomFillSync(nativeBuffer, dOffset, dSize); });
-};
-
-std::shared_ptr<ArrayBuffer> HybridRandom::randomFillSync(const std::shared_ptr<ArrayBuffer>& buffer, double dOffset, double dSize) {
+ArrayBuffer HybridRandom::randomFillSync(const ArrayBuffer& buffer, double dOffset, double dSize) {
   size_t size = checkSize(dSize);
   size_t offset = checkOffset(dOffset);
-  if (offset + size > buffer->size()) {
+  if (offset + size > buffer.size()) {
     throw std::runtime_error("offset + size must not exceed buffer length");
   }
-  uint8_t* data = buffer->data();
+  uint8_t* data = buffer.data();
   if (RAND_bytes(data + offset, static_cast<int>(size)) != 1) {
     throw std::runtime_error("error calling RAND_bytes: " + std::to_string(ERR_get_error()));
   }
   return buffer;
-};
+}
 
 } // namespace margelo::nitro::crypto

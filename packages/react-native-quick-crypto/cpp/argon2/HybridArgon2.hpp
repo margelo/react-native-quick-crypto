@@ -6,7 +6,7 @@
 #include <optional>
 #include <string>
 
-#include "HybridArgon2Spec.hpp"
+#include <QuickCrypto/HybridArgon2Spec.hpp>
 
 namespace margelo::nitro::crypto {
 
@@ -14,19 +14,13 @@ using namespace facebook;
 
 class HybridArgon2 : public HybridArgon2Spec {
  public:
-  HybridArgon2() : HybridObject(TAG) {}
+  static Promise<ArrayBuffer> hash(const std::string& algorithm, const ArrayBuffer& message, const ArrayBuffer& nonce, double parallelism,
+                                   double tagLength, double memory, double passes, double version, const std::optional<ArrayBuffer>& secret,
+                                   const std::optional<ArrayBuffer>& associatedData);
 
- public:
-  std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>> hash(const std::string& algorithm, const std::shared_ptr<ArrayBuffer>& message,
-                                                              const std::shared_ptr<ArrayBuffer>& nonce, double parallelism,
-                                                              double tagLength, double memory, double passes, double version,
-                                                              const std::optional<std::shared_ptr<ArrayBuffer>>& secret,
-                                                              const std::optional<std::shared_ptr<ArrayBuffer>>& associatedData) override;
-
-  std::shared_ptr<ArrayBuffer> hashSync(const std::string& algorithm, const std::shared_ptr<ArrayBuffer>& message,
-                                        const std::shared_ptr<ArrayBuffer>& nonce, double parallelism, double tagLength, double memory,
-                                        double passes, double version, const std::optional<std::shared_ptr<ArrayBuffer>>& secret,
-                                        const std::optional<std::shared_ptr<ArrayBuffer>>& associatedData) override;
+  static ArrayBuffer hashSync(const std::string& algorithm, const ArrayBuffer& message, const ArrayBuffer& nonce, double parallelism,
+                              double tagLength, double memory, double passes, double version, const std::optional<ArrayBuffer>& secret,
+                              const std::optional<ArrayBuffer>& associatedData);
 };
 
 } // namespace margelo::nitro::crypto

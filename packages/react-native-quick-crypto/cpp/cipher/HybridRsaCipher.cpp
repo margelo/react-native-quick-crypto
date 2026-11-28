@@ -9,8 +9,6 @@
 
 namespace margelo::nitro::crypto {
 
-using margelo::nitro::NativeArrayBuffer;
-
 constexpr int kRsaPkcs1Padding = 1;
 constexpr int kRsaOaepPadding = 4;
 
@@ -57,10 +55,8 @@ int toOpenSSLPadding(int padding) {
   throw std::runtime_error("RSA decryption failed");
 }
 
-std::shared_ptr<ArrayBuffer> HybridRsaCipher::encrypt(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle,
-                                                      const std::shared_ptr<ArrayBuffer>& data, double padding,
-                                                      const std::string& hashAlgorithm,
-                                                      const std::optional<std::shared_ptr<ArrayBuffer>>& label) {
+ArrayBuffer HybridRsaCipher::encrypt(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const ArrayBuffer& data, double padding,
+                                     const std::string& hashAlgorithm, const std::optional<ArrayBuffer>& label) {
   auto keyHandleImpl = std::static_pointer_cast<HybridKeyObjectHandle>(keyHandle);
   EVP_PKEY* pkey = keyHandleImpl->getKeyObjectData().GetAsymmetricKey().get();
 
@@ -101,15 +97,15 @@ std::shared_ptr<ArrayBuffer> HybridRsaCipher::encrypt(const std::shared_ptr<Hybr
       throw std::runtime_error("Failed to set MGF1 hash algorithm");
     }
 
-    if (label.has_value() && label.value()->size() > 0) {
-      unsigned char* label_copy = (unsigned char*)OPENSSL_malloc(label.value()->size());
+    if (label.has_value() && label.value().size() > 0) {
+      unsigned char* label_copy = (unsigned char*)OPENSSL_malloc(label.value().size());
       if (!label_copy) {
         EVP_PKEY_CTX_free(ctx);
         throw std::runtime_error("Failed to allocate memory for label");
       }
-      std::memcpy(label_copy, label.value()->data(), label.value()->size());
+      std::memcpy(label_copy, label.value().data(), label.value().size());
 
-      if (EVP_PKEY_CTX_set0_rsa_oaep_label(ctx, label_copy, label.value()->size()) <= 0) {
+      if (EVP_PKEY_CTX_set0_rsa_oaep_label(ctx, label_copy, label.value().size()) <= 0) {
         OPENSSL_free(label_copy);
         EVP_PKEY_CTX_free(ctx);
         throw std::runtime_error("Failed to set OAEP label");
@@ -117,8 +113,8 @@ std::shared_ptr<ArrayBuffer> HybridRsaCipher::encrypt(const std::shared_ptr<Hybr
     }
   }
 
-  const unsigned char* in = data->data();
-  size_t inlen = data->size();
+  const unsigned char* in = dataOrEmpty(data);
+  size_t inlen = data.size();
 
   size_t outlen;
   if (EVP_PKEY_encrypt(ctx, nullptr, &outlen, in, inlen) <= 0) {
@@ -141,14 +137,12 @@ std::shared_ptr<ArrayBuffer> HybridRsaCipher::encrypt(const std::shared_ptr<Hybr
 
   EVP_PKEY_CTX_free(ctx);
 
-  uint8_t* raw_ptr = out_buf.get();
-  return std::make_shared<NativeArrayBuffer>(out_buf.release(), outlen, [raw_ptr]() { delete[] raw_ptr; });
+  uint8_t* raw_ptr = out_buf.release();
+  return ArrayBuffer::wrap(raw_ptr, outlen, [raw_ptr]() { delete[] raw_ptr; });
 }
 
-std::shared_ptr<ArrayBuffer> HybridRsaCipher::decrypt(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle,
-                                                      const std::shared_ptr<ArrayBuffer>& data, double padding,
-                                                      const std::string& hashAlgorithm,
-                                                      const std::optional<std::shared_ptr<ArrayBuffer>>& label) {
+ArrayBuffer HybridRsaCipher::decrypt(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const ArrayBuffer& data, double padding,
+                                     const std::string& hashAlgorithm, const std::optional<ArrayBuffer>& label) {
   auto keyHandleImpl = std::static_pointer_cast<HybridKeyObjectHandle>(keyHandle);
   EVP_PKEY* pkey = keyHandleImpl->getKeyObjectData().GetAsymmetricKey().get();
 
@@ -194,15 +188,15 @@ std::shared_ptr<ArrayBuffer> HybridRsaCipher::decrypt(const std::shared_ptr<Hybr
       throw std::runtime_error("Failed to set MGF1 hash algorithm");
     }
 
-    if (label.has_value() && label.value()->size() > 0) {
-      unsigned char* label_copy = (unsigned char*)OPENSSL_malloc(label.value()->size());
+    if (label.has_value() && label.value().size() > 0) {
+      unsigned char* label_copy = (unsigned char*)OPENSSL_malloc(label.value().size());
       if (!label_copy) {
         EVP_PKEY_CTX_free(ctx);
         throw std::runtime_error("Failed to allocate memory for label");
       }
-      std::memcpy(label_copy, label.value()->data(), label.value()->size());
+      std::memcpy(label_copy, label.value().data(), label.value().size());
 
-      if (EVP_PKEY_CTX_set0_rsa_oaep_label(ctx, label_copy, label.value()->size()) <= 0) {
+      if (EVP_PKEY_CTX_set0_rsa_oaep_label(ctx, label_copy, label.value().size()) <= 0) {
         OPENSSL_free(label_copy);
         EVP_PKEY_CTX_free(ctx);
         throw std::runtime_error("Failed to set OAEP label");
@@ -210,8 +204,8 @@ std::shared_ptr<ArrayBuffer> HybridRsaCipher::decrypt(const std::shared_ptr<Hybr
     }
   }
 
-  const unsigned char* in = data->data();
-  size_t inlen = data->size();
+  const unsigned char* in = dataOrEmpty(data);
+  size_t inlen = data.size();
 
   // Both decrypt calls below operate on attacker-controlled ciphertext, so
   // any failure must be surfaced with an opaque, content-independent message.
@@ -231,12 +225,12 @@ std::shared_ptr<ArrayBuffer> HybridRsaCipher::decrypt(const std::shared_ptr<Hybr
 
   EVP_PKEY_CTX_free(ctx);
 
-  uint8_t* raw_ptr = out_buf.get();
-  return std::make_shared<NativeArrayBuffer>(out_buf.release(), outlen, [raw_ptr]() { delete[] raw_ptr; });
+  uint8_t* raw_ptr = out_buf.release();
+  return ArrayBuffer::wrap(raw_ptr, outlen, [raw_ptr]() { delete[] raw_ptr; });
 }
 
-std::shared_ptr<ArrayBuffer> HybridRsaCipher::publicDecrypt(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle,
-                                                            const std::shared_ptr<ArrayBuffer>& data, double padding) {
+ArrayBuffer HybridRsaCipher::publicDecrypt(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const ArrayBuffer& data,
+                                           double padding) {
   auto keyHandleImpl = std::static_pointer_cast<HybridKeyObjectHandle>(keyHandle);
   EVP_PKEY* pkey = keyHandleImpl->getKeyObjectData().GetAsymmetricKey().get();
 
@@ -265,8 +259,8 @@ std::shared_ptr<ArrayBuffer> HybridRsaCipher::publicDecrypt(const std::shared_pt
     throw std::runtime_error("Failed to set RSA padding");
   }
 
-  const unsigned char* in = data->data();
-  size_t inlen = data->size();
+  const unsigned char* in = dataOrEmpty(data);
+  size_t inlen = data.size();
 
   // verify_recover acts on attacker-controlled ciphertext too — surface only
   // an opaque error so a remote caller cannot distinguish failure modes.
@@ -278,9 +272,7 @@ std::shared_ptr<ArrayBuffer> HybridRsaCipher::publicDecrypt(const std::shared_pt
 
   if (outlen == 0) {
     EVP_PKEY_CTX_free(ctx);
-    auto empty_buf = std::make_unique<uint8_t[]>(1);
-    uint8_t* raw_ptr = empty_buf.get();
-    return std::make_shared<NativeArrayBuffer>(empty_buf.release(), 0, [raw_ptr]() { delete[] raw_ptr; });
+    return ArrayBuffer::empty();
   }
 
   auto out_buf = std::make_unique<uint8_t[]>(outlen);
@@ -302,9 +294,7 @@ std::shared_ptr<ArrayBuffer> HybridRsaCipher::publicDecrypt(const std::shared_pt
     if ((err & 0xFFFFFFF) == 0x1C880004 || (err & 0xFF) == 0x04) {
       ERR_clear_error();
       EVP_PKEY_CTX_free(ctx);
-      auto empty_buf = std::make_unique<uint8_t[]>(1);
-      uint8_t* raw_ptr = empty_buf.get();
-      return std::make_shared<NativeArrayBuffer>(empty_buf.release(), 0, [raw_ptr]() { delete[] raw_ptr; });
+      return ArrayBuffer::empty();
     }
     EVP_PKEY_CTX_free(ctx);
     throwOpaqueDecryptFailure();
@@ -312,12 +302,12 @@ std::shared_ptr<ArrayBuffer> HybridRsaCipher::publicDecrypt(const std::shared_pt
 
   EVP_PKEY_CTX_free(ctx);
 
-  uint8_t* raw_ptr = out_buf.get();
-  return std::make_shared<NativeArrayBuffer>(out_buf.release(), outlen, [raw_ptr]() { delete[] raw_ptr; });
+  uint8_t* raw_ptr = out_buf.release();
+  return ArrayBuffer::wrap(raw_ptr, outlen, [raw_ptr]() { delete[] raw_ptr; });
 }
 
-std::shared_ptr<ArrayBuffer> HybridRsaCipher::privateEncrypt(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle,
-                                                             const std::shared_ptr<ArrayBuffer>& data, double padding) {
+ArrayBuffer HybridRsaCipher::privateEncrypt(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const ArrayBuffer& data,
+                                            double padding) {
   auto keyHandleImpl = std::static_pointer_cast<HybridKeyObjectHandle>(keyHandle);
   EVP_PKEY* pkey = keyHandleImpl->getKeyObjectData().GetAsymmetricKey().get();
 
@@ -346,8 +336,8 @@ std::shared_ptr<ArrayBuffer> HybridRsaCipher::privateEncrypt(const std::shared_p
     throw std::runtime_error("Failed to set RSA padding");
   }
 
-  const unsigned char* in = data->data();
-  size_t inlen = data->size();
+  const unsigned char* in = dataOrEmpty(data);
+  size_t inlen = data.size();
 
   size_t outlen;
   if (EVP_PKEY_sign(ctx, nullptr, &outlen, in, inlen) <= 0) {
@@ -370,14 +360,12 @@ std::shared_ptr<ArrayBuffer> HybridRsaCipher::privateEncrypt(const std::shared_p
 
   EVP_PKEY_CTX_free(ctx);
 
-  uint8_t* raw_ptr = out_buf.get();
-  return std::make_shared<NativeArrayBuffer>(out_buf.release(), outlen, [raw_ptr]() { delete[] raw_ptr; });
+  uint8_t* raw_ptr = out_buf.release();
+  return ArrayBuffer::wrap(raw_ptr, outlen, [raw_ptr]() { delete[] raw_ptr; });
 }
 
-std::shared_ptr<ArrayBuffer> HybridRsaCipher::privateDecrypt(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle,
-                                                             const std::shared_ptr<ArrayBuffer>& data, double padding,
-                                                             const std::string& hashAlgorithm,
-                                                             const std::optional<std::shared_ptr<ArrayBuffer>>& label) {
+ArrayBuffer HybridRsaCipher::privateDecrypt(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const ArrayBuffer& data,
+                                            double padding, const std::string& hashAlgorithm, const std::optional<ArrayBuffer>& label) {
   auto keyHandleImpl = std::static_pointer_cast<HybridKeyObjectHandle>(keyHandle);
   EVP_PKEY* pkey = keyHandleImpl->getKeyObjectData().GetAsymmetricKey().get();
 
@@ -423,15 +411,15 @@ std::shared_ptr<ArrayBuffer> HybridRsaCipher::privateDecrypt(const std::shared_p
       throw std::runtime_error("Failed to set MGF1 hash algorithm");
     }
 
-    if (label.has_value() && label.value()->size() > 0) {
-      unsigned char* label_copy = (unsigned char*)OPENSSL_malloc(label.value()->size());
+    if (label.has_value() && label.value().size() > 0) {
+      unsigned char* label_copy = (unsigned char*)OPENSSL_malloc(label.value().size());
       if (!label_copy) {
         EVP_PKEY_CTX_free(ctx);
         throw std::runtime_error("Failed to allocate memory for label");
       }
-      std::memcpy(label_copy, label.value()->data(), label.value()->size());
+      std::memcpy(label_copy, label.value().data(), label.value().size());
 
-      if (EVP_PKEY_CTX_set0_rsa_oaep_label(ctx, label_copy, label.value()->size()) <= 0) {
+      if (EVP_PKEY_CTX_set0_rsa_oaep_label(ctx, label_copy, label.value().size()) <= 0) {
         OPENSSL_free(label_copy);
         EVP_PKEY_CTX_free(ctx);
         throw std::runtime_error("Failed to set OAEP label");
@@ -439,8 +427,8 @@ std::shared_ptr<ArrayBuffer> HybridRsaCipher::privateDecrypt(const std::shared_p
     }
   }
 
-  const unsigned char* in = data->data();
-  size_t inlen = data->size();
+  const unsigned char* in = dataOrEmpty(data);
+  size_t inlen = data.size();
 
   // Both decrypt calls below operate on attacker-controlled ciphertext, so
   // any failure must be surfaced with an opaque, content-independent message.
@@ -460,18 +448,8 @@ std::shared_ptr<ArrayBuffer> HybridRsaCipher::privateDecrypt(const std::shared_p
 
   EVP_PKEY_CTX_free(ctx);
 
-  uint8_t* raw_ptr = out_buf.get();
-  return std::make_shared<NativeArrayBuffer>(out_buf.release(), outlen, [raw_ptr]() { delete[] raw_ptr; });
-}
-
-void HybridRsaCipher::loadHybridMethods() {
-  registerHybrids(this, [](Prototype& prototype) {
-    prototype.registerHybridMethod("encrypt", &HybridRsaCipher::encrypt);
-    prototype.registerHybridMethod("decrypt", &HybridRsaCipher::decrypt);
-    prototype.registerHybridMethod("publicDecrypt", &HybridRsaCipher::publicDecrypt);
-    prototype.registerHybridMethod("privateEncrypt", &HybridRsaCipher::privateEncrypt);
-    prototype.registerHybridMethod("privateDecrypt", &HybridRsaCipher::privateDecrypt);
-  });
+  uint8_t* raw_ptr = out_buf.release();
+  return ArrayBuffer::wrap(raw_ptr, outlen, [raw_ptr]() { delete[] raw_ptr; });
 }
 
 } // namespace margelo::nitro::crypto

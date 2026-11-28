@@ -21,8 +21,8 @@ ncrypto::EVPKeyPointer::PublicKeyEncodingConfig GetPublicKeyEncodingConfig(KForm
   return config;
 }
 
-KeyObjectData TryParsePrivateKey(std::shared_ptr<ArrayBuffer> key, std::optional<KFormatType> format, std::optional<KeyEncoding> type,
-                                 const std::optional<std::shared_ptr<ArrayBuffer>>& passphrase) {
+KeyObjectData TryParsePrivateKey(const ArrayBuffer& key, std::optional<KFormatType> format, std::optional<KeyEncoding> type,
+                                 const std::optional<ArrayBuffer>& passphrase) {
   // For PEM format, use PKCS8 as default encoding
   KeyEncoding actualType = type.value_or(KeyEncoding::PKCS8);
   auto config = GetPrivateKeyEncodingConfig(format.value(), actualType);
@@ -30,10 +30,10 @@ KeyObjectData TryParsePrivateKey(std::shared_ptr<ArrayBuffer> key, std::optional
   if (passphrase.has_value()) {
     auto& passphrase_ptr = passphrase.value();
     config.passphrase =
-        std::make_optional(ncrypto::DataPointer::Copy(ncrypto::Buffer<const void>{passphrase_ptr->data(), passphrase_ptr->size()}));
+        std::make_optional(ncrypto::DataPointer::Copy(ncrypto::Buffer<const void>{passphrase_ptr.data(), passphrase_ptr.size()}));
   }
 
-  auto buffer = ncrypto::Buffer<const unsigned char>{key->data(), key->size()};
+  auto buffer = ncrypto::Buffer<const unsigned char>{key.data(), key.size()};
 
   // Clear any existing OpenSSL errors before parsing
   ERR_clear_error();
@@ -64,13 +64,13 @@ KeyObjectData TryParsePrivateKey(std::shared_ptr<ArrayBuffer> key, std::optional
 
 KeyObjectData::KeyObjectData(std::nullptr_t) : key_type_(KeyType::SECRET) {}
 
-KeyObjectData::KeyObjectData(std::shared_ptr<ArrayBuffer> symmetric_key)
+KeyObjectData::KeyObjectData(ArrayBuffer symmetric_key)
     : key_type_(KeyType::SECRET), data_(std::make_shared<Data>(std::move(symmetric_key))) {}
 
 KeyObjectData::KeyObjectData(KeyType type, ncrypto::EVPKeyPointer&& pkey)
     : key_type_(type), data_(std::make_shared<Data>(std::move(pkey))) {}
 
-KeyObjectData KeyObjectData::CreateSecret(std::shared_ptr<ArrayBuffer> key) {
+KeyObjectData KeyObjectData::CreateSecret(ArrayBuffer key) {
   return KeyObjectData(std::move(key));
 }
 
@@ -96,14 +96,14 @@ const ncrypto::EVPKeyPointer& KeyObjectData::GetAsymmetricKey() const {
   return data_->asymmetric_key;
 }
 
-std::shared_ptr<ArrayBuffer> KeyObjectData::GetSymmetricKey() const {
+ArrayBuffer KeyObjectData::GetSymmetricKey() const {
   if (key_type_ != KeyType::SECRET) {
     throw std::runtime_error("Cannot get symmetric key from asymmetric key object");
   }
   if (!data_) {
     throw std::runtime_error("Invalid key object: no key data available");
   }
-  return data_->symmetric_key;
+  return *data_->symmetric_key;
 }
 
 size_t KeyObjectData::GetSymmetricKeySize() const {
@@ -116,17 +116,16 @@ size_t KeyObjectData::GetSymmetricKeySize() const {
   return data_->symmetric_key->size();
 }
 
-KeyObjectData KeyObjectData::GetPublicOrPrivateKey(std::shared_ptr<ArrayBuffer> key, std::optional<KFormatType> format,
-                                                   std::optional<KeyEncoding> type,
-                                                   const std::optional<std::shared_ptr<ArrayBuffer>>& passphrase) {
-  if (key->size() > static_cast<size_t>(std::numeric_limits<int32_t>::max())) {
+KeyObjectData KeyObjectData::GetPublicOrPrivateKey(const ArrayBuffer& key, std::optional<KFormatType> format,
+                                                   std::optional<KeyEncoding> type, const std::optional<ArrayBuffer>& passphrase) {
+  if (key.size() > static_cast<size_t>(std::numeric_limits<int32_t>::max())) {
     throw std::runtime_error("key is too big");
   }
 
   KFormatType actualFormat = format.value_or(KFormatType::DER);
 
   if (actualFormat == KFormatType::PEM || actualFormat == KFormatType::DER) {
-    auto buffer = ncrypto::Buffer<const unsigned char>{key->data(), key->size()};
+    auto buffer = ncrypto::Buffer<const unsigned char>{key.data(), key.size()};
 
     if (actualFormat == KFormatType::PEM) {
       if (type.has_value() && type.value() == KeyEncoding::SPKI) {
@@ -143,7 +142,7 @@ KeyObjectData KeyObjectData::GetPublicOrPrivateKey(std::shared_ptr<ArrayBuffer> 
         if (passphrase.has_value()) {
           auto& passphrase_ptr = passphrase.value();
           config.passphrase =
-              std::make_optional(ncrypto::DataPointer::Copy(ncrypto::Buffer<const void>{passphrase_ptr->data(), passphrase_ptr->size()}));
+              std::make_optional(ncrypto::DataPointer::Copy(ncrypto::Buffer<const void>{passphrase_ptr.data(), passphrase_ptr.size()}));
         }
         ERR_clear_error();
         auto private_res = ncrypto::EVPKeyPointer::TryParsePrivateKey(config, buffer);
@@ -166,7 +165,7 @@ KeyObjectData KeyObjectData::GetPublicOrPrivateKey(std::shared_ptr<ArrayBuffer> 
       if (passphrase.has_value()) {
         auto& passphrase_ptr = passphrase.value();
         config.passphrase =
-            std::make_optional(ncrypto::DataPointer::Copy(ncrypto::Buffer<const void>{passphrase_ptr->data(), passphrase_ptr->size()}));
+            std::make_optional(ncrypto::DataPointer::Copy(ncrypto::Buffer<const void>{passphrase_ptr.data(), passphrase_ptr.size()}));
       }
 
       ERR_clear_error();
@@ -200,7 +199,7 @@ KeyObjectData KeyObjectData::GetPublicOrPrivateKey(std::shared_ptr<ArrayBuffer> 
         if (passphrase.has_value()) {
           auto& passphrase_ptr = passphrase.value();
           private_config.passphrase =
-              std::make_optional(ncrypto::DataPointer::Copy(ncrypto::Buffer<const void>{passphrase_ptr->data(), passphrase_ptr->size()}));
+              std::make_optional(ncrypto::DataPointer::Copy(ncrypto::Buffer<const void>{passphrase_ptr.data(), passphrase_ptr.size()}));
         }
         ERR_clear_error();
         auto res = ncrypto::EVPKeyPointer::TryParsePrivateKey(private_config, buffer);
@@ -223,7 +222,7 @@ KeyObjectData KeyObjectData::GetPublicOrPrivateKey(std::shared_ptr<ArrayBuffer> 
         if (passphrase.has_value()) {
           auto& passphrase_ptr = passphrase.value();
           private_config.passphrase =
-              std::make_optional(ncrypto::DataPointer::Copy(ncrypto::Buffer<const void>{passphrase_ptr->data(), passphrase_ptr->size()}));
+              std::make_optional(ncrypto::DataPointer::Copy(ncrypto::Buffer<const void>{passphrase_ptr.data(), passphrase_ptr.size()}));
         }
         auto private_res = ncrypto::EVPKeyPointer::TryParsePrivateKey(private_config, buffer);
         if (private_res) {
@@ -244,13 +243,12 @@ KeyObjectData KeyObjectData::GetPublicOrPrivateKey(std::shared_ptr<ArrayBuffer> 
   throw std::runtime_error("Unsupported key format for GetPublicOrPrivateKey. Only PEM and DER are supported.");
 }
 
-KeyObjectData KeyObjectData::GetPrivateKey(std::shared_ptr<ArrayBuffer> key, std::optional<KFormatType> format,
-                                           std::optional<KeyEncoding> type, const std::optional<std::shared_ptr<ArrayBuffer>>& passphrase,
-                                           bool /* isPublic */) {
+KeyObjectData KeyObjectData::GetPrivateKey(const ArrayBuffer& key, std::optional<KFormatType> format, std::optional<KeyEncoding> type,
+                                           const std::optional<ArrayBuffer>& passphrase, bool /* isPublic */) {
   // Check if key size fits in int32_t without using double conversion
-  if (key->size() > static_cast<size_t>(std::numeric_limits<int32_t>::max())) {
-    std::string error_msg = "key is too big (int32): size=" + std::to_string(key->size()) +
-                            ", max_int32=" + std::to_string(std::numeric_limits<int32_t>::max());
+  if (key.size() > static_cast<size_t>(std::numeric_limits<int32_t>::max())) {
+    std::string error_msg =
+        "key is too big (int32): size=" + std::to_string(key.size()) + ", max_int32=" + std::to_string(std::numeric_limits<int32_t>::max());
     throw std::runtime_error(error_msg);
   }
 
@@ -258,7 +256,7 @@ KeyObjectData KeyObjectData::GetPrivateKey(std::shared_ptr<ArrayBuffer> key, std
   KFormatType actualFormat = format.has_value() ? format.value() : KFormatType::DER;
 
   if (actualFormat == KFormatType::PEM || actualFormat == KFormatType::DER) {
-    auto buffer = ncrypto::Buffer<const unsigned char>{key->data(), key->size()};
+    auto buffer = ncrypto::Buffer<const unsigned char>{key.data(), key.size()};
 
     if (actualFormat == KFormatType::PEM) {
       return TryParsePrivateKey(key, format, type, passphrase);
@@ -269,7 +267,7 @@ KeyObjectData KeyObjectData::GetPrivateKey(std::shared_ptr<ArrayBuffer> key, std
       if (passphrase.has_value()) {
         auto& passphrase_ptr = passphrase.value();
         private_config.passphrase =
-            std::make_optional(ncrypto::DataPointer::Copy(ncrypto::Buffer<const void>{passphrase_ptr->data(), passphrase_ptr->size()}));
+            std::make_optional(ncrypto::DataPointer::Copy(ncrypto::Buffer<const void>{passphrase_ptr.data(), passphrase_ptr.size()}));
       }
 
       // Clear any existing OpenSSL errors before parsing

@@ -42,7 +42,7 @@ static void configurePqcOutputFormats() {
 }
 #endif
 
-HybridKeyObjectHandle::HybridKeyObjectHandle() : HybridObject(TAG) {
+HybridKeyObjectHandle::HybridKeyObjectHandle() {
 #if OPENSSL_VERSION_NUMBER >= 0x30600000L
   // Configure once on first handle construction. Providers are guaranteed
   // loaded by this point (any prior crypto op routed through ncrypto), and
@@ -81,7 +81,7 @@ facebook::jsi::Value HybridKeyObjectHandle::importSlhDsaRawPrivateKey(facebook::
     using Reject = JSIConverter<std::function<void(std::exception_ptr)>>;
     enum class Attachment { pending, failed, ready };
     auto attachment = std::make_shared<Attachment>(Attachment::pending);
-    auto promise = ValidationPromise::create();
+    auto promise = ValidationPromise::pending();
     auto jsPromise = CommonGlobals::Promise::callConstructor(
         runtime, [promise, attachment, error](facebook::jsi::Runtime& js, const facebook::jsi::Value&,
                                               const facebook::jsi::Value* callbacks, size_t count) {
@@ -92,8 +92,8 @@ facebook::jsi::Value HybridKeyObjectHandle::importSlhDsaRawPrivateKey(facebook::
           }
           auto resolve = Resolve::fromJSI(js, callbacks[0]);
           auto reject = Reject::fromJSI(js, callbacks[1]);
-          promise->addOnResolvedListener(std::move(resolve));
-          promise->addOnRejectedListener(std::move(reject));
+          promise.addOnResolvedListener(std::move(resolve));
+          promise.addOnRejectedListener(std::move(reject));
           *attachment = Attachment::ready;
           return facebook::jsi::Value::undefined();
         });
@@ -117,17 +117,17 @@ facebook::jsi::Value HybridKeyObjectHandle::importSlhDsaRawPrivateKey(facebook::
           output = std::move(handle);
         } catch (...) {
           // The owned input has unwound before either callback can run.
-          promise->reject(std::current_exception());
+          promise.reject(std::current_exception());
           return;
         }
-        promise->resolve(std::move(output));
+        promise.resolve(std::move(output));
       });
     } catch (...) {
       validation.reset();
       try {
         throw std::runtime_error(error);
       } catch (...) {
-        promise->reject(std::current_exception());
+        promise.reject(std::current_exception());
       }
     }
     return jsPromise;
@@ -141,11 +141,11 @@ facebook::jsi::Value HybridKeyObjectHandle::importSlhDsaRawPrivateKey(facebook::
 // Generated conversion omits release-mode ArrayBuffer brand checks and converts
 // the returned Promise after entering native code. Admit work only after both
 // the input and the JavaScript Promise callbacks have been checked.
-void HybridKeyObjectHandle::loadHybridMethods() {
-  HybridKeyObjectHandleSpec::loadHybridMethods();
-  registerHybrids(this, [](Prototype& prototype) {
-    prototype.registerRawHybridMethod("importSlhDsaRawPrivateKey", 2, &HybridKeyObjectHandle::importSlhDsaRawPrivateKey);
+const std::shared_ptr<const HybridClass>& HybridKeyObjectHandle::Class::get() {
+  static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
+    clazz.registerRawHybridMethod("importSlhDsaRawPrivateKey", 2, &HybridKeyObjectHandle::importSlhDsaRawPrivateKey);
   });
+  return hybridClass;
 }
 
 // All current operations on a key handle run synchronously on the JS thread.
@@ -228,9 +228,8 @@ static std::string base64url_decode(const std::string& input) {
   return base64_decode<std::string>(padded, false);
 }
 
-std::shared_ptr<ArrayBuffer> HybridKeyObjectHandle::exportKey(std::optional<KFormatType> format, std::optional<KeyEncoding> type,
-                                                              const std::optional<std::string>& cipher,
-                                                              const std::optional<std::shared_ptr<ArrayBuffer>>& passphrase) {
+ArrayBuffer HybridKeyObjectHandle::exportKey(const std::optional<KFormatType>& format, const std::optional<KeyEncoding>& type,
+                                             const std::optional<std::string>& cipher, const std::optional<ArrayBuffer>& passphrase) {
   auto keyType = data_.GetKeyType();
 
   // Copy to avoid JSI ArrayBuffer GC issues. See #645.
@@ -340,7 +339,7 @@ std::shared_ptr<ArrayBuffer> HybridKeyObjectHandle::exportKey(std::optional<KFor
       if (passphrase.has_value()) {
         auto& passphrase_ptr = passphrase.value();
         config.passphrase =
-            std::make_optional(ncrypto::DataPointer::Copy(ncrypto::Buffer<const void>{passphrase_ptr->data(), passphrase_ptr->size()}));
+            std::make_optional(ncrypto::DataPointer::Copy(ncrypto::Buffer<const void>{passphrase_ptr.data(), passphrase_ptr.size()}));
       }
 
       auto result = pkey.writePrivateKey(config);
@@ -366,7 +365,7 @@ JWK HybridKeyObjectHandle::exportJwk(const JWK& key, bool handleRsaPss) {
     auto symKey = data_.GetSymmetricKey();
     result.kty = JWKkty::OCT;
     // RFC 7517 compliant base64url encoding (no padding characters)
-    result.k = base64url_encode(reinterpret_cast<const unsigned char*>(symKey->data()), symKey->size());
+    result.k = base64url_encode(reinterpret_cast<const unsigned char*>(symKey.data()), symKey.size());
     return result;
   }
 
@@ -601,7 +600,7 @@ static bool supportsRawSeed(int keyId, const char* typeName) {
   return false;
 }
 
-std::shared_ptr<ArrayBuffer> HybridKeyObjectHandle::exportRawPublic() {
+ArrayBuffer HybridKeyObjectHandle::exportRawPublic() {
   auto keyType = data_.GetKeyType();
   if (keyType == KeyType::SECRET) {
     throw std::runtime_error("Raw public key export is not supported for secret keys");
@@ -626,7 +625,7 @@ std::shared_ptr<ArrayBuffer> HybridKeyObjectHandle::exportRawPublic() {
   return ToNativeArrayBuffer(reinterpret_cast<const uint8_t*>(rawData.get()), rawData.size());
 }
 
-std::shared_ptr<ArrayBuffer> HybridKeyObjectHandle::exportRawPrivate() {
+ArrayBuffer HybridKeyObjectHandle::exportRawPrivate() {
   auto keyType = data_.GetKeyType();
   if (keyType != KeyType::PRIVATE) {
     throw std::runtime_error("Raw private key export requires a private key");
@@ -651,7 +650,7 @@ std::shared_ptr<ArrayBuffer> HybridKeyObjectHandle::exportRawPrivate() {
   return ToNativeArrayBuffer(reinterpret_cast<const uint8_t*>(rawData.get()), rawData.size());
 }
 
-std::shared_ptr<ArrayBuffer> HybridKeyObjectHandle::exportRawSeed() {
+ArrayBuffer HybridKeyObjectHandle::exportRawSeed() {
 #if OPENSSL_VERSION_NUMBER >= 0x30500000L
   auto keyType = data_.GetKeyType();
   if (keyType != KeyType::PRIVATE) {
@@ -680,7 +679,7 @@ std::shared_ptr<ArrayBuffer> HybridKeyObjectHandle::exportRawSeed() {
 #endif
 }
 
-std::shared_ptr<ArrayBuffer> HybridKeyObjectHandle::exportECPublicRaw(bool compressed) {
+ArrayBuffer HybridKeyObjectHandle::exportECPublicRaw(bool compressed) {
   auto keyType = data_.GetKeyType();
   if (keyType == KeyType::SECRET) {
     throw std::runtime_error("EC raw public key export is not supported for secret keys");
@@ -719,7 +718,7 @@ std::shared_ptr<ArrayBuffer> HybridKeyObjectHandle::exportECPublicRaw(bool compr
   return ToNativeArrayBuffer(buf.data(), buf.size());
 }
 
-std::shared_ptr<ArrayBuffer> HybridKeyObjectHandle::exportECPrivateRaw() {
+ArrayBuffer HybridKeyObjectHandle::exportECPrivateRaw() {
   auto keyType = data_.GetKeyType();
   if (keyType != KeyType::PRIVATE) {
     throw std::runtime_error("EC raw private key export requires a private key");
@@ -848,25 +847,20 @@ AsymmetricKeyType HybridKeyObjectHandle::getAsymmetricKeyType() {
   throw std::runtime_error("Unsupported asymmetric key type");
 }
 
-bool HybridKeyObjectHandle::init(KeyType keyType, const std::variant<std::shared_ptr<ArrayBuffer>, std::string>& key,
-                                 std::optional<KFormatType> format, std::optional<KeyEncoding> type,
-                                 const std::optional<std::shared_ptr<ArrayBuffer>>& passphrase) {
+bool HybridKeyObjectHandle::init(KeyType keyType, const std::variant<ArrayBuffer, std::string>& key,
+                                 const std::optional<KFormatType>& format, const std::optional<KeyEncoding>& type,
+                                 const std::optional<ArrayBuffer>& passphrase) {
   // Reset any existing data to prevent state leakage
   data_ = KeyObjectData();
 
   // get ArrayBuffer from key - always copy to ensure we own the data
-  std::shared_ptr<ArrayBuffer> ab;
-  if (std::holds_alternative<std::string>(key)) {
-    ab = ToNativeArrayBuffer(std::get<std::string>(key));
-  } else {
-    const auto& abPtr = std::get<std::shared_ptr<ArrayBuffer>>(key);
-    ab = ToNativeArrayBuffer(abPtr);
-  }
+  const auto ab = std::holds_alternative<std::string>(key) ? ToNativeArrayBuffer(std::get<std::string>(key))
+                                                           : ToNativeArrayBuffer(std::get<ArrayBuffer>(key));
 
   // Handle raw asymmetric key material - only for special curves with known raw sizes
   std::optional<KFormatType> actualFormat = format;
   if (!actualFormat.has_value() && !type.has_value() && (keyType == KeyType::PUBLIC || keyType == KeyType::PRIVATE)) {
-    size_t keySize = ab->size();
+    size_t keySize = ab.size();
     // Only route to initRawKey for exact special curve sizes:
     // X25519/Ed25519: 32 bytes, X448: 56 bytes, Ed448: 57 bytes
     // DER-encoded keys will be much larger and should use standard parsing
@@ -898,7 +892,7 @@ bool HybridKeyObjectHandle::init(KeyType keyType, const std::variant<std::shared
   return true;
 }
 
-std::optional<KeyType> HybridKeyObjectHandle::initJwk(const JWK& keyData, std::optional<NamedCurve> namedCurve) {
+std::optional<KeyType> HybridKeyObjectHandle::initJwk(const JWK& keyData, const std::optional<NamedCurve>& namedCurve) {
   // Reset any existing data
   data_ = KeyObjectData();
 
@@ -1220,10 +1214,14 @@ std::optional<KeyType> HybridKeyObjectHandle::initJwk(const JWK& keyData, std::o
   throw std::runtime_error("Unsupported JWK key type");
 }
 
+static KeyDetail emptyKeyDetail() {
+  return KeyDetail(std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt);
+}
+
 KeyDetail HybridKeyObjectHandle::keyDetail() {
   const auto& pkey_ptr = data_.GetAsymmetricKey();
   if (!pkey_ptr) {
-    return KeyDetail{};
+    return emptyKeyDetail();
   }
 
   EVP_PKEY* pkey = pkey_ptr.get();
@@ -1259,14 +1257,14 @@ KeyDetail HybridKeyObjectHandle::keyDetail() {
     }
   }
 
-  return KeyDetail{};
+  return emptyKeyDetail();
 }
 
-bool HybridKeyObjectHandle::initRawKey(KeyType keyType, std::shared_ptr<ArrayBuffer> keyData) {
+bool HybridKeyObjectHandle::initRawKey(KeyType keyType, const ArrayBuffer& keyData) {
   // For asymmetric keys (x25519/x448/ed25519/ed448), we need to determine the curve type
   // Based on key size: x25519=32 bytes, x448=56 bytes, ed25519=32 bytes, ed448=57 bytes
   int curveId = -1;
-  size_t keySize = keyData->size();
+  size_t keySize = keyData.size();
 
   if (keySize == 32) {
     // Could be x25519 or ed25519 - for now assume x25519 based on test context
@@ -1279,7 +1277,7 @@ bool HybridKeyObjectHandle::initRawKey(KeyType keyType, std::shared_ptr<ArrayBuf
     throw std::runtime_error("Invalid key size: expected 32, 56, or 57 bytes for curve keys");
   }
 
-  ncrypto::Buffer<const unsigned char> buffer{.data = reinterpret_cast<const unsigned char*>(keyData->data()), .len = keyData->size()};
+  ncrypto::Buffer<const unsigned char> buffer{.data = reinterpret_cast<const unsigned char*>(keyData.data()), .len = keyData.size()};
 
   ncrypto::EVPKeyPointer pkey;
   if (keyType == KeyType::PRIVATE) {
@@ -1298,7 +1296,7 @@ bool HybridKeyObjectHandle::initRawKey(KeyType keyType, std::shared_ptr<ArrayBuf
   return true;
 }
 
-bool HybridKeyObjectHandle::initECRaw(const std::string& namedCurve, const std::shared_ptr<ArrayBuffer>& keyData) {
+bool HybridKeyObjectHandle::initECRaw(const std::string& namedCurve, const ArrayBuffer& keyData) {
   // Reset any existing data
   data_ = KeyObjectData();
 
@@ -1327,12 +1325,12 @@ bool HybridKeyObjectHandle::initECRaw(const std::string& namedCurve, const std::
     throw std::runtime_error("Failed to get curve name for NID");
   }
 
-  EVP_PKEY* pkey = createEcEvpPkey(group_name, keyData->data(), keyData->size());
+  EVP_PKEY* pkey = createEcEvpPkey(group_name, keyData.data(), keyData.size());
   this->data_ = KeyObjectData::CreateAsymmetric(KeyType::PUBLIC, ncrypto::EVPKeyPointer(pkey));
   return true;
 }
 
-bool HybridKeyObjectHandle::initPqcRaw(const std::string& algorithmName, const std::shared_ptr<ArrayBuffer>& keyData, bool isPublic) {
+bool HybridKeyObjectHandle::initPqcRaw(const std::string& algorithmName, const ArrayBuffer& keyData, bool isPublic) {
 #if OPENSSL_VERSION_NUMBER >= 0x30500000L
   data_ = KeyObjectData();
 
@@ -1376,7 +1374,7 @@ bool HybridKeyObjectHandle::initPqcRaw(const std::string& algorithmName, const s
   else
     throw std::runtime_error("Unknown PQC algorithm: " + algorithmName);
 
-  ncrypto::Buffer<const unsigned char> buffer{.data = reinterpret_cast<const unsigned char*>(keyData->data()), .len = keyData->size()};
+  ncrypto::Buffer<const unsigned char> buffer{.data = reinterpret_cast<const unsigned char*>(keyData.data()), .len = keyData.size()};
 
   ncrypto::EVPKeyPointer pkey;
   if (isPublic) {
@@ -1450,7 +1448,7 @@ static int evpNidForAsymmetricKeyType(const std::string& asymmetricKeyType) {
   return 0;
 }
 
-bool HybridKeyObjectHandle::initRawPublic(const std::string& asymmetricKeyType, const std::shared_ptr<ArrayBuffer>& keyData,
+bool HybridKeyObjectHandle::initRawPublic(const std::string& asymmetricKeyType, const ArrayBuffer& keyData,
                                           const std::optional<std::string>& namedCurve) {
   data_ = KeyObjectData();
 
@@ -1466,7 +1464,7 @@ bool HybridKeyObjectHandle::initRawPublic(const std::string& asymmetricKeyType, 
     throw std::runtime_error("Invalid asymmetricKeyType for raw public key import: " + asymmetricKeyType);
   }
 
-  ncrypto::Buffer<const unsigned char> buffer{.data = reinterpret_cast<const unsigned char*>(keyData->data()), .len = keyData->size()};
+  ncrypto::Buffer<const unsigned char> buffer{.data = reinterpret_cast<const unsigned char*>(keyData.data()), .len = keyData.size()};
   auto pkey = ncrypto::EVPKeyPointer::NewRawPublic(nid, buffer);
   if (!pkey) {
     throw std::runtime_error("Failed to create raw public key");
@@ -1475,7 +1473,7 @@ bool HybridKeyObjectHandle::initRawPublic(const std::string& asymmetricKeyType, 
   return true;
 }
 
-bool HybridKeyObjectHandle::initRawPrivate(const std::string& asymmetricKeyType, const std::shared_ptr<ArrayBuffer>& keyData,
+bool HybridKeyObjectHandle::initRawPrivate(const std::string& asymmetricKeyType, const ArrayBuffer& keyData,
                                            const std::optional<std::string>& namedCurve) {
   if (asymmetricKeyType.starts_with("slh-dsa-") || asymmetricKeyType.starts_with("SLH-DSA-"))
     throw std::runtime_error("SLH-DSA raw private keys require createPrivateKeyAsync()");
@@ -1518,11 +1516,11 @@ bool HybridKeyObjectHandle::initRawPrivate(const std::string& asymmetricKeyType,
     size_t order_size = (BN_num_bits(order) + 7) / 8;
     BN_free(order);
 
-    if (keyData->size() != order_size) {
+    if (keyData.size() != order_size) {
       throw std::runtime_error("Invalid EC private key length");
     }
 
-    BIGNUM* priv_bn = BN_bin2bn(reinterpret_cast<const unsigned char*>(keyData->data()), static_cast<int>(keyData->size()), nullptr);
+    BIGNUM* priv_bn = BN_bin2bn(reinterpret_cast<const unsigned char*>(keyData.data()), static_cast<int>(keyData.size()), nullptr);
     if (!priv_bn) {
       throw std::runtime_error("Failed to decode EC private key");
     }
@@ -1557,7 +1555,7 @@ bool HybridKeyObjectHandle::initRawPrivate(const std::string& asymmetricKeyType,
     throw std::runtime_error("Invalid asymmetricKeyType for raw private key import: " + asymmetricKeyType);
   }
 
-  ncrypto::Buffer<const unsigned char> buffer{.data = reinterpret_cast<const unsigned char*>(keyData->data()), .len = keyData->size()};
+  ncrypto::Buffer<const unsigned char> buffer{.data = reinterpret_cast<const unsigned char*>(keyData.data()), .len = keyData.size()};
   auto pkey = ncrypto::EVPKeyPointer::NewRawPrivate(nid, buffer);
   if (!pkey) {
     throw std::runtime_error("Failed to create raw private key");
@@ -1566,7 +1564,7 @@ bool HybridKeyObjectHandle::initRawPrivate(const std::string& asymmetricKeyType,
   return true;
 }
 
-bool HybridKeyObjectHandle::initRawSeed(const std::string& asymmetricKeyType, const std::shared_ptr<ArrayBuffer>& keyData) {
+bool HybridKeyObjectHandle::initRawSeed(const std::string& asymmetricKeyType, const ArrayBuffer& keyData) {
 #if OPENSSL_VERSION_NUMBER >= 0x30500000L
   data_ = KeyObjectData();
 
@@ -1575,7 +1573,7 @@ bool HybridKeyObjectHandle::initRawSeed(const std::string& asymmetricKeyType, co
     throw std::runtime_error("Invalid asymmetricKeyType for raw seed import: " + asymmetricKeyType);
   }
 
-  ncrypto::Buffer<const unsigned char> buffer{.data = reinterpret_cast<const unsigned char*>(keyData->data()), .len = keyData->size()};
+  ncrypto::Buffer<const unsigned char> buffer{.data = reinterpret_cast<const unsigned char*>(keyData.data()), .len = keyData.size()};
   auto pkey = ncrypto::EVPKeyPointer::NewRawSeed(nid, buffer);
   if (!pkey) {
     throw std::runtime_error("Failed to create key from raw seed");
@@ -1599,9 +1597,9 @@ bool HybridKeyObjectHandle::keyEquals(const std::shared_ptr<HybridKeyObjectHandl
   if (data_.GetKeyType() == KeyType::SECRET) {
     auto thisKey = data_.GetSymmetricKey();
     auto otherKey = otherData.GetSymmetricKey();
-    if (thisKey->size() != otherKey->size())
+    if (thisKey.size() != otherKey.size())
       return false;
-    return CRYPTO_memcmp(thisKey->data(), otherKey->data(), thisKey->size()) == 0;
+    return CRYPTO_memcmp(thisKey.data(), otherKey.data(), thisKey.size()) == 0;
   }
 
   const auto& thisPkey = data_.GetAsymmetricKey();
