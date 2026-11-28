@@ -1,8 +1,8 @@
 name: Build static OpenSSL for Apple platforms
 
-# Produces the prefixed static OpenSSL that QuickCrypto.podspec downloads.
+# Produces the prefixed static OpenSSL that Package.swift downloads.
 # Run this when bumping the OpenSSL version, then paste the printed checksum
-# into openssl_sha256 in QuickCrypto.podspec.
+# and URL into the QuickCryptoOpenSSL binaryTarget in Package.swift.
 
 on:
   workflow_dispatch:
@@ -38,8 +38,8 @@ jobs:
             Static OpenSSL ${{ inputs.opensslVersion }} with every global symbol
             renamed to `rnqc_*`, built by `scripts/build-openssl-apple.sh`.
 
-            Set in `QuickCrypto.podspec`:
+            Set in the `QuickCryptoOpenSSL` binary target of `Package.swift`:
 
-            ```ruby
-            openssl_sha256 = "${{ steps.checksum.outputs.sha256 }}"
+            ```swift
+            checksum: "${{ steps.checksum.outputs.sha256 }}"
             ```

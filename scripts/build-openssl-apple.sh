@@ -17,7 +17,7 @@
 # `.globl _sha256_block_data_order`.
 #
 # Outputs build/openssl-apple/QuickCryptoOpenSSL.xcframework.zip, which
-# QuickCrypto.podspec downloads from a GitHub release.
+# Package.swift downloads from a GitHub release.
 #
 # Usage: scripts/build-openssl-apple.sh [openssl-version]
 
