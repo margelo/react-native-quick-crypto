@@ -13,7 +13,7 @@ Done when RNQC compiles against Nitro Modules v1 on Android (real example build)
   - [x] 3b: keypair modules (DhKeyPair, DiffieHellman, DsaKeyPair, EcKeyPair, ECDH, EdKeyPair, MlDsaKeyPair, MlKemKeyPair, RsaKeyPair, SlhDsaKeyPair).
 - [x] Phase 4: Android compile proof (cpp-adapter, nitro-core cmake shim, Gradle build of the library) and the deprecation script.
 - [x] Independent review and fixes.
-- [ ] Move plan, push `next` and the branch, open PR into `next`.
+- [x] Move plan, push `next` and the branch, open PR into `next`.
 
 ## Phase 3 remaining TUs (after 3a)
 
@@ -66,6 +66,7 @@ Phase 3 callers of ported helpers: `KeyObjectData::CreateSecret`/`GetSymmetricKe
 - Phase 4 (macOS, NDK 28.2.13676358 via the example Gradle build, abi arm64-v8a, working tree on top of 4f5aa8b7, committed as the Phase 4 commit): `cd example && bun run build:android` compiled and linked `libQuickCrypto.so` (`:react-native-quick-crypto:assembleDebug` succeeded, AAR bundled) but the overall build failed on `:react-native-mmkv:buildCMakeDebug[arm64-v8a]`. `./gradlew assembleDebug --continue` shows that is the only failing task. `llvm-nm -D --defined-only` on `packages/react-native-quick-crypto/android/build/intermediates/stripped_native_libs/debug/stripDebugDebugSymbols/out/lib/arm64-v8a/libQuickCrypto.so`: exports `JNI_OnLoad` and weak Nitro template instantiations, zero `ERR_*`/`EVP_*`/`SSL_*`/`OPENSSL_*` symbols and no undefined `ERR_get_error` (OpenSSL stays static and hidden, parity with `--exclude-libs,ALL`). `clang-format -i` on `cpp-adapter.cpp`. `scripts/check-ncrypto-openssl-deprecations.sh` reused: passed at 4f5aa8b7 (`OPENSSL_ROOT_DIR=/opt/homebrew/opt/openssl@3.6`) and no ncrypto or other C++ changed. No TypeScript changed; `package.json` only gained `android/cmake` in `files`.
 
 - Phase 4 follow-up (macOS, arm64-v8a, on top of e6a4be5b): removed the unused `react-native-mmkv` example dependency (no source references; its Nitro v0 generated code cannot compile against Nitro Modules v1). `cd example && bun run build:android`: BUILD SUCCESSFUL; `app-debug.apk` contains `lib/arm64-v8a/libQuickCrypto.so` and `libNitroModules.so`; `llvm-nm -D --defined-only` on the APK's `libQuickCrypto.so` shows zero `ERR_*`/`EVP_*`/`SSL_*`/`OPENSSL_*` exports.
+- Final (macOS, f7c7ca40): `scripts/check-nitro-v1-compile.sh` (no args) passed 108/108 TUs on `arm64-apple-ios16.0-simulator` and 108/108 on `aarch64-linux-android26`.
 - Review (Opus, independent, at 4668d3ab): no blocking correctness or memory-safety defects in the ArrayBuffer, Promise or raw-JSI port; regenerated nitrogen output matched the committed files exactly. Fixes applied in the review-fix commit: `shared_cast` capture for the Dh/Dsa/Ec/Rsa `generateKeyPair` lambdas; the compile script also requires its `ok` count to equal the TU count; `import type` restored in `src/utils/types.ts`; exact Nitro peer pins; known `next` breakage listed under Unverified. Skipped: shipped `.d.ts` `#nitro/*` resolution under `skipLibCheck: false` (Nitrogen's own pattern), pre-existing worker/getter race and Prettier nit in `example/babel.config.cjs`, hard-coded defines in the CMake shim (validated in #1100). After the fixes: `scripts/check-nitro-v1-compile.sh` on the four changed TUs passed on both targets.
 
 ## Unverified
