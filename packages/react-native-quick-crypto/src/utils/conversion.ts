@@ -2,7 +2,6 @@ import { Buffer as CraftzdogBuffer } from '@craftzdog/react-native-buffer';
 import { Buffer as SafeBuffer } from 'safe-buffer';
 import { Utils } from '../specs/utils.nitro';
 import type { ABV, BinaryLikeNode, BufferLike } from './types';
-import { Platform } from 'react-native';
 
 interface UtilsWithStringConverter extends Utils {
   bufferToString(
@@ -36,19 +35,6 @@ const utils = createUtils();
 const isHermes =
   (global as { HermesInternal?: unknown }).HermesInternal != null;
 
-// v0.78.0, https://github.com/facebook/react-native/commit/c6f12254d16d87978383c08065a626d437e60450
-// Use jsi::String::getStringData() rather than jsi::String::utf16()
-const canGetU16StringFromJsiString = !(
-  Platform.constants.reactNativeVersion.major == 0 &&
-  Platform.constants.reactNativeVersion.minor < 78
-);
-
-// v0.79.0, https://github.com/facebook/react-native/commit/d9d824055e9f24614abd5657f9fc89a6ab3f2da2
-const canCreateJsiStringFromUtf16 = !(
-  Platform.constants.reactNativeVersion.major == 0 &&
-  Platform.constants.reactNativeVersion.minor < 79
-);
-
 const baseNativeEncodings = [
   'hex',
   'base64',
@@ -64,12 +50,8 @@ const nativeBufferToStringEncodings = new Set<string>(baseNativeEncodings);
 
 // The fast and lossless paths for utf16le are only available on Hermes
 if (isHermes) {
-  if (canGetU16StringFromJsiString) {
-    nativeStringToBufferEncodings.add('utf16le');
-  }
-  if (canCreateJsiStringFromUtf16) {
-    nativeBufferToStringEncodings.add('utf16le');
-  }
+  nativeStringToBufferEncodings.add('utf16le');
+  nativeBufferToStringEncodings.add('utf16le');
 }
 
 // WebCrypto / Web IDL §BufferSource: SharedArrayBuffer-backed inputs must

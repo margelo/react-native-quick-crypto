@@ -1,5 +1,5 @@
 buildscript {
-  ext.kotlinVersion = '1.9.25'
+  def kotlinVersion = rootProject.ext.has('kotlinVersion') ? rootProject.ext.get('kotlinVersion') : project.properties['QuickCrypto_kotlinVersion']
 
   repositories {
     google()
@@ -17,10 +17,6 @@ def reactNativeArchitectures() {
   return value ? value.split(",") : ["armeabi-v7a", "x86", "x86_64", "arm64-v8a"]
 }
 
-def isNewArchitectureEnabled() {
-  return rootProject.hasProperty("newArchEnabled") && rootProject.getProperty("newArchEnabled") == "true"
-}
-
 apply plugin: "com.android.library"
 // AGP 9 ships built-in Kotlin support and registers the `kotlin` extension
 // itself. Applying the Kotlin plugin on top of it fails configuration with
@@ -32,9 +28,7 @@ if (project.extensions.findByName('kotlin') == null) {
 
 apply from: "../nitrogen/generated/android/QuickCrypto+autolinking.gradle"
 
-if (isNewArchitectureEnabled()) {
-  apply plugin: "com.facebook.react"
-}
+apply plugin: "com.facebook.react"
 
 def getExtOrDefault(name) {
   return rootProject.ext.has(name) ? rootProject.ext.get(name) : project.properties["QuickCrypto_" + name]
@@ -55,7 +49,6 @@ android {
   defaultConfig {
     minSdkVersion getExtOrIntegerDefault("minSdkVersion")
     targetSdkVersion getExtOrIntegerDefault("targetSdkVersion")
-    buildConfigField "boolean", "IS_NEW_ARCHITECTURE_ENABLED", isNewArchitectureEnabled().toString()
 
     externalNativeBuild {
       cmake {
@@ -84,7 +77,6 @@ android {
   }
 
   buildFeatures {
-    buildConfig true
     prefab true
     // Explicitly disable RenderScript (deprecated since Android 12, removed in AGP 9.0)
     // to suppress 'isRenderscriptDebuggable is obsolete' warning. See #802.
@@ -120,7 +112,7 @@ packagingOptions {
 
   lintOptions {
     disable "GradleCompatible"
-    // AGP version is constrained by RN 0.81 + Gradle 8.14.3 + JDK 17.
+    // AGP version is constrained by RN 0.88 + Gradle 8.14.3 + JDK 17.
     // AGP 9.x requires Gradle 9 and JDK 21 — not viable until RN bumps its toolchain.
     disable "AndroidGradlePluginVersion"
     disable "GradleDependency"
@@ -133,12 +125,7 @@ packagingOptions {
 
   sourceSets {
     main {
-      if (isNewArchitectureEnabled()) {
-        java.srcDirs += [
-          // React Codegen files
-          "${project.buildDir}/generated/source/codegen/java"
-        ]
-      }
+      java.srcDirs += ["${project.buildDir}/generated/source/codegen/java"]
     }
   }
 }
@@ -150,8 +137,8 @@ repositories {
 
 
 dependencies {
-  //noinspection GradleDynamicVersion
-  implementation "com.facebook.react:react-native:+"
+  // The React Native Gradle plugin supplies the version.
+  implementation "com.facebook.react:react-android"
 
   // Add a dependency on NitroModules
   implementation project(":react-native-nitro-modules")
@@ -167,10 +154,8 @@ dependencies {
   }
 }
 
-if (isNewArchitectureEnabled()) {
-  react {
-    jsRootDir = file("../src/")
-    libraryName = "QuickCrypto"
-    codegenJavaPackageName = "com.margelo.nitro.quickcrypto"
-  }
+react {
+  jsRootDir = file("../src/")
+  libraryName = "QuickCrypto"
+  codegenJavaPackageName = "com.margelo.nitro.quickcrypto"
 }

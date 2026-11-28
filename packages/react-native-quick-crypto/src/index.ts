@@ -1,16 +1,5 @@
 // polyfill imports
 import { Buffer } from '@craftzdog/react-native-buffer';
-import { toByteArray, fromByteArray } from 'react-native-quick-base64';
-
-declare global {
-  // eslint-disable-next-line no-var
-  var base64ToArrayBuffer: (
-    s: string,
-    removeLinebreaks?: boolean,
-  ) => ArrayBuffer;
-  // eslint-disable-next-line no-var
-  var base64FromArrayBuffer: (b: ArrayBuffer, urlSafe?: boolean) => string;
-}
 
 // API imports
 import * as argon2Module from './argon2';
@@ -76,12 +65,6 @@ export const install = () => {
 
   // @ts-expect-error subtle isn't fully implemented and Cryptokey is missing
   global.crypto = QuickCrypto;
-
-  // react-native-quick-base64 v3 no longer installs these globals on import.
-  global.base64ToArrayBuffer = (s, removeLinebreaks) =>
-    toByteArray(s, removeLinebreaks).buffer as ArrayBuffer;
-  global.base64FromArrayBuffer = (b, urlSafe) =>
-    fromByteArray(new Uint8Array(b), urlSafe);
 };
 
 // random, cipher, hash use nextTick
@@ -92,6 +75,8 @@ if (global.process == null) {
 if (global.process.nextTick == null) {
   global.process.nextTick = setImmediate;
 }
+
+import { KeyObjectHandle } from './specs/keyObjectHandle.nitro';
 
 // exports
 export default QuickCrypto;
@@ -124,3 +109,5 @@ export { Buffer } from '@craftzdog/react-native-buffer';
 module.exports = QuickCrypto;
 module.exports.default = QuickCrypto;
 module.exports.install = install;
+module.exports.NativeKeyObjectHandle = KeyObjectHandle;
+export { KeyObjectHandle as NativeKeyObjectHandle };

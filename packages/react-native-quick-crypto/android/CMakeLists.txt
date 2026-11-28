@@ -143,16 +143,3 @@ if(SODIUM_ENABLED)
     sodium::sodium
   )
 endif()
-
-if(ReactAndroid_VERSION_MINOR GREATER_EQUAL 76)
-  target_link_libraries(
-    ${PACKAGE_NAME}
-    ReactAndroid::reactnative              # <-- RN: Native Modules umbrella prefab
-  )
-else()
-  target_link_libraries(
-    ${PACKAGE_NAME}
-    ReactAndroid::react_nativemodule_core  # <-- RN: TurboModules Core
-    ReactAndroid::turbomodulejsijni        # <-- RN: TurboModules utils (e.g. CallInvokerHolder)
-  )
-endif()

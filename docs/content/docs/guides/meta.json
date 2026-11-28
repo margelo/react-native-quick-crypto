@@ -10,6 +10,7 @@
         "crypto-wallet",
         "testing-with-jest",
         "migration",
-        "nitro-integration"
+        "nitro-integration",
+        "bare-host"
     ]
 }
