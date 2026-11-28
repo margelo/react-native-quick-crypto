@@ -11,7 +11,7 @@ Done when RNQC compiles against Nitro Modules v1 on Android (real example build)
 - [x] Phase 3: C++ stateful modules. The compile script passes for every TU on both targets.
   - [x] 3a: cipher (base, CCM, ChaCha20, ChaCha20-Poly1305, GCM, OCB, XChaCha20-Poly1305, XSalsa20, XSalsa20-Poly1305, factory), Hash, Hmac, Kmac, Blake3, SignHandle, VerifyHandle, X509Certificate.
   - [x] 3b: keypair modules (DhKeyPair, DiffieHellman, DsaKeyPair, EcKeyPair, ECDH, EdKeyPair, MlDsaKeyPair, MlKemKeyPair, RsaKeyPair, SlhDsaKeyPair).
-- [x] Phase 4: Android compile proof (cpp-adapter, nitro-core cmake shim, Gradle build of the library) and the deprecation script. The full example `bun run build:android` is blocked by `react-native-mmkv` (see Unverified).
+- [x] Phase 4: Android compile proof (cpp-adapter, nitro-core cmake shim, Gradle build of the library) and the deprecation script.
 - [ ] Independent review and fixes.
 - [ ] Move plan, push `next` and the branch, open PR into `next`.
 
@@ -65,9 +65,10 @@ Phase 3 callers of ported helpers: `KeyObjectData::CreateSecret`/`GetSymmetricKe
 
 - Phase 4 (macOS, NDK 28.2.13676358 via the example Gradle build, abi arm64-v8a, working tree on top of 4f5aa8b7, committed as the Phase 4 commit): `cd example && bun run build:android` compiled and linked `libQuickCrypto.so` (`:react-native-quick-crypto:assembleDebug` succeeded, AAR bundled) but the overall build failed on `:react-native-mmkv:buildCMakeDebug[arm64-v8a]`. `./gradlew assembleDebug --continue` shows that is the only failing task. `llvm-nm -D --defined-only` on `packages/react-native-quick-crypto/android/build/intermediates/stripped_native_libs/debug/stripDebugDebugSymbols/out/lib/arm64-v8a/libQuickCrypto.so`: exports `JNI_OnLoad` and weak Nitro template instantiations, zero `ERR_*`/`EVP_*`/`SSL_*`/`OPENSSL_*` symbols and no undefined `ERR_get_error` (OpenSSL stays static and hidden, parity with `--exclude-libs,ALL`). `clang-format -i` on `cpp-adapter.cpp`. `scripts/check-ncrypto-openssl-deprecations.sh` reused: passed at 4f5aa8b7 (`OPENSSL_ROOT_DIR=/opt/homebrew/opt/openssl@3.6`) and no ncrypto or other C++ changed. No TypeScript changed; `package.json` only gained `android/cmake` in `files`.
 
+- Phase 4 follow-up (macOS, arm64-v8a, on top of e6a4be5b): removed the unused `react-native-mmkv` example dependency (no source references; its Nitro v0 generated code cannot compile against Nitro Modules v1). `cd example && bun run build:android`: BUILD SUCCESSFUL; `app-debug.apk` contains `lib/arm64-v8a/libQuickCrypto.so` and `libNitroModules.so`; `llvm-nm -D --defined-only` on the APK's `libQuickCrypto.so` shows zero `ERR_*`/`EVP_*`/`SSL_*`/`OPENSSL_*` exports.
+
 ## Unverified
 
-- Example APK: `react-native-mmkv@4.3.2` (a benchmark dependency of the example) ships Nitro v0 generated code, so its CMake build fails against the v1 `react-native-nitro-modules` (`NitroModules/HybridObjectRegistry.hpp` not found, `HybridObject` constructor and `loadHybridMethods` mismatches). No APK was produced, so `libQuickCrypto.so` inside an APK is unchecked; the library AAR contains it. Needs a decision outside #1102: bump or drop mmkv in the example, or accept the library build as the compile proof.
 
 - iOS link and runtime: settled by #1103 (SwiftPM packaging) and #1104 (E2E).
 - Android runtime: settled by #1101 (RN entry and runtime install) and #1104.
