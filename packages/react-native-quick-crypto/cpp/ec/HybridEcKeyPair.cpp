@@ -29,7 +29,8 @@
 namespace margelo::nitro::crypto {
 
 Promise<void> HybridEcKeyPair::generateKeyPair() {
-  return Promise<void>::async([this]() { this->generateKeyPairSync(); });
+  auto self = this->shared_cast<HybridEcKeyPair>();
+  return Promise<void>::async([self]() { self->generateKeyPairSync(); });
 }
 
 void HybridEcKeyPair::generateKeyPairSync() {

@@ -93,7 +93,6 @@ find_android_openssl() {
 }
 
 default_files() {
-  local f
   find "$pkg/cpp" -name '*.cpp' | sort
   find "$gen/shared/c++" -maxdepth 1 -name '*.cpp' | sort
   find "$pkg/deps/ncrypto/src" -maxdepth 1 -name '*.cpp' | sort
@@ -182,9 +181,10 @@ for target in "${targets[@]}"; do
     check_one "$1"' _ >"$results"
   sed "s#$repo_root/##" "$results"
   fails="$(grep -c '^FAIL' "$results")"
+  oks="$(grep -c '^ok ' "$results")"
   rm -f "$results"
-  if [[ "$fails" -ne 0 ]]; then
-    echo "== $target: $fails TU(s) failed"
+  if [[ "$fails" -ne 0 || "$oks" -ne "${#tus[@]}" ]]; then
+    echo "== $target: $fails TU(s) failed, $oks of ${#tus[@]} passed"
     rc=1
   else
     echo "== $target: all ${#tus[@]} TUs passed"

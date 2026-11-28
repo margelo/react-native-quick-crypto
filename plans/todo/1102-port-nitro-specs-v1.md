@@ -12,7 +12,7 @@ Done when RNQC compiles against Nitro Modules v1 on Android (real example build)
   - [x] 3a: cipher (base, CCM, ChaCha20, ChaCha20-Poly1305, GCM, OCB, XChaCha20-Poly1305, XSalsa20, XSalsa20-Poly1305, factory), Hash, Hmac, Kmac, Blake3, SignHandle, VerifyHandle, X509Certificate.
   - [x] 3b: keypair modules (DhKeyPair, DiffieHellman, DsaKeyPair, EcKeyPair, ECDH, EdKeyPair, MlDsaKeyPair, MlKemKeyPair, RsaKeyPair, SlhDsaKeyPair).
 - [x] Phase 4: Android compile proof (cpp-adapter, nitro-core cmake shim, Gradle build of the library) and the deprecation script.
-- [ ] Independent review and fixes.
+- [x] Independent review and fixes.
 - [ ] Move plan, push `next` and the branch, open PR into `next`.
 
 ## Phase 3 remaining TUs (after 3a)
@@ -37,7 +37,7 @@ Phase 3 callers of ported helpers: `KeyObjectData::CreateSecret`/`GetSymmetricKe
 - `ToNativeArrayBuffer`-style helpers deep-copy (`ArrayBuffer::copy`), never `asOwning()`, so that JS cannot mutate bytes that native code is reading.
 - No JS runtime install of `react-native-nitro-modules` in #1102. The RN entry point is #1101's job.
 - Keep bob's three targets with `configFile: true` and a package `babel.config.js` that enables the decorators parser. The entry-point redesign is #1101's job.
-- Phase 1 package peers: `react-native-nitro-modules` and `nitro-core` are `>=1.0.0-alpha.nightly.138` and both optional (`peerDependenciesMeta`, per #1100). Both are also pinned exactly as package devDependencies; the example pins `nitro-core` and `react-native-nitro-modules` exactly.
+- Package peers: `react-native-nitro-modules` and `nitro-core` are pinned to exactly `1.0.0-alpha.nightly.138.g43e09c161101` (review fix; decision 7 from #1100 pins RNQC 2.0 to an exact Nitro Modules v1 nightly, and generated bindings are tied to that nightly's headers) and both optional (`peerDependenciesMeta`, per #1100). Both are also pinned exactly as package devDependencies; the example pins `nitro-core` and `react-native-nitro-modules` exactly.
 - Static-only specs declare no constructor. `Cipher` also has no constructor (instances only come from `CipherFactory.createCipher`) and keeps instance methods plus two statics.
 - Raw JSI methods (`Utils.stringToBuffer`/`bufferToString`, `KeyObjectHandle.importSlhDsaRawPrivateKey`) are not in the specs, so JS reaches them through `in`/`typeof` type guards (`hasStringConverter`, `isSlhDsaPrivateKeyFactoryHandle`) instead of casts. The example deep-imports the spec class (`react-native-quick-crypto/src/specs/keyObjectHandle.nitro`) to construct the handle; #1101 should replace that with the real entry point.
 - The package `babel.config.js` now uses the bob preset (bob targets `commonjs` and `module` run with `configFile: true`); Jest does not read it.
@@ -66,9 +66,14 @@ Phase 3 callers of ported helpers: `KeyObjectData::CreateSecret`/`GetSymmetricKe
 - Phase 4 (macOS, NDK 28.2.13676358 via the example Gradle build, abi arm64-v8a, working tree on top of 4f5aa8b7, committed as the Phase 4 commit): `cd example && bun run build:android` compiled and linked `libQuickCrypto.so` (`:react-native-quick-crypto:assembleDebug` succeeded, AAR bundled) but the overall build failed on `:react-native-mmkv:buildCMakeDebug[arm64-v8a]`. `./gradlew assembleDebug --continue` shows that is the only failing task. `llvm-nm -D --defined-only` on `packages/react-native-quick-crypto/android/build/intermediates/stripped_native_libs/debug/stripDebugDebugSymbols/out/lib/arm64-v8a/libQuickCrypto.so`: exports `JNI_OnLoad` and weak Nitro template instantiations, zero `ERR_*`/`EVP_*`/`SSL_*`/`OPENSSL_*` symbols and no undefined `ERR_get_error` (OpenSSL stays static and hidden, parity with `--exclude-libs,ALL`). `clang-format -i` on `cpp-adapter.cpp`. `scripts/check-ncrypto-openssl-deprecations.sh` reused: passed at 4f5aa8b7 (`OPENSSL_ROOT_DIR=/opt/homebrew/opt/openssl@3.6`) and no ncrypto or other C++ changed. No TypeScript changed; `package.json` only gained `android/cmake` in `files`.
 
 - Phase 4 follow-up (macOS, arm64-v8a, on top of e6a4be5b): removed the unused `react-native-mmkv` example dependency (no source references; its Nitro v0 generated code cannot compile against Nitro Modules v1). `cd example && bun run build:android`: BUILD SUCCESSFUL; `app-debug.apk` contains `lib/arm64-v8a/libQuickCrypto.so` and `libNitroModules.so`; `llvm-nm -D --defined-only` on the APK's `libQuickCrypto.so` shows zero `ERR_*`/`EVP_*`/`SSL_*`/`OPENSSL_*` exports.
+- Review (Opus, independent, at 4668d3ab): no blocking correctness or memory-safety defects in the ArrayBuffer, Promise or raw-JSI port; regenerated nitrogen output matched the committed files exactly. Fixes applied in the review-fix commit: `shared_cast` capture for the Dh/Dsa/Ec/Rsa `generateKeyPair` lambdas; the compile script also requires its `ok` count to equal the TU count; `import type` restored in `src/utils/types.ts`; exact Nitro peer pins; known `next` breakage listed under Unverified. Skipped: shipped `.d.ts` `#nitro/*` resolution under `skipLibCheck: false` (Nitrogen's own pattern), pre-existing worker/getter race and Prettier nit in `example/babel.config.cjs`, hard-coded defines in the CMake shim (validated in #1100). After the fixes: `scripts/check-nitro-v1-compile.sh` on the four changed TUs passed on both targets.
 
 ## Unverified
 
-
 - iOS link and runtime: settled by #1103 (SwiftPM packaging) and #1104 (E2E).
 - Android runtime: settled by #1101 (RN entry and runtime install) and #1104.
+- Known breakage on `next` until follow-ups land (review findings, by design of the split):
+  - `pod install` fails: `QuickCrypto.podspec` still loads the deleted `nitrogen/generated/ios/QuickCrypto+autolinking.rb`. Owner: #1103.
+  - The example app fails at JS startup: specs import `nitro-core`, which throws until an RN entry imports `react-native-nitro-modules` first. Owner: #1101.
+  - RN apps bundling `"react-native": "src/index"` need the Babel decorators parser for the `.nitro.ts` specs; the example sets `parserOpts`. #1101 must point the RN entry at built output so consumers don't need it, then drop the example's `parserOpts`. Owner: #1101.
+  - The `react-native` peer is still `*`; Nitro Modules v1 needs RN 0.88+. Owner: #1101 or #1105.

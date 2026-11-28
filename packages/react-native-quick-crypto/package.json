@@ -137,10 +137,10 @@
   "peerDependencies": {
     "react": "*",
     "react-native": "*",
-    "react-native-nitro-modules": ">=1.0.0-alpha.nightly.138",
+    "react-native-nitro-modules": "1.0.0-alpha.nightly.138.g43e09c161101",
     "react-native-quick-base64": ">=3.0.0",
     "expo": ">=48.0.0",
-    "nitro-core": ">=1.0.0-alpha.nightly.138"
+    "nitro-core": "1.0.0-alpha.nightly.138.g43e09c161101"
   },
   "peerDependenciesMeta": {
     "expo": {

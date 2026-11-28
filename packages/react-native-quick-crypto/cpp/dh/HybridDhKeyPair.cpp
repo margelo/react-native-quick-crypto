@@ -37,7 +37,8 @@ void HybridDhKeyPair::setGenerator(double generator) {
 }
 
 Promise<void> HybridDhKeyPair::generateKeyPair() {
-  return Promise<void>::async([this]() { this->generateKeyPairSync(); });
+  auto self = this->shared_cast<HybridDhKeyPair>();
+  return Promise<void>::async([self]() { self->generateKeyPairSync(); });
 }
 
 void HybridDhKeyPair::generateKeyPairSync() {

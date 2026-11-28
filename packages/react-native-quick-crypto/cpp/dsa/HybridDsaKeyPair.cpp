@@ -22,7 +22,8 @@ void HybridDsaKeyPair::setDivisorLength(double divisorLength) {
 }
 
 Promise<void> HybridDsaKeyPair::generateKeyPair() {
-  return Promise<void>::async([this]() { this->generateKeyPairSync(); });
+  auto self = this->shared_cast<HybridDsaKeyPair>();
+  return Promise<void>::async([self]() { self->generateKeyPairSync(); });
 }
 
 void HybridDsaKeyPair::generateKeyPairSync() {

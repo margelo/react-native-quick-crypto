@@ -16,7 +16,8 @@
 namespace margelo::nitro::crypto {
 
 Promise<void> HybridRsaKeyPair::generateKeyPair() {
-  return Promise<void>::async([this]() { this->generateKeyPairSync(); });
+  auto self = this->shared_cast<HybridRsaKeyPair>();
+  return Promise<void>::async([self]() { self->generateKeyPairSync(); });
 }
 
 void HybridRsaKeyPair::generateKeyPairSync() {
