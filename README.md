@@ -52,6 +52,8 @@ bun add react-native-quick-crypto react-native-nitro-modules react-native-quick-
 cd ios && pod install
 ```
 
+React Native 0.88 and newer require `react-native-nitro-modules` 0.36 or newer. Nitro Modules 0.35.x fails while installing the native bindings for these React Native versions. RNQC keeps a `react-native-nitro-modules >=0.31.2` peer dependency so apps on older supported React Native versions can continue using compatible Nitro releases.
+
 <h3>
   Expo  <a href="#">
     <picture>
