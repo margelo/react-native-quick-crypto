@@ -5,7 +5,7 @@ Upgrade the example to React Native 0.88.1 and Nitro Modules 0.36.5 while retain
 ## Live tracker
 
 - [x] Update dependencies and example UTF-8 encoding.
-- [ ] Update iOS and Android integration and verify affected builds.
+- [x] Update iOS and Android integration and verify affected builds.
 - [ ] Document compatibility and qualify TypeScript, lint and formatting.
 - [ ] Complete independent review and move plan.
 - [ ] Sign serial iOS and Android results on final HEAD and deliver PR.
@@ -23,8 +23,11 @@ Hosted workflows have no Pods, DerivedData or Gradle cache keys to refresh.
 - macOS, base 235beaae, read-only recon verified all 15 requested pins against the npm registry and inspected feasibility commit 8668666c.
 - macOS, phase 1 candidate based on 6753f786: `bun install --frozen-lockfile` passed with the exact dependency lock from feasibility commit 8668666c under Bun 1.4.2.
 - macOS, phase 1 candidate based on 6753f786: `bun tsc`, `bun lint`, and `bun format` passed. Focused example checks cover non-ASCII UTF-8 bytes and decoding a sliced `Uint8Array` view; native execution remains part of final iOS and Android qualification.
+- macOS, phase 2 candidate based on e973dcb7: `cd example && bun run pods` passed with CocoaPods 1.15.2 and source-built React Native core and dependencies (`RCT_USE_RN_DEP=0`, `RCT_USE_PREBUILT_RNCORE=0`).
+- macOS, phase 2 candidate based on e973dcb7: `cd example && bun run build:android` passed for an arm64-v8a debug APK with Gradle 9.4.1; `cd example/android && ./gradlew assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=arm64-v8a` passed for the release variant.
+- macOS, phase 2 candidate based on e973dcb7: `cd example && bun run build:ios` passed a generic iOS Simulator Debug compile for arm64 and x86_64 with Xcode 27.2 after removing the stale forced prefix-header setting. No simulator was booted or used.
+- macOS, phase 2 candidate based on e973dcb7: `cd example/ios && xcodebuild -quiet -workspace QuickCryptoExample.xcworkspace -scheme QuickCryptoExample -configuration Release -sdk iphonesimulator CC=clang CPLUSPLUS=clang++ LD=clang LDPLUSPLUS=clang++ COMPILER_INDEX_STORE_ENABLE=NO` passed a generic iOS Simulator Release compile for arm64 and x86_64 with Xcode 27.2. No simulator was booted or used.
 
 ## Unverified
 
-- Verify source-built pods, simulator architectures and release compilation during native integration.
 - Verify launch and test results on both platforms with the final attestation producer.

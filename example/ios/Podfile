@@ -27,7 +27,7 @@ target 'QuickCryptoExample' do
   )
 
   # Codegen otherwise embeds Bun's versioned peer-directory in its pod checksum.
-  codegen_path = File.join(__dir__, 'build/generated/ios/ReactCodegen.podspec')
+  codegen_path = File.join(__dir__, 'build/generated/ios/ReactCodegen/ReactCodegen.podspec')
   codegen = File.read(codegen_path)
   rn_export = /^export RCT_SCRIPT_RN_DIR="[^"\n]+"$/
   raise 'Unexpected ReactCodegen script path' unless codegen.scan(rn_export).length == 1
@@ -42,6 +42,18 @@ target 'QuickCryptoExample' do
       :mac_catalyst_enabled => false,
       :ccache_enabled => ENV['USE_CCACHE'] == '1'
     )
+
+    installer.aggregate_targets.map(&:user_project).compact.uniq.each do |project|
+      project.build_configurations.each do |config|
+        config.build_settings['REACT_NATIVE_PATH'] = '$(PODFILE_DIR)/../node_modules/react-native'
+      end
+      project.native_targets.each do |target|
+        target.build_configurations.each do |config|
+          config.build_settings['REACT_NATIVE_PATH'] = '$(PODFILE_DIR)/../node_modules/react-native'
+        end
+      end
+      project.save
+    end
 
     # https://github.com/mrousavy/nitro/issues/422#issuecomment-2545988256
     installer.pods_project.targets.each do |target|
