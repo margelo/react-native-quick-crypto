@@ -8,8 +8,8 @@ import {
   type SlhDsaKeyPairType,
   isSlhDsaPrivateKeyFactoryHandle,
   type KeyObjectHandle,
+  NativeKeyObjectHandle,
 } from 'react-native-quick-crypto';
-import { KeyObjectHandle as NativeKeyObjectHandle } from 'react-native-quick-crypto/src/specs/keyObjectHandle.nitro';
 import { expect } from 'chai';
 import { assertThrowsAsync, test } from '../util';
 

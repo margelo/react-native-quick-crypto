@@ -6,9 +6,9 @@ Outcome: the shared JS entry imports no React Native module, an RN entry install
 
 ## Live tracker
 
-- [ ] Phase 1: shared JS without React Native, RN entry, `exports`.
+- [x] Phase 1: shared JS without React Native, RN entry, `exports`.
 - [ ] Phase 2: Android RN library cleanup (Kotlin package, Gradle, CMake).
-- [ ] Phase 3: iOS autolinking metadata (`react-native.config.js`, `swiftpmConfig`).
+- [x] Phase 3: iOS autolinking metadata (`react-native.config.js`, `swiftpmConfig`).
 - [ ] Phase 4: bare-host documentation.
 - [ ] Qualification: tsc, lint, format, Jest, Android example build and launch.
 - [ ] Independent review (Opus).
@@ -26,12 +26,21 @@ From #1100 and the issue: one package, no rename; nitrogen `bare`; Nitro peers o
 - `@craftzdog/react-native-buffer` stays in the shared code; only the `react-native-quick-base64` install moves into the RN entry.
 - The Kotlin package class lives in `com.margelo.nitro.crypto` (the generated `QuickCryptoOnLoad` is `internal` there), so no `nitro.json` namespace change or regeneration.
 - `Platform` gates in `src/utils/conversion.ts` (RN < 0.78 / < 0.79) are always true on RN 0.88+, the Nitro Modules v1 minimum, so they are removed.
+- `exports["."]` conditions: `types`, `source` (src, monorepo), `react-native` (`lib/module/index.rn.js`), `default` (`lib/commonjs/index.js`). No `import`/`require` conditions: the module build keeps ESM syntax without `"type": "module"`, so Node must get CommonJS. Top-level `react-native` field points at `lib/module/index.rn` for Metro without package exports. Deep exports kept: `./jest`, `./app.plugin.js`, `./package.json`.
+- The RN entry wraps the shared `install()` and adds the `react-native-quick-base64` globals, so RN callers get the same globals as before.
+- `base64-js` is not added: `@craftzdog/react-native-buffer` already depends on it and falls back to it off RN.
+- The example's SLH-DSA test deep import of `src/specs/keyObjectHandle.nitro` is replaced by a named export `NativeKeyObjectHandle` from the entry (the existing `KeyObjectHandle` name is already a type).
+- The example's decorators `parserOpts` is left in place: Metro behavior with the new exports map was not run, and with the `source` condition absent Metro should use built `lib/`, so it is likely droppable. Verify in the example build, then drop. Contributors now need `bun prepare` for JS changes to reach the example.
+- `react-native` peer is `>=0.88.0` and optional, with `react` and `react-native-quick-base64` optional too.
 
 ## Evidence
 
 - macOS, 217c9cb5: read-only Fable recon verified the state above.
+- macOS, this commit: `bun --filter=react-native-quick-crypto prepare` exit 0 (lib/module/index.rn.js, lib/commonjs/index.js, lib/typescript/index.rn.d.ts emitted); root `bun tsc`, `bun lint`, `bun format` exit 0; package `bun run test` 3 suites, 19 tests pass; `bun run circular` clean; `require.resolve('react-native-quick-crypto/jest')` and root resolve from example succeed.
 
 ## Unverified
+
+- Metro resolution of `lib/module/index.rn.js` in the example app and removal of `parserOpts`.
 
 - Bare-host runtime load of the package (Buffer falls back to `base64-js` off RN). Settled by #1104's bare-host smoke test.
 - iOS build and run. Settled by #1103.

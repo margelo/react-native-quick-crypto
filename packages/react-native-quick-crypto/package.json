@@ -5,7 +5,18 @@
   "main": "lib/commonjs/index",
   "module": "lib/module/index",
   "types": "lib/typescript/index.d.ts",
-  "react-native": "src/index",
+  "react-native": "lib/module/index.rn",
+  "exports": {
+    ".": {
+      "types": "./lib/typescript/index.d.ts",
+      "source": "./src/index.ts",
+      "react-native": "./lib/module/index.rn.js",
+      "default": "./lib/commonjs/index.js"
+    },
+    "./jest": "./jest/index.js",
+    "./app.plugin.js": "./app.plugin.js",
+    "./package.json": "./package.json"
+  },
   "source": "src/index",
   "imports": {
     "#nitro/*": "./nitrogen/generated/shared/javascript/*.cjs"
@@ -52,6 +63,7 @@
     "deps/simdutf/LICENSE-MIT",
     "deps/simdutf/LICENSE-APACHE",
     "nitrogen",
+    "react-native.config.js",
     "*.podspec",
     "README.md",
     "app.plugin.js",
@@ -136,7 +148,7 @@
   },
   "peerDependencies": {
     "react": "*",
-    "react-native": "*",
+    "react-native": ">=0.88.0",
     "react-native-nitro-modules": "1.0.0-alpha.nightly.138.g43e09c161101",
     "react-native-quick-base64": ">=3.0.0",
     "expo": ">=48.0.0",
@@ -150,6 +162,15 @@
       "optional": true
     },
     "nitro-core": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    },
+    "react-native-quick-base64": {
+      "optional": true
+    },
+    "react": {
       "optional": true
     }
   },
@@ -210,5 +231,11 @@
     "react-native-quick-crypto",
     "nitrogen",
     "react-native-nitro-modules"
-  ]
+  ],
+  "swiftpmConfig": {
+    "name": "QuickCrypto",
+    "dependencies": [
+      "react-native-nitro-modules"
+    ]
+  }
 }
