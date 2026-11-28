@@ -15,6 +15,24 @@ import { test } from '../util';
 
 const SUITE = 'jose';
 
+test(SUITE, 'TextEncoder/TextDecoder handle non-ASCII UTF-8', () => {
+  const value = 'Zażółć gęślą jaźń 🔐';
+  const encoded = new TextEncoder().encode(value);
+
+  expect(Array.from(encoded)).to.deep.equal([
+    90, 97, 197, 188, 195, 179, 197, 130, 196, 135, 32, 103, 196, 153, 197, 155,
+    108, 196, 133, 32, 106, 97, 197, 186, 197, 132, 32, 240, 159, 148, 144,
+  ]);
+  expect(new TextDecoder().decode(encoded)).to.equal(value);
+});
+
+test(SUITE, 'TextDecoder respects a sliced Uint8Array view', () => {
+  const bytes = new TextEncoder().encode('prefix-λ-suffix');
+  const sliced = bytes.subarray(7, 9);
+
+  expect(new TextDecoder().decode(sliced)).to.equal('λ');
+});
+
 // Helper to check Symbol.toStringTag
 function getStringTag(obj: unknown): string | undefined {
   if (obj === null || obj === undefined) return undefined;

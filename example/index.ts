@@ -3,20 +3,20 @@ import { install } from 'react-native-quick-crypto';
 install();
 
 // TextEncoder/TextDecoder polyfill (required for jose)
-import FastEncoder from 'react-native-fast-encoder';
+import { Buffer } from 'buffer';
 class TextEncoderPolyfill {
   encode(input: string): Uint8Array {
-    const encoder = new FastEncoder();
-    return encoder.encode(input);
+    return new Uint8Array(Buffer.from(input, 'utf8'));
   }
 }
 class TextDecoderPolyfill {
-  private encoder: FastEncoder;
-  constructor(_encoding: string = 'utf-8') {
-    this.encoder = new FastEncoder(_encoding);
-  }
+  constructor(private encoding: BufferEncoding = 'utf-8') {}
   decode(input: Uint8Array): string {
-    return this.encoder.decode(input);
+    return Buffer.from(
+      input.buffer,
+      input.byteOffset,
+      input.byteLength,
+    ).toString(this.encoding);
   }
 }
 global.TextEncoder = TextEncoderPolyfill as unknown as typeof TextEncoder;
