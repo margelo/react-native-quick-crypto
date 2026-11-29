@@ -24,6 +24,7 @@ import { constants } from './constants';
 
 // utils import
 import * as utils from './utils';
+import { KeyObjectHandle } from './specs/keyObjectHandle.nitro';
 import * as subtle from './subtle';
 
 /**
@@ -53,30 +54,29 @@ const QuickCrypto = {
   getCurves,
   constants,
   Buffer,
+  NativeKeyObjectHandle: KeyObjectHandle,
+  install,
 };
 
 /**
- * Optional. Patch global.crypto with react-native-quick-crypto and
- * global.Buffer with react-native-buffer.
+ * Optional. Patch globalThis.crypto with react-native-quick-crypto and
+ * globalThis.Buffer with react-native-buffer.
  */
-export const install = () => {
+export function install(): void {
   // @ts-expect-error copyBytesFrom and poolSizets are missing from react-native-buffer
-  global.Buffer = Buffer;
+  globalThis.Buffer = Buffer;
 
   // @ts-expect-error subtle isn't fully implemented and Cryptokey is missing
-  global.crypto = QuickCrypto;
+  globalThis.crypto = QuickCrypto;
+}
+
+// random, cipher, hash use nextTick; bare hosts may have no process or setImmediate
+const nodeProcess = (globalThis.process ??= {} as NodeJS.Process);
+nodeProcess.nextTick ??= (callback, ...args): void => {
+  const run = (): void => callback(...args);
+  if (typeof setImmediate === 'function') setImmediate(run);
+  else Promise.resolve().then(run);
 };
-
-// random, cipher, hash use nextTick
-if (global.process == null) {
-  // @ts-expect-error - process is not defined
-  global.process = {};
-}
-if (global.process.nextTick == null) {
-  global.process.nextTick = setImmediate;
-}
-
-import { KeyObjectHandle } from './specs/keyObjectHandle.nitro';
 
 // exports
 export default QuickCrypto;
@@ -105,9 +105,4 @@ export { subtle, isCryptoKeyPair } from './subtle';
 export { constants } from './constants';
 export { Buffer } from '@craftzdog/react-native-buffer';
 
-// Additional exports for CommonJS compatibility
-module.exports = QuickCrypto;
-module.exports.default = QuickCrypto;
-module.exports.install = install;
-module.exports.NativeKeyObjectHandle = KeyObjectHandle;
 export { KeyObjectHandle as NativeKeyObjectHandle };
