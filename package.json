@@ -106,8 +106,8 @@
     "caniuse-lite": "1.0.30001757"
   },
   "patchedDependencies": {
-    "react-native-quick-base64@3.0.0": "patches/react-native-quick-base64@3.0.0.patch",
     "react-native-screens@4.30.1": "patches/react-native-screens@4.30.1.patch",
-    "react-native-vector-icons@10.3.0": "patches/react-native-vector-icons@10.3.0.patch"
+    "react-native-vector-icons@10.3.0": "patches/react-native-vector-icons@10.3.0.patch",
+    "react-native-quick-base64@3.0.2": "patches/react-native-quick-base64@3.0.2.patch"
   }
 }
