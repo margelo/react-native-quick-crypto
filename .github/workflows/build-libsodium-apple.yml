@@ -1,0 +1,51 @@
+name: Build static libsodium for Apple platforms
+
+# Produces the libsodium xcframework that Package.swift downloads when
+# SODIUM_ENABLED=1. Run this when bumping the libsodium version, then paste the
+# printed checksum and URL into the QuickCryptoSodium binaryTarget in
+# Package.swift. For a version other than the script's default, also update
+# SODIUM_SHA256 in scripts/build-libsodium-apple.sh.
+
+on:
+  workflow_dispatch:
+    inputs:
+      sodiumVersion:
+        description: "libsodium version to build (e.g. 1.0.22)"
+        required: true
+        type: string
+
+jobs:
+  build:
+    runs-on: macOS-26
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build
+        run: ./scripts/build-libsodium-apple.sh "${{ inputs.sodiumVersion }}"
+
+      - name: Checksum
+        id: checksum
+        run: |
+          ZIP="build/libsodium-apple/QuickCryptoSodium-${{ inputs.sodiumVersion }}.zip"
+          echo "sha256=$(shasum -a 256 "$ZIP" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: build/libsodium-apple/QuickCryptoSodium-${{ inputs.sodiumVersion }}.zip
+          tag_name: libsodium-apple-${{ inputs.sodiumVersion }}
+          name: Static libsodium ${{ inputs.sodiumVersion }} for Apple platforms
+          make_latest: false
+          body: |
+            Static libsodium ${{ inputs.sodiumVersion }} xcframework, built by
+            `scripts/build-libsodium-apple.sh`. Opt-in: downloaded by
+            `Package.swift` only when `SODIUM_ENABLED=1`.
+
+            Set in the `QuickCryptoSodium` binary target of `Package.swift`:
+
+            ```swift
+            checksum: "${{ steps.checksum.outputs.sha256 }}"
+            ```
+
+            libsodium symbols are not prefixed.

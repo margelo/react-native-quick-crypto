@@ -32,13 +32,17 @@ let nonNativeDirectories = [
 // link error, never a silent bind to a foreign OpenSSL.
 let forceIncludePrefix: [String] = ["-include", "quickcrypto_openssl_prefix.h"]
 
+// Opt-in libsodium (XSalsa20, XSalsa20-Poly1305, XChaCha20-Poly1305). SwiftPM caches
+// manifest evaluation: after changing SODIUM_ENABLED, re-resolve the package.
+let sodium = ProcessInfo.processInfo.environment["SODIUM_ENABLED"] == "1"
+
 let defines: [(String, String?)] = [
   ("NCRYPTO_EVP_ONLY", "1"),
   // Nitro Modules links its own simdutf into the same image on Apple.
   ("simdutf", "rnqc_simdutf"),
   // x86 SIMD is not compiled; blake3_dispatch.c needs these to skip those symbols.
   ("BLAKE3_NO_AVX512", nil), ("BLAKE3_NO_AVX2", nil), ("BLAKE3_NO_SSE41", nil), ("BLAKE3_NO_SSE2", nil),
-]
+] + (sodium ? [("BLSALLOC_SODIUM", "1")] : [])
 
 let package = Package(
   name: "QuickCrypto",
@@ -53,7 +57,7 @@ let package = Package(
     ),
     .target(
       name: "QuickCrypto",
-      dependencies: ["QuickCryptoOpenSSL"]
+      dependencies: ["QuickCryptoOpenSSL"] + (sodium ? ["QuickCryptoSodium"] : [])
         + (reactNative ? [.product(name: "NitroModules", package: "NitroModules")] : []),
       path: ".",
       exclude: ["\(generated)/apple/c++/include/module.modulemap"] + nonNativeDirectories,
@@ -78,6 +82,12 @@ let package = Package(
           .unsafeFlags(forceIncludePrefix),
         ]
     ),
-  ],
+  ] + (sodium ? [
+    .binaryTarget(
+      name: "QuickCryptoSodium",
+      url: "https://github.com/margelo/react-native-quick-crypto/releases/download/libsodium-apple-1.0.22/QuickCryptoSodium-1.0.22.zip",
+      checksum: "34afc8c748aeb1a1362a7a6b13309a8c168fe39073b046db34be7fe4c9a46be0"
+    ),
+  ] : []),
   cxxLanguageStandard: .cxx20
 )

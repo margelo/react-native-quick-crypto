@@ -115,9 +115,9 @@ common=(-std=c++20 -fsyntax-only -DNCRYPTO_EVP_ONLY=1
   -I "$pkg/deps/blake3/c" -I "$pkg/deps/fastpbkdf2")
 for d in "$pkg"/cpp/*/; do common+=(-I "${d%/}"); done
 if [[ "${SODIUM_ENABLED:-0}" == 1 ]]; then
-  sodium_inc="$pkg/ios/libsodium-stable/src/libsodium/include"
-  [[ -d "$sodium_inc" ]] || die "SODIUM_ENABLED=1 but $sodium_inc is missing"
-  common+=(-DBLSALLOC_SODIUM=1 -I "$sodium_inc" -I "$sodium_inc/sodium")
+  sodium_inc="${SODIUM_INCLUDE:-$repo_root/build/libsodium-apple/dist/QuickCryptoSodium.xcframework/ios-arm64/Headers}"
+  [[ -f "$sodium_inc/sodium.h" ]] || die "SODIUM_ENABLED=1 but $sodium_inc/sodium.h is missing; run scripts/build-libsodium-apple.sh or set SODIUM_INCLUDE"
+  common+=(-DBLSALLOC_SODIUM=1 -I "$sodium_inc")
 fi
 
 build_cmd() {
