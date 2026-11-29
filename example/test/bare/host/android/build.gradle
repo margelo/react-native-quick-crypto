@@ -1,0 +1,40 @@
+plugins {
+  id 'com.android.library'
+  id 'org.jetbrains.kotlin.android'
+}
+
+android {
+  namespace 'com.margelo.nitro.quickcrypto'
+  compileSdk providers.gradleProperty('nitroTestCompileSdk').get().toInteger()
+  ndkVersion providers.gradleProperty('nitroTestNdkVersion').get()
+
+  defaultConfig {
+    minSdk providers.gradleProperty('nitroTestMinSdk').get().toInteger()
+    ndk { abiFilters providers.gradleProperty('nitroTestAbi').get() }
+    externalNativeBuild {
+      cmake {
+        cppFlags '-frtti -fexceptions -Wall -fstack-protector-all'
+        arguments '-DANDROID_STL=c++_shared', '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON', "-DCMAKE_PROJECT_INCLUDE=${projectDir}/host-hermes.cmake"
+        targets 'QuickCrypto'
+      }
+    }
+  }
+  buildFeatures { prefab true }
+  externalNativeBuild {
+    cmake {
+      path 'CMakeLists.txt'
+      version providers.gradleProperty('nitroTestCmakeVersion').get()
+    }
+  }
+  sourceSets { main { java.srcDirs = [] } }
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+  kotlinOptions { jvmTarget = '17' }
+}
+
+dependencies {
+  api project(':nitro-core')
+  implementation 'io.github.ronickg:openssl-static:3.6.2-3'
+}
