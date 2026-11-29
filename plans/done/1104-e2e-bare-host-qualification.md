@@ -12,7 +12,7 @@ Done when the full suite passes on both platforms and the bare-host check passes
 - [x] Phase 4: RN qualification: `bun run e2e:ios`, then `bun run e2e:android`; fix failures.
 - [x] Phase 5: Docs (`bare-host.mdx` callout and recipe).
 - [x] Independent review and fixes.
-- [ ] Move plan, push, open PR into `next`.
+- [x] Move plan, push, open PR into `next`. Attestation and screenshot publication not applicable (verifier covers PRs into `main` only).
 
 ## Decisions
 
@@ -53,7 +53,7 @@ Done when the full suite passes on both platforms and the bare-host check passes
 - Phase 3: `shellcheck scripts/bare-host.sh` pass. No `src/`, `cpp/` or `android/` package change, so no Jest run and no Phase 4 dependency from this phase.
 
 - Phase 4, commit 0485102b (macOS): `bun run e2e:ios` passed (42 suites, 2211 tests, 0 failures; iOS simulator), run dir `example/build/e2e/ios/2026-11-29T05-08-23-149Z-51909`, result.json sha256 `a8a15d2f836c6810df61fa30b3dc700e7dca54b4f24d2347473cff7595e2db09`, screenshot sha256 `6f0b858494bc8b038d7ab857761c2124b8cbd13f56ef153ff1d0cc235c63bc54`. Then `bun run e2e:android` passed (42 suites, 2211 tests, 0 failures; Android emulator), run dir `example/build/e2e/android/2026-11-29T05-10-33-124Z-64574`, result.json sha256 `cd602e23d197f9afb7880a7f23bfea81fce88ba7e0f9b8ace37eb1c2a6742986`, screenshot sha256 `71c6f6bb02087e273d389d1da04bad05cd98a5c9f4a5b87c315c7459db642017`. No fixes were needed. Evidence stays current: later commits touch neither `packages/` nor the example app's runtime code.
-- Review fixes, commit b1ea9420 (macOS arm64): `scripts/bare-host.sh ios` exit 0, `BARE_HOST_RESULT PASS`, 26 Swift tests passed, `[PASS] quick-crypto.test.ts`, 15 cases. `scripts/bare-host.sh android` (no ANDROID_SERIAL, own AVD Nexus_7 on emulator-5584, shut down afterwards) exit 0, `BARE_HOST_RESULT PASS`, JUnit 24 tests 0 failures 0 errors, 0 exported EVP_/ERR_/SSL_ symbols. Negative simulation of `finish_android` with no built `.so`/JUnit output: exit 1, `BARE_HOST_RESULT FAIL` file written. `shellcheck scripts/bare-host.sh`, `bun tsc`, `bun lint`, `bun format` pass; pre-commit hooks pass. `import.meta.resolve('multiformats/hashes/sha2')` under Bun resolves to `dist/src/hashes/sha2.js` (Node build); the bare run's multiformats cases pass.
+- Review fixes, commit b1ea9420 (macOS arm64; runs made on the uncommitted working tree that became b1ea9420, result files record rnqc 0485102b): `scripts/bare-host.sh ios` exit 0, `BARE_HOST_RESULT PASS`, 26 Swift tests passed, `[PASS] quick-crypto.test.ts`, 15 cases. `scripts/bare-host.sh android` (no ANDROID_SERIAL, own AVD Nexus_7 on emulator-5584, shut down afterwards) exit 0, `BARE_HOST_RESULT PASS`, JUnit 24 tests 0 failures 0 errors, 0 exported EVP_/ERR_/SSL_ symbols. Negative simulation of `finish_android` with no built `.so`/JUnit output: exit 1, `BARE_HOST_RESULT FAIL` file written. `shellcheck scripts/bare-host.sh`, `bun tsc`, `bun lint`, `bun format` pass; pre-commit hooks pass. `import.meta.resolve('multiformats/hashes/sha2')` under Bun resolves to `dist/src/hashes/sha2.js` (Node build); the bare run's multiformats cases pass.
 
 ## Unverified
 
