@@ -6,13 +6,12 @@
     "clean": "bun --filter='*' clean",
     "clean:deep": "bun --filter='*' clean:deep && del-cli node_modules",
     "specs": "bun --filter='react-native-quick-crypto' specs",
-    "bundle-install": "bun --filter='react-native-quick-crypto-example' bundle-install",
-    "pods": "bun --filter='react-native-quick-crypto-example' pods",
+    "spm": "bun --filter='react-native-quick-crypto-example' spm",
     "start": "bun --cwd example start",
     "e2e:android": "bun --cwd example e2e:android",
     "e2e:ios": "bun --cwd example e2e:ios",
     "postinstall": "git submodule update --init --recursive 2>/dev/null || true",
-    "bootstrap": "bun install && bun pods",
+    "bootstrap": "bun install && bun spm",
     "tsc": "bun --filter='*' typescript",
     "lint": "bun --filter='*' lint",
     "lint:fix": "bun --filter='*' lint:fix",
@@ -67,7 +66,7 @@
       "release": true
     },
     "hooks": {
-      "before:release": "bun bundle-install && bun pods && git add example/ios/Podfile.lock bun.lock"
+      "before:release": "git add bun.lock"
     },
     "plugins": {
       "@release-it/conventional-changelog": {
@@ -105,5 +104,10 @@
   ],
   "dependencies": {
     "caniuse-lite": "1.0.30001757"
+  },
+  "patchedDependencies": {
+    "react-native-quick-base64@3.0.0": "patches/react-native-quick-base64@3.0.0.patch",
+    "react-native-screens@4.30.1": "patches/react-native-screens@4.30.1.patch",
+    "react-native-vector-icons@10.3.0": "patches/react-native-vector-icons@10.3.0.patch"
   }
 }

@@ -5,8 +5,7 @@
   "type": "module",
   "scripts": {
     "android": "react-native run-android",
-    "ios": "react-native run-ios",
-    "bundle-install": "bundle install",
+    "ios": "SODIUM_ENABLED=1 react-native run-ios",
     "clean": "del-cli android/build android/app/build ios/build lib",
     "clean:deep": "bun run clean && del-cli node_modules",
     "tsc": "tsc --noEmit",
@@ -17,9 +16,9 @@
     "format:fix": "prettier --write \"**/*.{js,ts,tsx}\"",
     "start": "react-native start --client-logs",
     "dev": "sh -c 'react-native start --client-logs \"$@\" 2>&1 | tee /tmp/rnqc-metro.log' --",
-    "pods": "bundle install && RCT_USE_RN_DEP=0 RCT_USE_PREBUILT_RNCORE=0 bundle exec pod install --project-directory=ios",
+    "spm": "bun --cwd ../packages/react-native-quick-crypto prepare:openssl-apple && SODIUM_ENABLED=1 node node_modules/react-native/scripts/setup-apple-spm.js update --yes",
     "build:android": "cd android && ./gradlew assembleDebug --no-daemon --console=plain -PreactNativeArchitectures=arm64-v8a",
-    "build:ios": "cd ios && xcodebuild -workspace QuickCryptoExample.xcworkspace -scheme QuickCryptoExample -configuration Debug -sdk iphonesimulator CC=clang CPLUSPLUS=clang++ LD=clang LDPLUSPLUS=clang++ GCC_OPTIMIZATION_LEVEL=0 ASSETCATALOG_COMPILER_OPTIMIZATION=time DEBUG_INFORMATION_FORMAT=dwarf COMPILER_INDEX_STORE_ENABLE=NO",
+    "build:ios": "cd ios && SODIUM_ENABLED=1 xcodebuild -project QuickCryptoExample.xcodeproj -scheme QuickCryptoExample -configuration Debug -sdk iphonesimulator CC=clang CPLUSPLUS=clang++ LD=clang LDPLUSPLUS=clang++ GCC_OPTIMIZATION_LEVEL=0 ASSETCATALOG_COMPILER_OPTIMIZATION=time DEBUG_INFORMATION_FORMAT=dwarf COMPILER_INDEX_STORE_ENABLE=NO",
     "e2e": "node test/e2e/runner.mjs",
     "e2e:android": "bun run e2e --platform android",
     "e2e:ios": "bun run e2e --platform ios"

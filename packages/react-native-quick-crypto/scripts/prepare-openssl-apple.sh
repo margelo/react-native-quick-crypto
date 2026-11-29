@@ -10,7 +10,7 @@ set -euo pipefail
 pkg="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 dest="$pkg/ios/openssl"
 url="$(sed -n 's/^ *url: "\(.*openssl-apple-.*\.zip\)",$/\1/p' "$pkg/Package.swift")"
-sha256="$(sed -n 's/^ *checksum: "\([0-9a-f]\{64\}\)"$/\1/p' "$pkg/Package.swift")"
+sha256="$(sed -n 's/^ *checksum: "\([0-9a-f]\{64\}\)"$/\1/p' "$pkg/Package.swift" | head -n1)"
 [[ -n "$url" && -n "$sha256" ]] || { echo "error: OpenSSL url/checksum not found in Package.swift" >&2; exit 1; }
 
 stamp="$dest/.sha256"
