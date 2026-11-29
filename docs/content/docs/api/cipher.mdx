@@ -66,7 +66,7 @@ Symmetric ciphers use the same key for encryption and decryption.
 ### Extended Ciphers (libsodium)
 
 <Callout type="warn" title="Requires SODIUM_ENABLED">
-  These ciphers require `SODIUM_ENABLED=1` on both iOS and Android. They are **not available in Node.js** and are provided as extensions for mobile use cases.
+  These ciphers require libsodium: `SODIUM_ENABLED=1` in the build environment on iOS (read by `Package.swift`) and `sodiumEnabled=true` in `gradle.properties` on Android. They are **not available in Node.js** and are provided as extensions for mobile use cases.
 </Callout>
 
 | Algorithm | Key Size | Nonce Size | Tag Size | AEAD | AAD | Notes |
@@ -214,7 +214,7 @@ input.pipe(cipher).pipe(output);
 XChaCha20-Poly1305 uses a 24-byte nonce, making random nonce generation safe for high-volume encryption.
 
 <Callout type="info" title="Requires libsodium">
-  Set `SODIUM_ENABLED=1` environment variable before building.
+  Set `SODIUM_ENABLED=1` in the build environment (iOS) or `sodiumEnabled=true` (Android) before building.
 </Callout>
 
 ```ts

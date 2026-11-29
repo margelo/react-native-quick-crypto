@@ -74,8 +74,12 @@ add_library(
 
 target_compile_definitions(${PACKAGE_NAME} PRIVATE NCRYPTO_EVP_ONLY=1)
 
-# add Nitrogen specs (bare output links nitro-core, which RN hosts provide via the shim)
-set(nitro-core_DIR "${CMAKE_CURRENT_SOURCE_DIR}/cmake/nitro-core")
+# add Nitrogen specs (bare output links nitro-core). Bare hosts supply the real
+# nitro-core prefab; RN hosts have none, so the shim maps it onto react-native-nitro-modules.
+find_package(nitro-core CONFIG QUIET)
+if(NOT nitro-core_FOUND)
+  set(nitro-core_DIR "${CMAKE_CURRENT_SOURCE_DIR}/cmake/nitro-core")
+endif()
 include(${CMAKE_SOURCE_DIR}/../nitrogen/generated/android/QuickCrypto+autolinking.cmake)
 
 # local includes

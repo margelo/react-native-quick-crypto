@@ -8,7 +8,11 @@ import { Callout } from 'fumadocs-ui/components/callout';
 RNQC 2.0 is generated for Nitro Modules v1 with nitrogen's `bare` environment. The same package runs in a React Native 0.88+ app and in any host that provides a `jsi::Runtime`, such as Hermes embedded without React Native.
 
 <Callout type="warn">
-  Bare-host support is new in RNQC 2.0. Native packaging for bare hosts (Swift Package Manager on Apple, CMake on Android) is still being finalized.
+  Bare-host support is new in RNQC 2.0. The native link was verified against
+  Nitro Modules v1's standalone test runner (Hermes, no React Native): the Apple
+  build links with no duplicate symbols and hashes `sha256("abc")` correctly in
+  the simulator, and the Android library builds against the `nitro-core` prefab.
+  A full bare-host smoke test is still tracked in #1104.
 </Callout>
 
 ## Install
@@ -41,12 +45,44 @@ The `Dispatcher` schedules calls on the runtime's thread. RNQC's async APIs (pro
 
 Register RNQC's native classes once, before JavaScript looks them up:
 
-- **Android:** call `System.loadLibrary("QuickCrypto")` from JVM code. The library's `JNI_OnLoad` calls `margelo::nitro::crypto::registerAllNatives()`. The package's Gradle module currently requires React Native, so a bare Android host builds the native library itself.
-- **Apple:** call `margelo::nitro::crypto::registerHybridClasses()` from `<QuickCrypto/QuickCryptoAutolinking.hpp>`. Skip this call if your build also compiles the generated `QuickCryptoAutolinking.mm`, which registers the classes when the binary loads.
+- **Android:** call `System.loadLibrary("QuickCrypto")` from JVM code. The library's `JNI_OnLoad` calls `margelo::nitro::crypto::registerAllNatives()`.
+- **Apple:** call `margelo::nitro::crypto::registerHybridClasses()` from `<QuickCrypto/QuickCryptoAutolinking.hpp>`. The generated `QuickCryptoAutolinking.mm` that registers the classes when the binary loads is compiled only in React Native builds.
+
+## Build the native code
+
+### Apple (Swift Package Manager)
+
+RNQC ships a `Package.swift`. Outside React Native it declares no Nitro Modules dependency, so the host supplies Nitro Modules and the JS engine's headers. Its target uses `unsafeFlags` (the OpenSSL prefix header), so depend on it by path or by branch/revision, not by version.
+
+1. Depend on the package and link its `QuickCrypto` product from the target that hosts your runtime:
+
+   ```swift
+   dependencies: [.package(path: "node_modules/react-native-quick-crypto")],
+   // target dependencies:
+   .product(name: "QuickCrypto", package: "react-native-quick-crypto"),
+   ```
+
+2. Make Nitro Modules' C++ headers (`NitroModules/...`) and the engine's `jsi/jsi.h` visible to every C++ target, for example with the `OTHER_CPLUSPLUSFLAGS` build setting: `-I<nitro-core>/native/cpp/include -I<engine headers>`.
+3. When you build from a git checkout instead of the npm package, run `bash packages/react-native-quick-crypto/scripts/prepare-openssl-apple.sh` once. It fetches the OpenSSL headers that the package otherwise ships in `ios/openssl/include`. The OpenSSL archive itself is a SwiftPM binary target.
+4. Opt in to libsodium (XSalsa20, XSalsa20-Poly1305, XChaCha20-Poly1305) by setting `SODIUM_ENABLED=1` in the environment that resolves the package. SwiftPM caches manifests, so re-resolve after changing it.
+
+RNQC's OpenSSL symbols carry an `rnqc_` prefix and its copy of simdutf is renamed, so the package links beside Nitro Modules' own `simdutf-swift` and any other OpenSSL in the image.
+
+### Android (CMake)
+
+RNQC's Gradle module requires React Native, so create your own library module that builds `android/CMakeLists.txt` from the package. The module needs these dependencies:
+
+- the `nitro-core` Prefab package (CMake finds it with `find_package(nitro-core)`; RNQC falls back to its React Native shim only when it is absent),
+- `io.github.ronickg:openssl-static:3.6.2-3`,
+- your engine's JSI. RNQC's CMake does not link it, so link it from your own CMake, for example with `-DCMAKE_PROJECT_INCLUDE=<file>` that calls `find_package(hermes)` and `cmake_language(DEFER CALL target_link_libraries QuickCrypto hermes::hermesvm)`.
+
+The resulting `libQuickCrypto.so` exports no OpenSSL symbols.
 
 ## Load RNQC from JavaScript
 
 Bundle for your host without the `react-native` export condition. RNQC's `exports` then resolve to the shared entry, which doesn't import React Native directly.
+
+Hermes does not support async generators, so run your bundle through a transform such as `@babel/plugin-transform-async-generator-functions`. The bundle also needs runtime globals such as `global`, `setImmediate`, `process` and `AbortController`.
 
 The shared entry uses `@craftzdog/react-native-buffer`. Off React Native it uses `base64-js`, but your bundler still has to resolve its React Native branch. Alias `react-native-quick-base64` to `base64-js` in your bundler. The shared entry also imports `util` and `string_decoder`, so your host needs polyfills for them.
 

@@ -36,7 +36,7 @@ Heavy tasks (like `pbkdf2` or key generation) are offloaded to a dedicated nativ
 ### 3. Secure Defaults
 We don't roll our own crypto. All primitives map directly to the platform-native, battle-tested **OpenSSL** library:
 - **Android**: OpenSSL (bundled or system)
-- **iOS**: OpenSSL (via CocoaPods)
+- **iOS**: OpenSSL (prebuilt, via Swift Package Manager)
 
 ## Architecture
 

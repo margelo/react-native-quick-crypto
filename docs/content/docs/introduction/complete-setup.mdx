@@ -27,17 +27,18 @@ bun add react-native-quick-crypto react-native-nitro-modules
 ```
 
 <Callout type="warn" title="React Native 0.88+">
-  Install `react-native-nitro-modules` 0.36 or newer. Nitro Modules 0.35.x fails while installing the native bindings for React Native 0.88 and newer. RNQC retains a `react-native-nitro-modules >=0.31.2` peer dependency for apps on older supported React Native versions.
+  RNQC 2.0 runs on Nitro Modules v1 and needs React Native 0.88 or newer. Install `react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101` exactly: RNQC's generated bindings are tied to that Nitro Modules v1 build, and the peer dependency is pinned to it.
 </Callout>
 </Step>
 
 <Step>
-### Install Pods (iOS)
-Navigate to the iOS directory and install CocoaPods.
+### Link the Swift package (iOS)
+RNQC builds through Swift Package Manager. Let React Native's autolinking add it to your Xcode project.
 
 ```bash
-cd ios && pod install
+npx react-native spm update
 ```
+
 </Step>
 
 </Steps>
@@ -56,6 +57,7 @@ For Expo projects, use the Expo CLI to ensure compatibility.
 ```bash
 npx expo install react-native-quick-crypto
 ```
+
 </Step>
 
 <Step>
@@ -65,12 +67,11 @@ Add the library to your `plugins` list in `app.json` (or `app.config.js`).
 ```json title="app.json"
 {
   "expo": {
-    "plugins": [
-      "react-native-quick-crypto"
-    ]
+    "plugins": ["react-native-quick-crypto"]
   }
 }
 ```
+
 </Step>
 
 <Step>
@@ -102,7 +103,6 @@ import { install } from 'react-native-quick-crypto';
 install();
 ```
 
-
 ## Configuration
 
 <Tabs items={['Metro Config (Recommended)', 'Babel Plugin']}>
@@ -113,10 +113,7 @@ Use `metro.config.js` to redirect imports at the bundler level. This is generall
 
 <Steps>
 
-<Step>
-### Open Config
-Open your `metro.config.js` file.
-</Step>
+<Step>### Open Config Open your `metro.config.js` file.</Step>
 
 <Step>
 ### Add Resolver
@@ -136,13 +133,14 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
       platform,
     );
   }
-  
+
   // otherwise chain to the standard Metro resolver.
   return context.resolveRequest(context, moduleName, platform);
 };
 
 module.exports = config;
 ```
+
 </Step>
 
 </Steps>
@@ -161,6 +159,7 @@ Alternatively, use `babel-plugin-module-resolver` to alias imports during transp
 ```bash
 yarn add --dev babel-plugin-module-resolver
 ```
+
 </Step>
 
 <Step>
@@ -198,6 +197,7 @@ Restart your bundler to apply changes.
 ```bash
 yarn start --reset-cache
 ```
+
 </Step>
 
 </Steps>
@@ -208,16 +208,14 @@ yarn start --reset-cache
 
 ## XSalsa20 Support (Optional)
 
-If you need to use the `xsalsa20` cipher algorithm, you must enable libsodium support by setting an environment variable **before building your native code**:
+If you need the `xsalsa20`, `xsalsa20-poly1305` or `xchacha20-poly1305` ciphers, enable libsodium support **before building your native code**:
 
-```bash
-export SODIUM_ENABLED=1
-```
-
-This can be done:
-- **iOS**: Export the variable `export SODIUM_ENABLED=1` before running `pod install`.
+- **iOS**: Set `SODIUM_ENABLED=1` in the environment of the build, for example `SODIUM_ENABLED=1 xcodebuild ...`, or export it before launching Xcode from a terminal. `Package.swift` reads it and adds a prebuilt libsodium xcframework (a release asset with a pinned checksum). Swift Package Manager caches the evaluated manifest, so after changing the variable re-resolve packages (Xcode: File > Packages > Reset Package Caches, or `xcodebuild -resolvePackageDependencies`) and clean the build. With Expo, `sodiumEnabled: true` cannot set it for you; set `SODIUM_ENABLED=1` for `npx expo run:ios` or as an EAS build environment variable.
 - **Android**: Add `sodiumEnabled=true` to your project's `gradle.properties` file.
 
+libsodium's symbols are not prefixed, so an app that links another copy of libsodium will see duplicate symbols.
+
 <Callout type="warn">
-  Without this flag, attempting to use `xsalsa20` will throw a runtime error: `"libsodium must be enabled to use this cipher"`
+  Without this flag, attempting to use `xsalsa20` will throw a runtime error:
+  `"libsodium must be enabled to use this cipher"`
 </Callout>

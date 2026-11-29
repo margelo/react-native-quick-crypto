@@ -19,11 +19,11 @@
 #   - Xcode with the iphonesimulator SDK (ios target)
 #   - Android NDK (android target): $ANDROID_NDK_HOME, or $ANDROID_HOME/ndk/<newest>,
 #     or ~/Library/Android/sdk/ndk/<newest>
-#   - OpenSSL headers. iOS: packages/react-native-quick-crypto/ios/openssl (downloaded by
-#     the podspec during `pod install`; the checksum-pinned URL is in QuickCrypto.podspec).
+#   - OpenSSL headers. iOS: packages/react-native-quick-crypto/ios/openssl (fetched by
+#     `bun run prepare:openssl-apple` in the package; the checksum-pinned URL is in Package.swift).
 #     Android: the openssl-static prefab headers from the Gradle cache (run the example's
 #     Android build once), override with OPENSSL_ANDROID_INCLUDE; falls back to the iOS headers.
-#   - Optional: SODIUM_ENABLED=1 adds the libsodium headers (ios/libsodium-stable) and
+#   - Optional: SODIUM_ENABLED=1 adds the libsodium headers (build/libsodium-apple, or SODIUM_INCLUDE) and
 #     BLSALLOC_SODIUM=1. JOBS=<n> sets parallelism.
 
 set -uo pipefail
@@ -115,9 +115,9 @@ common=(-std=c++20 -fsyntax-only -DNCRYPTO_EVP_ONLY=1
   -I "$pkg/deps/blake3/c" -I "$pkg/deps/fastpbkdf2")
 for d in "$pkg"/cpp/*/; do common+=(-I "${d%/}"); done
 if [[ "${SODIUM_ENABLED:-0}" == 1 ]]; then
-  sodium_inc="$pkg/ios/libsodium-stable/src/libsodium/include"
-  [[ -d "$sodium_inc" ]] || die "SODIUM_ENABLED=1 but $sodium_inc is missing"
-  common+=(-DBLSALLOC_SODIUM=1 -I "$sodium_inc" -I "$sodium_inc/sodium")
+  sodium_inc="${SODIUM_INCLUDE:-$repo_root/build/libsodium-apple/dist/QuickCryptoSodium.xcframework/ios-arm64/Headers}"
+  [[ -f "$sodium_inc/sodium.h" ]] || die "SODIUM_ENABLED=1 but $sodium_inc/sodium.h is missing; run scripts/build-libsodium-apple.sh or set SODIUM_INCLUDE"
+  common+=(-DBLSALLOC_SODIUM=1 -I "$sodium_inc")
 fi
 
 build_cmd() {
@@ -125,7 +125,7 @@ build_cmd() {
     ios)
       local sdk
       sdk="$(xcrun --sdk iphonesimulator --show-sdk-path)" || die "iphonesimulator SDK not found"
-      [[ -f "$pkg/ios/openssl/quickcrypto_openssl_prefix.h" ]] || die "iOS OpenSSL missing; run pod install (podspec downloads it)"
+      [[ -f "$pkg/ios/openssl/quickcrypto_openssl_prefix.h" ]] || die 'iOS OpenSSL missing; run `bun run prepare:openssl-apple` in the package'
       cmd=(xcrun --sdk iphonesimulator clang++ -target arm64-apple-ios16.0-simulator -isysroot "$sdk"
         -I "$gen/apple/c++/include" -I "$pkg/ios/openssl/include"
         -include "$pkg/ios/openssl/quickcrypto_openssl_prefix.h")

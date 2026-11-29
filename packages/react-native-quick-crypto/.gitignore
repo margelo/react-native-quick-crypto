@@ -6,3 +6,8 @@ ios/**
 .cache/**
 build/**
 compile_commands.json
+
+# SwiftPM
+.build/
+.swiftpm/
+Package.resolved

@@ -49,10 +49,10 @@ There is a benchmark suite in the Example app in this repo that has benchmarks o
 
 ```sh
 bun add react-native-quick-crypto react-native-nitro-modules react-native-quick-base64
-cd ios && pod install
+npx react-native spm update
 ```
 
-React Native 0.88 and newer require `react-native-nitro-modules` 0.36 or newer. Nitro Modules 0.35.x fails while installing the native bindings for these React Native versions. RNQC keeps a `react-native-nitro-modules >=0.31.2` peer dependency so apps on older supported React Native versions can continue using compatible Nitro releases.
+RNQC 2.0 runs on Nitro Modules v1 and needs React Native 0.88 or newer. Install `react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101` exactly: RNQC's generated bindings are tied to that Nitro Modules v1 build, and the peer dependency is pinned to it.
 
 <h3>
   Expo  <a href="#">

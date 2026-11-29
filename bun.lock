@@ -47,7 +47,7 @@
         "react-native": "0.88.1",
         "react-native-bouncy-checkbox": "2.1.10",
         "react-native-nitro-modules": "1.0.0-alpha.nightly.138.g43e09c161101",
-        "react-native-quick-base64": "3.0.0",
+        "react-native-quick-base64": "3.0.2",
         "react-native-quick-crypto": "workspace:*",
         "react-native-safe-area-context": "5.11.1",
         "react-native-screens": "4.30.1",
@@ -135,6 +135,11 @@
     "react-native-quick-crypto",
     "react-native-nitro-modules",
   ],
+  "patchedDependencies": {
+    "react-native-screens@4.30.1": "patches/react-native-screens@4.30.1.patch",
+    "react-native-quick-base64@3.0.2": "patches/react-native-quick-base64@3.0.2.patch",
+    "react-native-vector-icons@10.3.0": "patches/react-native-vector-icons@10.3.0.patch",
+  },
   "packages": {
     "@0no-co/graphql.web": ["@0no-co/graphql.web@1.2.0", "", { "peerDependencies": { "graphql": "^14.0.0 || ^15.0.0 || ^16.0.0" }, "optionalPeers": ["graphql"] }, "sha512-/1iHy9TTr63gE1YcR5idjx8UREz1s0kFhydf3bBLCXyqjhkIc6igAzTOx3zPifCwFR87tsh/4Pa9cNts6d2otw=="],
 
@@ -2122,7 +2127,7 @@
 
     "react-native-nitro-modules": ["react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101", "", { "dependencies": { "nitro-core": "1.0.0-alpha.nightly.138.g43e09c161101" }, "peerDependencies": { "react": "*", "react-native": ">=0.88.0" } }, "sha512-wMBTgHxy6WyzIVnccmXGjbQGTJWbix7kTYAP9BJWy6Cp6Dcdy0A+QWujGL/t6W/0smD1rYyLx1u7PQBJp8UjvA=="],
 
-    "react-native-quick-base64": ["react-native-quick-base64@3.0.0", "", { "peerDependencies": { "react": "*", "react-native": "*" } }, "sha512-gnJhA4a/QIGrptZQJv0hLLne8yyJPkdXtn33LHEzq3nhzsv+jRhrxr07wYwYX+CKCRXmuNkZ3Wo7LapSrFVmQg=="],
+    "react-native-quick-base64": ["react-native-quick-base64@3.0.2", "", { "peerDependencies": { "react": "*", "react-native": "*" } }, "sha512-+PbqCbM7mxKc/5Sd6AhcWOymTv3bsyjkyZmD0lBowz4q2Zs/Vb1NYUsV0K0b6dgPcF2f0wjQOgDPgb2zOF8OtA=="],
 
     "react-native-quick-crypto": ["react-native-quick-crypto@workspace:packages/react-native-quick-crypto"],
 

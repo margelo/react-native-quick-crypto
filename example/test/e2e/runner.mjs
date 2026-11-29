@@ -46,7 +46,6 @@ const artifactsDir = path.resolve(
     path.join(EXAMPLE_DIR, 'build/e2e', options.platform, runId),
 );
 const commands = [];
-let iosToolchain;
 const owned = new ResourceRegistry({
   metro: undefined,
   device: undefined,
@@ -81,7 +80,7 @@ result.artifacts = {
   screenshot: path.join(artifactsDir, `${options.platform}-test-result.png`),
   ...(options.platform === 'android'
     ? { lintReport: path.join(artifactsDir, 'android-lint.xml') }
-    : { podsLog: path.join(artifactsDir, 'ios-pods.log') }),
+    : { spmLog: path.join(artifactsDir, 'ios-spm.log') }),
   agentDevice: path.join(artifactsDir, 'agent-device'),
 };
 await mkdir(result.artifacts.agentDevice, { recursive: true });
@@ -92,7 +91,7 @@ const signalShutdown = installSignalShutdown(process, () =>
 try {
   assertPrerequisites();
   result.revision = await revision();
-  if (options.platform === 'ios') iosToolchain = await bootstrapIosPods();
+  if (options.platform === 'ios') await bootstrapIosSpm();
   result.toolVersions = await toolVersions();
 
   owned.device =
@@ -216,21 +215,9 @@ async function toolVersions() {
   };
   if (options.platform === 'ios') {
     versions.xcode = (await command('xcodebuild', ['-version'])).stdout.trim();
-    versions.ruby = (
-      await command(iosToolchain.ruby, ['--version'], {
-        env: iosToolchain.environment,
-      })
-    ).stdout.trim();
-    versions.bundler = (
-      await command(iosToolchain.bundle, ['--version'], {
-        env: iosToolchain.environment,
-      })
-    ).stdout.trim();
-    versions.cocoapods = (
-      await command(iosToolchain.bundle, ['exec', 'pod', '--version'], {
-        env: iosToolchain.environment,
-      })
-    ).stdout.trim();
+    versions.swift = (await command('swift', ['--version'])).stdout
+      .trim()
+      .split('\n')[0];
   } else {
     const java = await command(path.join(findJavaHome(), 'bin/java'), [
       '-version',
@@ -247,76 +234,12 @@ async function toolVersions() {
   return versions;
 }
 
-async function bootstrapIosPods() {
-  const bundle = findBundler();
-  const ruby = findRuby(path.dirname(bundle));
-  const environment = {
-    PATH: `${path.dirname(bundle)}${path.delimiter}${process.env.PATH ?? ''}`,
-    BUNDLE_FROZEN: 'true',
-    BUNDLE_PATH: path.join(EXAMPLE_DIR, 'vendor/bundle'),
-    RCT_USE_RN_DEP: '0',
-    RCT_USE_PREBUILT_RNCORE: '0',
-  };
-  const bundleCheck = await command(bundle, ['check'], {
+async function bootstrapIosSpm() {
+  await command('bun', ['run', 'spm'], {
     cwd: EXAMPLE_DIR,
-    env: environment,
-    allowFailure: true,
     capture: true,
-    logPath: result.artifacts.podsLog,
+    logPath: result.artifacts.spmLog,
   });
-  if (bundleCheck.exitCode !== 0) {
-    await command(bundle, ['install'], {
-      cwd: EXAMPLE_DIR,
-      env: environment,
-      capture: true,
-      logPath: result.artifacts.podsLog,
-    });
-  }
-  await command(
-    bundle,
-    ['exec', 'pod', 'install', '--project-directory=ios', '--deployment'],
-    {
-      cwd: EXAMPLE_DIR,
-      env: environment,
-      capture: true,
-      logPath: result.artifacts.podsLog,
-    },
-  );
-  return { bundle, ruby, environment };
-}
-
-function findBundler() {
-  const candidates = [
-    ...(process.env.PATH ?? '')
-      .split(path.delimiter)
-      .filter(Boolean)
-      .map(directory => path.join(directory, 'bundle')),
-    '/opt/homebrew/opt/ruby/bin/bundle',
-    '/usr/local/opt/ruby/bin/bundle',
-    '/usr/local/bin/bundle',
-    '/usr/bin/bundle',
-  ];
-  const bundle = candidates.find(candidate => existsSync(candidate));
-  if (!bundle)
-    throw new Error(
-      'No Bundler executable was found for the iOS pod bootstrap',
-    );
-  return bundle;
-}
-
-function findRuby(bundleDirectory) {
-  const candidates = [
-    path.join(bundleDirectory, 'ruby'),
-    ...(process.env.PATH ?? '')
-      .split(path.delimiter)
-      .filter(Boolean)
-      .map(directory => path.join(directory, 'ruby')),
-    '/usr/bin/ruby',
-  ];
-  const ruby = candidates.find(candidate => existsSync(candidate));
-  if (!ruby)
-    throw new Error('No Ruby executable was found for the iOS pod bootstrap');
-  return ruby;
 }
 
 async function createIosSimulator() {
@@ -529,8 +452,8 @@ async function buildIos(device) {
     await command(
       'xcodebuild',
       [
-        '-workspace',
-        'ios/QuickCryptoExample.xcworkspace',
+        '-project',
+        'ios/QuickCryptoExample.xcodeproj',
         '-scheme',
         APP_NAME,
         '-configuration',
@@ -550,7 +473,11 @@ async function buildIos(device) {
         'COMPILER_INDEX_STORE_ENABLE=NO',
         'build',
       ],
-      { cwd: EXAMPLE_DIR, logPath: result.artifacts.buildLog },
+      {
+        cwd: EXAMPLE_DIR,
+        env: { SODIUM_ENABLED: '1' },
+        logPath: result.artifacts.buildLog,
+      },
     );
   }
   if (!existsSync(appPath))

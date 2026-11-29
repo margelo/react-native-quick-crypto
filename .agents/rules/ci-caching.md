@@ -9,25 +9,23 @@ Use when editing GitHub Actions or CI caching.
 
 ## Blocking
 
-- Pods cache must be exact-match only. No restore-keys.
-- DerivedData cache key must be a superset of the Pods cache key.
-- Restore DerivedData after `pod install`.
+- The example app builds through Swift Package Manager; there is no Pods directory or CocoaPods cache.
+- Cache resolved Swift packages with exact content-addressed keys; restore DerivedData after `bun spm`.
 - Use content-addressed cache keys with `hashFiles()`.
 - Do not use `github.run_id` for primary cache keys.
 - Do not add version suffixes like `v2`; purge bad caches with `gh cache delete --all`.
 
 ## Cache Key Guidance
 
-- Use lock files: `Podfile.lock`, `Gemfile.lock`, `bun.lock`.
+- Use lock files, patches and the binary-target pins: `bun.lock`, `patches/*.patch`, `packages/react-native-quick-crypto/Package.swift` (`Package.resolved` is generated and ignored).
 - Include Xcode version in DerivedData keys.
 - Use `actions/cache@v5`.
-- Restore-keys are useful for DerivedData, not Pods.
+- Restore-keys are useful for DerivedData, not for resolved packages.
 
 Example:
 
 ```text
-Pods: runner.os-pods-${{ hashFiles('example/ios/Podfile.lock', 'example/Gemfile.lock') }}
-DD:   runner.os-dd-${{ hashFiles('...lockfiles...') }}-xcode26.2
+DD: runner.os-dd-${{ hashFiles('bun.lock', 'patches/*.patch', 'packages/react-native-quick-crypto/Package.swift') }}-xcode26.2
 ```
 
 ## Debugging

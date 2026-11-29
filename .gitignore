@@ -195,6 +195,6 @@ tsconfig.tsbuildinfo
 # exclude docs lib
 !docs/lib
 
-# Prebuilt static OpenSSL, downloaded by QuickCrypto.podspec
+# OpenSSL headers, fetched by scripts/prepare-openssl-apple.sh
 packages/react-native-quick-crypto/ios/openssl/
 build/openssl-apple/

@@ -119,17 +119,17 @@ Follow these steps to integrate Quick Crypto into your React Native project.
     </Tabs>
 
     <Callout type="warn" title="React Native 0.88+">
-      Install `react-native-nitro-modules` 0.36 or newer. Nitro Modules 0.35.x fails while installing the native bindings for React Native 0.88 and newer. RNQC retains a `react-native-nitro-modules >=0.31.2` peer dependency for apps on older supported React Native versions.
+      RNQC 2.0 runs on Nitro Modules v1 and needs React Native 0.88 or newer. Install `react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101` exactly: RNQC's generated bindings are tied to that Nitro Modules v1 build, and the peer dependency is pinned to it.
     </Callout>
   </Step>
  
   <Step>
-    ### iOS Setup (Cocoapods)
-    
-    If you are developing for iOS, navigate to your `ios` directory and install the pods.
+    ### iOS Setup (Swift Package Manager)
+
+    RNQC builds through Swift Package Manager on iOS. Let React Native's autolinking add it to your Xcode project.
 
     ```bash
-    cd ios && pod install
+    npx react-native spm update
     ```
   </Step>
 

@@ -8,7 +8,7 @@ If you get an error similar to this:
 Cannot read property 'install' of undefined
 ```
 
-Then you need to install `react-native-quick-crypto` as a dependency in your `package.json` file.  Make sure to install pods (ios).
+Then you need to install `react-native-quick-crypto` as a dependency in your `package.json` file.  On iOS, run `npx react-native spm update` so the Swift package is linked.
 
 ## `QuickBase64` could not be found
 

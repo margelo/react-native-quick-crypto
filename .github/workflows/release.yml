@@ -43,13 +43,6 @@ jobs:
       - name: Pin npm (11.16.0 broke OIDC token retrieval — npm/cli#8730)
         run: npm install -g npm@11.12.1
 
-      - name: Setup Ruby (for CocoaPods)
-        uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: 3.3
-          bundler-cache: true
-          working-directory: example
-
       - name: Install dependencies
         run: bun install
 

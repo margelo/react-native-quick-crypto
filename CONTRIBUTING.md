@@ -27,10 +27,10 @@ If you are using a VSCode-flavored IDE and the `clangd` extension, you can use t
 
 While developing, you can run the [example app](/example/) to test your changes. Any changes you make in your library's JavaScript code will be reflected in the example app without a rebuild. If you change any native code, then you'll need to rebuild the example app.
 
-To develop in iOS, build the CocoaPods dependencies:
+To develop in iOS, resolve the example app's Swift Package Manager dependencies (also downloads the OpenSSL headers, and links libsodium, as the app enables it with `SODIUM_ENABLED=1`):
 
 ```sh
-pod install
+bun spm
 ```
 
 To start the Metro bundler/packager:
@@ -66,7 +66,7 @@ Remember to add tests for your change if possible. Run the unit tests by:
 bun test
 ```
 
-To edit the Objective-C files, open `example/ios/QuickCryptoExample.xcworkspace` in XCode and find the source files at `Pods > Development Pods > react-native-quick-crypto`.
+To edit the Objective-C files, open `example/ios/QuickCryptoExample.xcodeproj` in XCode (with `SODIUM_ENABLED=1` in its environment) and find the source files under `Package Dependencies > react-native-quick-crypto`.
 
 To edit the Kotlin files, open `example/android` in Android studio and find the source files at `margelo/quickcrypto` under `Android`.
 
@@ -110,7 +110,7 @@ The workflow will:
 
 The `package.json` file contains various scripts for common tasks:
 
-- `bun bootstrap`: setup project by installing all dependencies and pods.
+- `bun bootstrap`: setup project by installing all dependencies and resolving the iOS Swift packages.
 - `bun tsc`: type-check files with TypeScript.
 - `bun lint`: lint files with ESLint.
 - `bun test`: run unit tests with Jest.
