@@ -8,7 +8,7 @@ Done when the example app builds on iOS and Android, and a bare Nitro Modules v1
 
 - [x] Phase 1: Apple package. `Package.swift` (OpenSSL binary target, cpp/ncrypto/blake3/fastpbkdf2/simdutf sources, prefix force-include, RN/bare switch), simdutf rename, blake3 simulator handling, podspec stub, OpenSSL header fetch script, `files`/`.gitignore`.
 - [x] Phase 2: libsodium on Apple. Build script + workflow, `libsodium-apple-1.0.22` release asset with pinned checksum, opt-in second binary target via `SODIUM_ENABLED`, Expo plugin and docs.
-- [ ] Phase 3: Example iOS on SwiftPM (`react-native spm add --deintegrate`, persisted scaffolds for podspec-only deps), E2E runner, runner tests, CI/scripts that assumed Pods.
+- [x] Phase 3: Example iOS on SwiftPM (`react-native spm add --deintegrate`, persisted scaffolds for podspec-only deps), E2E runner, runner tests, CI/scripts that assumed Pods.
 - [ ] Phase 4: Bare-host link proof (Nitro Modules v1 standalone test runner, no React Native) on Apple and Android symbol checks; `bare-host.mdx`.
 - [ ] Qualification: `bun run e2e:ios`, `bun run e2e:android`.
 - [ ] Independent review and fixes.
@@ -36,6 +36,11 @@ Done when the example app builds on iOS and Android, and a bare Nitro Modules v1
 - libsodium on Apple: `scripts/build-libsodium-apple.sh` builds its own slice set (iOS, tvOS, visionOS, macOS; device and simulator, arm64 + x86_64 where applicable; no watchOS, arm64e or Catalyst) rather than libsodium's `dist-build/apple-xcframework.sh`, to match OpenSSL's slices. Headers ship inside each xcframework slice (`Headers/sodium.h`, `Headers/sodium/`), so SwiftPM adds them to the include path and the sodium ciphers need no source change. The ncrypto `version.h` collision does not arise: only `Headers/` is on the path, never `Headers/sodium/`. `SODIUM_ENABLED` is read as exactly `"1"` (as the podspec did). libsodium symbols are unprefixed (unchanged from the CocoaPods build).
 - Expo plugin: the Podfile edit is replaced by writing `export SODIUM_ENABLED=1` to `ios/.xcode.env`. That reaches RN build phases only; package resolution needs the variable in the `xcodebuild`/Xcode launch environment, which the docs state. `withXCode.ts` is unchanged (its Podfile patches are for Expo's own Podfile).
 - SwiftPM caches manifest evaluation, so changing `SODIUM_ENABLED` needs a package re-resolve and clean (documented).
+- Example iOS (Phase 3): `react-native spm add --deintegrate` injects the packages into the existing `.xcodeproj`; the committed project builds with `-project` (no workspace, Pods, Gemfile or `.ruby-version`). `ios/Podfile` stays as a comment-only file because `@react-native-community/cli` finds the iOS project through it (without it `project.ios` is null and `spm update`/the Sync build phase fail). `build/generated`, `build/xcframeworks`, `Package.resolved` are generated and ignored; `bun spm` (example script, root alias) regenerates them after install and first runs `prepare-openssl-apple.sh`.
+- `SODIUM_ENABLED=1` is set by the example scripts (`spm`, `build:ios`, `ios`) and the E2E runner's `xcodebuild` environment; `.xcode.env` is not used for it.
+- Podspec-only example deps are persisted as bun patches (`patches/*.patch`, `patchedDependencies` in the root `package.json`). The scaffolder output needed hand fixes: react-native-quick-base64 (missing `cpp/` sources and header path; its vendored simdutf 8.2.0 collides with Nitro's simdutf-swift, so its C++ namespace is renamed with `-Dsimdutf=rnqc_base64_simdutf` and its C API is gated out through `RNQC_NO_SIMDUTF_C_API`, one `#if` edited in `cpp/simdutf.cpp`), react-native-screens (`rnscreens/` flat header include path), react-native-vector-icons (scaffolded `resources` rule is invalid argument order; the package no longer bundles fonts and the app target copies `MaterialCommunityIcons.ttf`, the only font it uses, into its own resources so `UIAppFonts` still resolves it). Re-running `react-native spm scaffold` overwrites the patched `Package.swift` files (they keep the scaffolder marker); re-apply the patches instead.
+- `prepare-openssl-apple.sh` read every `checksum:` line in `Package.swift`; with the sodium target there are two, so it now reads only the first (the OpenSSL target must stay first). Fixed in Phase 3.
+- No CI workflow built the example on iOS, so no Pods/DerivedData caches existed to retarget or add; `update-lockfiles.yml` (only regenerated `Podfile.lock`) was deleted and the Ruby/CocoaPods step removed from `release.yml`.
 
 ## Evidence
 
@@ -55,10 +60,17 @@ Phase 2 (commit below), macOS arm64, Xcode 27.2, Swift 6.4.2:
 - `SODIUM_ENABLED=1 scripts/check-nitro-v1-compile.sh --target ios`: all 108 TUs passed (headers from the local xcframework build).
 - `bun tsc`, `bun lint`, prettier on `withSodiumIos.ts`: pass. No Node-side plugin tests exist, so the package Jest suite was not run.
 
+Phase 3 (conversion 38441cd5, then runner/CI/docs commit), macOS arm64, Xcode 27.2 (27B52), Swift 6.4.2, simulator iPhone 18 Pro / iOS 27.2:
+- `cd example && bun run build:ios` (`xcodebuild -project ... -sdk iphonesimulator`, `SODIUM_ENABLED=1`, no `-destination`, so arm64 and x86_64 both linked): BUILD SUCCEEDED, no duplicate-symbol errors (the only failures on the way were the three scaffold fixes and the base64/simdutf collision above). The app binary exports `_crypto_secretbox_detached` and `_sodium_memzero` and bundles `MaterialCommunityIcons.ttf`, so `SODIUM_ENABLED` does reach manifest evaluation under `xcodebuild`.
+- SwiftPM's HTTP download of the OpenSSL and sodium release zips worked under `xcodebuild` in this session (the Phase 2 hang did not recur).
+- `bun run e2e:ios` from the repo root (runner-owned simulator, isolated Metro port, port 8081 was another project's): `E2E_RESULT status=passed suites=42 failed_suites=0 tests=2211 failures=0`, artifacts `example/build/e2e/ios/2026-11-29T00-43-50-749Z-66950` (working tree dirty, uncommitted at the time). Raw smoke evidence only, not the attested qualification.
+- `node --test example/test/e2e/*.test.mjs`: 13 pass. `bun tsc`, `bun lint`, `bun format`: pass (example tsconfig now excludes `ios/build`, which holds symlinked package sources).
+- Fresh-install check: deleting the three patched packages from `node_modules/.bun` and running `bun install --frozen-lockfile` restores `Package.swift` and `react-native-spm-prefix.h` (and the simdutf edit) from `patches/`.
+- Android not rebuilt: no shared Android script changed; the base64 patch only adds iOS manifest files and a macro-guarded `#if` that is inert for CMake.
+
 ## Unverified
 
-- Phase 1: a real link of the package into an app (duplicate-symbol behaviour against Nitro Modules v1's simdutf-swift, RN autolinking through `react-native spm`) is settled by Phase 3 (example on SwiftPM); only compile and symbol-level evidence exists so far.
-- Phase 2: the three sodium cipher suites have not run on a device or simulator (Phase 3 / qualification, example with `SODIUM_ENABLED=1`). The final link of an app against the xcframework (duplicate `crypto_*`/`sodium_*` behaviour) is also Phase 3.
-- Phase 2: SwiftPM's own HTTP download hung in this session for both the sodium and the OpenSSL release URLs (fresh cache, 90 s), while curl downloads them in under a second; the successful builds used the verified zip seeded into SwiftPM's artifact cache. Treat first-time URL resolution under `xcodebuild` as something Phase 3 must observe.
-- Phase 2: that `SODIUM_ENABLED` reaches manifest evaluation under `xcodebuild` itself (it does under `swift build`, which uses the same build engine, with the process environment); Phase 3 to confirm in the example app. Xcode launched from the Dock will not see shell exports.
+- Phase 2/3: SwiftPM's HTTP download hung in Phase 2 (fresh cache) but worked under `xcodebuild` in Phase 3; a clean-machine CI run has not happened.
+- Phase 3: Xcode launched from the Dock will not see shell `SODIUM_ENABLED` exports (documented); only command-line `xcodebuild`/the runner were exercised.
+- Phase 3: release (`-configuration Release`) builds of the example, device builds, and the `bun spm` flow on a clean checkout without a prior `ios/build` were not exercised (a `rm -rf ios/build` re-run was).
 - Phase 2: the build-libsodium-apple workflow has not been run on GitHub; the script was run locally.

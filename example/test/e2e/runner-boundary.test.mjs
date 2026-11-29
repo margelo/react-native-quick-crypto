@@ -91,20 +91,18 @@ async function runInterruption(signal) {
 
 async function writeMocks(bin) {
   await writeExecutable(
-    path.join(bin, 'bundle'),
+    path.join(bin, 'bun'),
     `#!/usr/bin/env node
 const args = process.argv.slice(2);
-if (args[0] === '--version') console.log('Bundler version 2.5.23');
-else if (args[0] === 'check') console.log("The Gemfile's dependencies are satisfied");
-else if (args[0] === 'exec' && args[1] === 'pod' && args[2] === '--version') console.log('1.15.2');
-else if (args[0] === 'exec' && args[1] === 'pod') console.log('Pod installation complete!');
+if (args[0] === '--version') console.log('1.4.2');
+else if (args.join(' ') === 'run spm') console.log('SPM setup complete!');
 else process.exit(2);
 `,
   );
   await writeExecutable(
-    path.join(bin, 'ruby'),
+    path.join(bin, 'swift'),
     `#!/usr/bin/env node
-console.log('ruby 3.4.3 mock');
+console.log('Apple Swift version 6.4.2 mock');
 `,
   );
   await writeExecutable(
