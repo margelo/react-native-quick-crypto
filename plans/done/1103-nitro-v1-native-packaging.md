@@ -86,10 +86,11 @@ Phase 4 (commit below), macOS arm64, Xcode 27.2, Swift 6.4.2, NDK 29.0.14206865,
 
 Independent Opus review. Fixed: shell backticks in a `check-nitro-v1-compile.sh` error message ran a command; `prepare-openssl-apple.sh` checksum parse no longer depends on target order; stale `!ios/libsodium-stable` in `files` and its script comment; `ci-caching.md` contradiction and `Package.swift` added to cache keys; `complete-setup.mdx` "Install Pods" step replaced with `react-native spm update`; `bare-host.mdx` notes path/revision-only dependency (`unsafeFlags`) and that the globals list is not exhaustive. Asks resolved: the Expo iOS `sodiumEnabled` write to `.xcode.env` never reached `Package.swift`, so the plugin now emits a warning telling users to set `SODIUM_ENABLED=1` for the build instead. Skipped: `.bun-tag-*` noise in patches, pre-existing dead `PODS_CONFIGURATION_BUILD_DIR` paths in the pbxproj, RN detection via sibling `NitroModules` (fails loudly), `inputs.*` interpolation in the dispatch-only workflow (same as the OpenSSL workflow).
 
-## Outstanding (owner: #1105, RNQC 2.0 release)
+## Outstanding
 
-- Consumer apps on SwiftPM need a `Package.swift` for the required peer `react-native-quick-base64`, including disabling its vendored simdutf C API (collides with Nitro Modules v1's `simdutf-swift`). This branch only patches it for the example (`patches/react-native-quick-base64@3.0.0.patch`). Needs an upstream PR or documented consumer patch before release.
-- Consumer docs still say `pod install`: `README.md`, `packages/react-native-quick-crypto/README.md`, `quick-start.mdx`, `migration.mdx`, `what-is-rnqc.mdx`, `.docs/troubleshooting.md`.
+- `react-native-quick-base64` 3.0.2 already ships a `Package.swift` (upstream #59), so the example moved to 3.0.2 and its patch shrank to the simdutf rename plus disabling its vendored simdutf C API, which collides with Nitro Modules v1's `simdutf-swift`. Owner: upstream PR to craftzdog/react-native-quick-base64; once released, drop `patches/react-native-quick-base64@3.0.2.patch` and raise RNQC's peer floor to that release.
+
+Consumer docs (`README.md`, `quick-start.mdx`, `migration.mdx`, `what-is-rnqc.mdx`, `.docs/troubleshooting.md`) now use `npx react-native spm update` instead of `pod install`.
 
 ## Unverified
 
