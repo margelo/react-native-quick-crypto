@@ -52,7 +52,7 @@ Register RNQC's native classes once, before JavaScript looks them up:
 
 ### Apple (Swift Package Manager)
 
-RNQC ships a `Package.swift`. Outside React Native it declares no Nitro Modules dependency, so the host supplies Nitro Modules and the JS engine's headers.
+RNQC ships a `Package.swift`. Outside React Native it declares no Nitro Modules dependency, so the host supplies Nitro Modules and the JS engine's headers. Its target uses `unsafeFlags` (the OpenSSL prefix header), so depend on it by path or by branch/revision, not by version.
 
 1. Depend on the package and link its `QuickCrypto` product from the target that hosts your runtime:
 
@@ -82,7 +82,7 @@ The resulting `libQuickCrypto.so` exports no OpenSSL symbols.
 
 Bundle for your host without the `react-native` export condition. RNQC's `exports` then resolve to the shared entry, which doesn't import React Native directly.
 
-Hermes does not support async generators, so run your bundle through a transform such as `@babel/plugin-transform-async-generator-functions`. The bundle also needs `global`, `setImmediate`, `process` and `AbortController` in the runtime.
+Hermes does not support async generators, so run your bundle through a transform such as `@babel/plugin-transform-async-generator-functions`. The bundle also needs runtime globals such as `global`, `setImmediate`, `process` and `AbortController`.
 
 The shared entry uses `@craftzdog/react-native-buffer`. Off React Native it uses `base64-js`, but your bundler still has to resolve its React Native branch. Alias `react-native-quick-base64` to `base64-js` in your bundler. The shared entry also imports `util` and `string_decoder`, so your host needs polyfills for them.
 

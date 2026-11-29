@@ -10,8 +10,8 @@ Done when the example app builds on iOS and Android, and a bare Nitro Modules v1
 - [x] Phase 2: libsodium on Apple. Build script + workflow, `libsodium-apple-1.0.22` release asset with pinned checksum, opt-in second binary target via `SODIUM_ENABLED`, Expo plugin and docs.
 - [x] Phase 3: Example iOS on SwiftPM (`react-native spm add --deintegrate`, persisted scaffolds for podspec-only deps), E2E runner, runner tests, CI/scripts that assumed Pods.
 - [x] Phase 4: Bare-host link proof (Nitro Modules v1 standalone test runner, no React Native) on Apple and Android symbol checks; `bare-host.mdx`.
-- [ ] Qualification: `bun run e2e:ios`, `bun run e2e:android`.
-- [ ] Independent review and fixes.
+- [x] Qualification: `bun run e2e:ios`, `bun run e2e:android`.
+- [x] Independent review and fixes.
 - [ ] Move plan, push, open PR into `next`.
 
 ## Decisions
@@ -47,6 +47,10 @@ Done when the example app builds on iOS and Android, and a bare Nitro Modules v1
 
 ## Evidence
 
+Qualification at 516e74aa (macOS arm64, Xcode 27.2): `bun run e2e:ios` passed, 42 suites / 2211 tests / 0 failures (runner-owned iOS simulator, artifacts `example/build/e2e/ios/2026-11-29T01-16-10-132Z-77554`); then `bun run e2e:android` passed, 42 suites / 2211 tests / 0 failures (runner-owned emulator, `example/build/e2e/android/2026-11-29T01-18-03-596Z-306`). The `agentscm/local-validation` attestation does not apply to PRs into `next`.
+
+Review fixes (after 516e74aa; no example runtime path changed, so the E2E results above stay current): `bun tsc`, `bun lint`, prettier, `bash -n scripts/check-nitro-v1-compile.sh`, `prepare-openssl-apple.sh` (checksum parsed from the line after the OpenSSL URL; matches the existing stamp), `node --test example/test/e2e/*.test.mjs` 13/13 pass.
+
 Phase 1 (working tree before commit; SHA below once committed), macOS arm64, Xcode 27.2, Swift 6.4.2:
 - `swift package dump-package` in the package dir (bare branch): resolves.
 - `swift build --triple arm64-apple-ios16.0-simulator --sdk <iphonesimulator> -Xcxx -I<nitro-core headers> -Xcxx -I<jsi>` on the bare branch: Build complete (compiles and archives all C/C++ TUs plus the downloaded OpenSSL binary target). Same for `x86_64-apple-ios16.0-simulator`.
@@ -77,6 +81,15 @@ Phase 4 (commit below), macOS arm64, Xcode 27.2, Swift 6.4.2, NDK 29.0.14206865,
 - Apple, with `SODIUM_ENABLED=1` (clean DerivedData, `xcodebuild -resolvePackageDependencies` first): TEST BUILD SUCCEEDED, no duplicate symbols, 26 passed. `nm -gU` on the test binary: `_crypto_secretbox_detached` and `_rnqc_EVP_sha256` defined once each, 261 `rnqc_simdutf` globals, and the only `_simdutf_validate_utf8*` C symbols are simdutf-swift's.
 - Android bare link: `./gradlew :quick-crypto:assembleDebug` in Nitro's `tests/standalone/test-runner/android` with a scratch `:quick-crypto` module (`android/build.gradle` without the RN plugin, `api project(':nitro-core')`, `openssl-static:3.6.2-3`, `CMAKE_PROJECT_INCLUDE` for Hermes JSI, `java.srcDirs = []` to skip the RN `QuickCryptoPackage.kt`): BUILD SUCCESSFUL, arm64-v8a. `libQuickCrypto.so` has `NEEDED libNitroModules.so`, `llvm-nm -D --defined-only | grep -cE ' (EVP_|ERR_|SSL_)'` = 0, undefined `ERR_get_error` = 0, `JNI_OnLoad` exported.
 - Android RN regression after the CMake edit: `cd example/android && ./gradlew ':react-native-quick-crypto:buildCMakeDebug[arm64-v8a]'`: BUILD SUCCESSFUL; the rebuilt `libQuickCrypto.so` has 0 exported `EVP_/ERR_/SSL_` symbols and no undefined `ERR_get_error`. The prior example debug and release `.so` files (from #1101/#1102 builds) give the same two zeros.
+
+## Review dispositions
+
+Independent Opus review. Fixed: shell backticks in a `check-nitro-v1-compile.sh` error message ran a command; `prepare-openssl-apple.sh` checksum parse no longer depends on target order; stale `!ios/libsodium-stable` in `files` and its script comment; `ci-caching.md` contradiction and `Package.swift` added to cache keys; `complete-setup.mdx` "Install Pods" step replaced with `react-native spm update`; `bare-host.mdx` notes path/revision-only dependency (`unsafeFlags`) and that the globals list is not exhaustive. Asks resolved: the Expo iOS `sodiumEnabled` write to `.xcode.env` never reached `Package.swift`, so the plugin now emits a warning telling users to set `SODIUM_ENABLED=1` for the build instead. Skipped: `.bun-tag-*` noise in patches, pre-existing dead `PODS_CONFIGURATION_BUILD_DIR` paths in the pbxproj, RN detection via sibling `NitroModules` (fails loudly), `inputs.*` interpolation in the dispatch-only workflow (same as the OpenSSL workflow).
+
+## Outstanding (owner: #1105, RNQC 2.0 release)
+
+- Consumer apps on SwiftPM need a `Package.swift` for the required peer `react-native-quick-base64`, including disabling its vendored simdutf C API (collides with Nitro Modules v1's `simdutf-swift`). This branch only patches it for the example (`patches/react-native-quick-base64@3.0.0.patch`). Needs an upstream PR or documented consumer patch before release.
+- Consumer docs still say `pod install`: `README.md`, `packages/react-native-quick-crypto/README.md`, `quick-start.mdx`, `migration.mdx`, `what-is-rnqc.mdx`, `.docs/troubleshooting.md`.
 
 ## Unverified
 

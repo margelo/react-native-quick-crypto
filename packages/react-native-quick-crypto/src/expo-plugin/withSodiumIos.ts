@@ -1,33 +1,13 @@
 import type { ConfigPlugin } from 'expo/config-plugins';
-import { withDangerousMod } from 'expo/config-plugins';
-import fs from 'fs';
-import path from 'path';
+import { WarningAggregator } from 'expo/config-plugins';
 import type { ConfigProps } from './@types';
 
-const EXPORT_LINE = 'export SODIUM_ENABLED=1';
-
-// Package.swift reads SODIUM_ENABLED from the environment of the build. React
-// Native sources ios/.xcode.env in its build phases; package resolution still
-// needs the variable in the environment of xcodebuild (see the setup docs).
+// Package.swift reads SODIUM_ENABLED when the package is resolved, which a
+// config plugin cannot reach, so point users at the build environment instead.
 export const withSodiumIos: ConfigPlugin<ConfigProps> = config => {
-  return withDangerousMod(config, [
-    'ios',
-    config => {
-      const envPath = path.join(
-        config.modRequest.platformProjectRoot,
-        '.xcode.env',
-      );
-      const contents = fs.existsSync(envPath)
-        ? fs.readFileSync(envPath, 'utf-8')
-        : '';
-
-      if (!contents.includes(EXPORT_LINE)) {
-        const separator =
-          contents === '' || contents.endsWith('\n') ? '' : '\n';
-        fs.writeFileSync(envPath, `${contents}${separator}${EXPORT_LINE}\n`);
-      }
-
-      return config;
-    },
-  ]);
+  WarningAggregator.addWarningIOS(
+    'sodiumEnabled',
+    'Set SODIUM_ENABLED=1 in the environment of the iOS build (for example `SODIUM_ENABLED=1 npx expo run:ios`, or an EAS build environment variable) to link libsodium.',
+  );
+  return config;
 };

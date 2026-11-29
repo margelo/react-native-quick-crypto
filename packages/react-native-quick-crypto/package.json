@@ -81,7 +81,6 @@
     "!**/__fixtures__",
     "!**/__mocks__",
     "!**/*.tsbuildinfo",
-    "!ios/libsodium-stable",
     "!deps/simdutf/src/CMakeLists.txt",
     "!deps/blake3/c/blake3_c_rust_bindings",
     "!deps/blake3/c/dependencies",

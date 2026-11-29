@@ -23,7 +23,7 @@
 #     `bun run prepare:openssl-apple` in the package; the checksum-pinned URL is in Package.swift).
 #     Android: the openssl-static prefab headers from the Gradle cache (run the example's
 #     Android build once), override with OPENSSL_ANDROID_INCLUDE; falls back to the iOS headers.
-#   - Optional: SODIUM_ENABLED=1 adds the libsodium headers (ios/libsodium-stable) and
+#   - Optional: SODIUM_ENABLED=1 adds the libsodium headers (build/libsodium-apple, or SODIUM_INCLUDE) and
 #     BLSALLOC_SODIUM=1. JOBS=<n> sets parallelism.
 
 set -uo pipefail
@@ -125,7 +125,7 @@ build_cmd() {
     ios)
       local sdk
       sdk="$(xcrun --sdk iphonesimulator --show-sdk-path)" || die "iphonesimulator SDK not found"
-      [[ -f "$pkg/ios/openssl/quickcrypto_openssl_prefix.h" ]] || die "iOS OpenSSL missing; run `bun run prepare:openssl-apple` in the package"
+      [[ -f "$pkg/ios/openssl/quickcrypto_openssl_prefix.h" ]] || die 'iOS OpenSSL missing; run `bun run prepare:openssl-apple` in the package'
       cmd=(xcrun --sdk iphonesimulator clang++ -target arm64-apple-ios16.0-simulator -isysroot "$sdk"
         -I "$gen/apple/c++/include" -I "$pkg/ios/openssl/include"
         -include "$pkg/ios/openssl/quickcrypto_openssl_prefix.h")
