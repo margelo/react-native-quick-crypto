@@ -12,7 +12,7 @@ Done when the example app builds on iOS and Android, and a bare Nitro Modules v1
 - [x] Phase 4: Bare-host link proof (Nitro Modules v1 standalone test runner, no React Native) on Apple and Android symbol checks; `bare-host.mdx`.
 - [x] Qualification: `bun run e2e:ios`, `bun run e2e:android`.
 - [x] Independent review and fixes.
-- [ ] Move plan, push, open PR into `next`.
+- [x] Move plan, push, open PR into `next`.
 
 ## Decisions
 
