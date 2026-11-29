@@ -7,12 +7,13 @@ import { Callout } from 'fumadocs-ui/components/callout';
 
 RNQC 2.0 is generated for Nitro Modules v1 with nitrogen's `bare` environment. The same package runs in a React Native 0.88+ app and in any host that provides a `jsi::Runtime`, such as Hermes embedded without React Native.
 
-<Callout type="warn">
-  Bare-host support is new in RNQC 2.0. The native link was verified against
-  Nitro Modules v1's standalone test runner (Hermes, no React Native): the Apple
-  build links with no duplicate symbols and hashes `sha256("abc")` correctly in
-  the simulator, and the Android library builds against the `nitro-core` prefab.
-  A full bare-host smoke test is still tracked in #1104.
+<Callout type="info">
+  The repository verifies bare-host support on every platform it ships:
+  `scripts/bare-host.sh ios` and `scripts/bare-host.sh android` run a smoke
+  test (hash including `multiformats` SHA-2, AES-256-GCM, Ed25519 and P-256
+  sign/verify, random) inside Nitro Modules v1's standalone test runner
+  (Hermes, no React Native). Verified on the arm64 iOS simulator and an arm64-v8a
+  Android API 35 emulator, Debug builds. See [Verified setup](#verified-setup).
 </Callout>
 
 ## Install
@@ -86,6 +87,8 @@ Hermes does not support async generators, so run your bundle through a transform
 
 The shared entry uses `@craftzdog/react-native-buffer`. Off React Native it uses `base64-js`, but your bundler still has to resolve its React Native branch. Alias `react-native-quick-base64` to `base64-js` in your bundler. The shared entry also imports `util` and `string_decoder`, so your host needs polyfills for them.
 
+If your bundler honors the `browser` condition, packages such as `multiformats` resolve to builds that call `crypto.subtle` instead of `createHash`. Alias those subpaths to their Node builds if you want them to use RNQC's `crypto` export.
+
 ```ts
 import { createHash, install } from 'react-native-quick-crypto';
 
@@ -95,3 +98,20 @@ createHash('sha256').update('abc').digest('hex');
 ```
 
 The `react-native` condition selects an entry that imports `react-native-nitro-modules` and `react-native-quick-base64` first. In a bare host, `install()` doesn't set the `base64ToArrayBuffer` or `base64FromArrayBuffer` globals.
+
+The shared entry exports an ES module namespace. A CommonJS `require('react-native-quick-crypto')` therefore returns the namespace object, whose properties are read-only getters; property reads and `install()` behave as before, but assigning to the returned object no longer works.
+
+## Verified setup
+
+`scripts/bare-host.sh ios|android` is the reference recipe. Each mode clones `margelo/nitro` at the commit behind RNQC's pinned Nitro peer version into `build/bare-host/nitro`, applies the patch in `example/test/bare/host`, copies RNQC's shipped native files in, bundles `example/test/bare`, builds, runs, and writes `build/bare-host/result-<platform>.txt` (`BARE_HOST_RESULT PASS` or `FAIL`).
+
+- **iOS:** builds the runner with RNQC as a local Swift package and runs it on an arm64 simulator (set `BARE_HOST_IOS_OS` or `--os` to pick the runtime).
+- **Android:** builds a Gradle module around `android/CMakeLists.txt`, runs `connectedDebugAndroidTest` on an arm64-v8a emulator, and fails the result if `libQuickCrypto.so` exports `EVP_`, `ERR_` or `SSL_` symbols. It boots its own AVD on port 5584 unless `ANDROID_SERIAL` names a device.
+
+The pieces a bare host needs, as the script wires them:
+
+1. `margelo::nitro::install(runtime, dispatcher)` before any JavaScript loads RNQC.
+2. Registration: `System.loadLibrary("QuickCrypto")` on Android after Nitro core is loaded, and a single `registerHybridClasses()` call on Apple (guard it with `std::call_once` if the runtime is created more than once).
+3. A bundle with `react-native-quick-base64` aliased to `base64-js`.
+4. A prelude that defines the globals bare Hermes lacks: `global`, `self`, `console`, `AbortController`/`AbortSignal`, and `kCustomPromisifiedSymbol` (read by the bundled `util` polyfill). See `example/test/bare/prelude.ts`.
+5. An async-generator transform (`@babel/plugin-transform-async-generator-functions`) over the finished bundle, because Hermes rejects async generators and `for await`. See `example/test/bare/host/hermes-transform.mjs`.

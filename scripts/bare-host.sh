@@ -7,7 +7,7 @@
 #   scripts/bare-host.sh ios [--os VERSION] [--device NAME] [--skip-build]
 #   scripts/bare-host.sh android [--skip-build]
 #
-# It clones margelo/nitro at BARE_HOST_NITRO_SHA into build/bare-host/nitro
+# It clones margelo/nitro at the pinned NITRO_SHA (below) into build/bare-host/nitro
 # (ignored), applies the overlay in example/test/bare/host, copies the package's
 # shipped native files in as a local Swift package, bundles example/test/bare
 # into the runner's JS, then builds and runs the runner on an iOS simulator.
@@ -16,13 +16,15 @@
 # `android` builds the runner's instrumented JUnit library with QuickCrypto linked
 # in (Gradle module overlay, Hermes built from source on first run) and runs
 # connectedDebugAndroidTest on an arm64-v8a emulator or device. It uses the device
-# named by ANDROID_SERIAL, else the only attached one, else boots BARE_HOST_AVD
-# (first arm64-v8a AVD when unset) on port 5584 and shuts it down afterwards.
+# named by ANDROID_SERIAL; otherwise it boots its own BARE_HOST_AVD (first
+# arm64-v8a AVD when unset) on port 5584 and shuts it down afterwards. Other
+# attached devices are never used implicitly.
 # Result: build/bare-host/result-android.txt.
 #
 # Prerequisites: Xcode (iphonesimulator SDK and a simulator runtime), bun, cmake,
-# ninja, git, rsync, a bun-installed repo (example/node_modules for chai-free
-# aliases such as base64-js and multiformats), and network access on first run
+# ninja, git, rsync, a bun-installed repo (example/node_modules provides the
+# base64-js and multiformats packages that aliases.mjs resolves), and network
+# access on first run
 # (Nitro, Hermes, OpenSSL binary target, simdutf-swift).
 #
 # Environment:
@@ -30,7 +32,7 @@
 #   BARE_HOST_HERMES_SEED  optional path to a prebuilt tests/standalone/.build/hermes
 #                        from the same Nitro SHA, copied in to skip the cold Hermes build
 #   BARE_HOST_IOS_OS     simulator OS version (default: newest installed iOS)
-#   BARE_HOST_AVD        Android: AVD name to boot when no device is attached
+#   BARE_HOST_AVD        Android: AVD name to boot (when ANDROID_SERIAL is unset)
 
 set -euo pipefail
 
@@ -46,6 +48,9 @@ nitro="$work/nitro"
 
 die() { echo "error: $*" >&2; exit 2; }
 step() { echo "==> $*"; }
+
+grep -q "\"nitro-core\": \"[^\"]*g${NITRO_SHA:0:12}\"" "$pkg/package.json" \
+  || die "NITRO_SHA does not match the nitro-core peer pin in $pkg/package.json"
 
 mode="${1:-}"
 [[ -n "$mode" ]] && shift
@@ -119,7 +124,8 @@ seed_hermes() {
   if [[ ! -d "$dest/NitroTestHermes.xcframework" && -n "${BARE_HOST_HERMES_SEED:-}" ]]; then
     step "Seeding Hermes from $BARE_HOST_HERMES_SEED"
     mkdir -p "$dest"
-    cp -R "$BARE_HOST_HERMES_SEED/." "$dest/"
+    [[ -d "$BARE_HOST_HERMES_SEED/NitroTestHermes.xcframework" ]] || die "no NitroTestHermes.xcframework in $BARE_HOST_HERMES_SEED"
+    cp -R "$BARE_HOST_HERMES_SEED/NitroTestHermes.xcframework" "$dest/"
   fi
 }
 
@@ -152,6 +158,7 @@ run_ios() {
 android_home() { echo "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"; }
 
 emulator_pid=""
+# shellcheck disable=SC2329 # invoked via trap
 stop_emulator() {
   [[ -n "$emulator_pid" ]] || return 0
   adb -s "$android_serial" emu kill >/dev/null 2>&1 || kill "$emulator_pid" 2>/dev/null || true
@@ -163,12 +170,6 @@ ensure_device() {
   export ANDROID_HOME="$sdk"
   export PATH="$sdk/platform-tools:$sdk/emulator:$PATH"
   android_serial="${ANDROID_SERIAL:-}"
-  if [[ -z "$android_serial" ]]; then
-    local attached
-    attached="$(adb devices | awk 'NR>1 && $2=="device" {print $1}')"
-    [[ "$(echo "$attached" | grep -c .)" -le 1 ]] || die "several devices attached; set ANDROID_SERIAL"
-    android_serial="$attached"
-  fi
   if [[ -z "$android_serial" ]]; then
     local avd="${BARE_HOST_AVD:-}"
     if [[ -z "$avd" ]]; then
@@ -213,8 +214,8 @@ android_totals() {
 finish_android() {
   local status=$1 tests failures errors verdict=FAIL
   read -r tests failures errors <<<"$(android_totals)"
-  local so; so="$(find "$nitro/tests/standalone/quick-crypto/android/build" -path '*obj/arm64-v8a/libQuickCrypto.so' -o -path '*stripped_native_libs*arm64-v8a/libQuickCrypto.so' 2>/dev/null | head -1)"
-  local ndk_nm; ndk_nm="$(find "$(android_home)/ndk/$(sed -n 's/^nitroTestNdkVersion=//p' "$nitro/tests/standalone/test-runner/android/gradle.properties")" -name llvm-nm -path '*darwin*' | head -1)"
+  local so; so="$(find "$nitro/tests/standalone/quick-crypto/android/build" -path '*obj/arm64-v8a/libQuickCrypto.so' -o -path '*stripped_native_libs*arm64-v8a/libQuickCrypto.so' 2>/dev/null | head -1)" || true
+  local ndk_nm; ndk_nm="$(find "$(android_home)/ndk/$(sed -n 's/^nitroTestNdkVersion=//p' "$nitro/tests/standalone/test-runner/android/gradle.properties")" -name llvm-nm -path '*darwin*' 2>/dev/null | head -1)" || true
   local leaked="unknown"
   [[ -n "$so" && -n "$ndk_nm" ]] && leaked="$("$ndk_nm" -D --defined-only "$so" | grep -cE ' (EVP_|ERR_|SSL_)' || true)"
   if [[ $status -eq 0 && ${tests:-0} -gt 0 && ${failures:-0} -eq 0 && ${errors:-0} -eq 0 && "$leaked" == 0 ]]; then verdict=PASS; else status=1; fi

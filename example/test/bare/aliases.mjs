@@ -7,23 +7,19 @@ const rnqcEntry = fileURLToPath(
   ),
 );
 const aliases = {
-  'react-native-quick-base64': import.meta
-    .resolve('base64-js')
-    .replace('file://', ''),
+  'react-native-quick-base64': fileURLToPath(import.meta.resolve('base64-js')),
   'react-native-quick-crypto': rnqcEntry,
   crypto: rnqcEntry,
   'node:crypto': rnqcEntry,
-  // multiformats' "browser" build would use WebCrypto; force its Node build,
-  // which imports `crypto` (aliased to RNQC above).
+  // The bundler's "browser" condition would pick multiformats' WebCrypto build;
+  // resolving from Node/Bun here picks its Node build, which imports `crypto`
+  // (aliased to RNQC above).
   'multiformats/hashes/sha2': fileURLToPath(
-    new URL(
-      '../../node_modules/multiformats/dist/src/hashes/sha2.js',
-      import.meta.url,
-    ),
+    import.meta.resolve('multiformats/hashes/sha2'),
   ),
 };
 
-// Bun bundler plugin shared by `bun run bare:bundle` and the bare-host driver.
+// Bun bundler plugin used by the bare-host driver (scripts/bare-host.sh).
 export const aliasPlugin = {
   name: 'rnqc-bare-aliases',
   setup(build) {

@@ -21,8 +21,7 @@
     "build:ios": "cd ios && SODIUM_ENABLED=1 xcodebuild -project QuickCryptoExample.xcodeproj -scheme QuickCryptoExample -configuration Debug -sdk iphonesimulator CC=clang CPLUSPLUS=clang++ LD=clang LDPLUSPLUS=clang++ GCC_OPTIMIZATION_LEVEL=0 ASSETCATALOG_COMPILER_OPTIMIZATION=time DEBUG_INFORMATION_FORMAT=dwarf COMPILER_INDEX_STORE_ENABLE=NO",
     "e2e": "node test/e2e/runner.mjs",
     "e2e:android": "bun run e2e --platform android",
-    "e2e:ios": "bun run e2e --platform ios",
-    "bare:bundle": "bun test/bare/bundle.mjs"
+    "e2e:ios": "bun run e2e --platform ios"
   },
   "dependencies": {
     "@noble/ciphers": "2.0.1",
