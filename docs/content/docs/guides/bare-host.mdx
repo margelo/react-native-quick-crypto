@@ -8,7 +8,11 @@ import { Callout } from 'fumadocs-ui/components/callout';
 RNQC 2.0 is generated for Nitro Modules v1 with nitrogen's `bare` environment. The same package runs in a React Native 0.88+ app and in any host that provides a `jsi::Runtime`, such as Hermes embedded without React Native.
 
 <Callout type="warn">
-  Bare-host support is new in RNQC 2.0. The native link was verified against Nitro Modules v1's standalone test runner (Hermes, no React Native): the Apple build links with no duplicate symbols and hashes `sha256("abc")` correctly in the simulator, and the Android library builds against the `nitro-core` prefab. A full bare-host smoke test is still tracked in #1104.
+  Bare-host support is new in RNQC 2.0. The native link was verified against
+  Nitro Modules v1's standalone test runner (Hermes, no React Native): the Apple
+  build links with no duplicate symbols and hashes `sha256("abc")` correctly in
+  the simulator, and the Android library builds against the `nitro-core` prefab.
+  A full bare-host smoke test is still tracked in #1104.
 </Callout>
 
 ## Install
