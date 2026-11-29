@@ -1,0 +1,65 @@
+diff --git a/Package.swift b/Package.swift
+index 56e1b6a..d8b584c 100644
+--- a/Package.swift
++++ b/Package.swift
+@@ -27,6 +27,7 @@ let package = Package(
+     .library(name: "NitroTestRunnerBridge", targets: ["NitroTestRunnerBridge"])
+   ],
+   dependencies: [
++    .package(path: "tests/standalone/quick-crypto"),
+     .package(
+       url: "https://github.com/margelo/simdutf-swift.git",
+       from: "1.1.0",
+@@ -96,6 +97,7 @@ package.targets += [
+     dependencies: [
+       "Hermes", "NitroModulesCxx", "NitroModulesSwiftBridge",
+       "NitroTestSwiftBridge", "NitroTestExternalSwiftBridge",
++      .product(name: "QuickCrypto", package: "quick-crypto"),
+     ],
+     path: "tests/standalone/test-runner/cpp",
+     publicHeadersPath: ".",
+diff --git a/tests/standalone/test-runner/cpp/TestRuntime.cpp b/tests/standalone/test-runner/cpp/TestRuntime.cpp
+index d819309..616e1cc 100644
+--- a/tests/standalone/test-runner/cpp/TestRuntime.cpp
++++ b/tests/standalone/test-runner/cpp/TestRuntime.cpp
+@@ -6,6 +6,7 @@
+ 
+ #include <NitroModules/Dispatcher.hpp>
+ #include <NitroModules/InstallNitro.hpp>
++#include <QuickCrypto/QuickCryptoAutolinking.hpp>
+ #include <chrono>
+ #include <cmath>
+ #include <condition_variable>
+@@ -180,6 +181,8 @@ namespace {
+       auto prepared = prepareBundle(*runtime, bundle);
+       phase = "installing Nitro";
+       install(*runtime, dispatcher);
++      static std::once_flag quickCryptoOnce;
++      std::call_once(quickCryptoOnce, [] { margelo::nitro::crypto::registerHybridClasses(); });
+       // Expose platform information and explicit garbage collection to the tests.
+ #ifdef __ANDROID__
+       runtime->global().setProperty(*runtime, "__nitroTestPlatform", "android");
+diff --git a/tests/standalone/test-runner/ios/build.mjs b/tests/standalone/test-runner/ios/build.mjs
+index 043402f..2c76672 100644
+--- a/tests/standalone/test-runner/ios/build.mjs
++++ b/tests/standalone/test-runner/ios/build.mjs
+@@ -66,6 +66,7 @@ const status = await xcodebuild(
+     '-jobs',
+     String(jobs),
+     'CODE_SIGNING_ALLOWED=NO',
++    `OTHER_CPLUSPLUSFLAGS=$(inherited) -I${root}/packages/nitro-core/native/cpp/include -I${root}/tests/standalone/.build/hermes/NitroTestHermes.xcframework/ios-arm64-simulator/Headers`,
+     `ARCHS=${architecture}`,
+     `IPHONEOS_DEPLOYMENT_TARGET=${defaults.deploymentTarget}`,
+   ],
+diff --git a/tests/standalone/test-runner/scripts/bundle.ts b/tests/standalone/test-runner/scripts/bundle.ts
+index 22ca26e..561e6c1 100644
+--- a/tests/standalone/test-runner/scripts/bundle.ts
++++ b/tests/standalone/test-runner/scripts/bundle.ts
+@@ -97,6 +97,7 @@ const result = await Bun.build({
+   format: 'iife',
+   sourcemap: 'external',
+   minify: false,
++  plugins: process.env.RNQC_BARE_ALIASES ? [(await import(process.env.RNQC_BARE_ALIASES)).aliasPlugin] : [],
+ })
+ if (!result.success) throw new AggregateError(result.logs, 'Test bundle failed')
+ await Bun.write(`${root}build/runtime-tests.json`, `${JSON.stringify(suites, null, 2)}\n`)
