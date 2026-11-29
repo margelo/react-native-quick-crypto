@@ -49,6 +49,8 @@ Done when the example app builds on iOS and Android, and a bare Nitro Modules v1
 
 Qualification at 516e74aa (macOS arm64, Xcode 27.2): `bun run e2e:ios` passed, 42 suites / 2211 tests / 0 failures (runner-owned iOS simulator, artifacts `example/build/e2e/ios/2026-11-29T01-16-10-132Z-77554`); then `bun run e2e:android` passed, 42 suites / 2211 tests / 0 failures (runner-owned emulator, `example/build/e2e/android/2026-11-29T01-18-03-596Z-306`). The `agentscm/local-validation` attestation does not apply to PRs into `next`.
 
+quick-base64 3.0.2 bump at 2677b400 (macOS arm64, Xcode 27.2): `bun run e2e:ios` passed, 42 suites / 2211 tests / 0 failures (`example/build/e2e/ios/2026-11-29T02-49-20-873Z-82558`), build log has no `duplicate symbol`, and the app's debug dylib carries 838 `quickbase64_simdutf` symbols; `bun run e2e:android` passed, 42 suites / 2211 tests / 0 failures (`example/build/e2e/android/2026-11-29T02-52-12-813Z-13700`). Docs commit 7529f2f2 does not affect runtime.
+
 Review fixes (after 516e74aa; no example runtime path changed, so the E2E results above stay current): `bun tsc`, `bun lint`, prettier, `bash -n scripts/check-nitro-v1-compile.sh`, `prepare-openssl-apple.sh` (checksum parsed from the line after the OpenSSL URL; matches the existing stamp), `node --test example/test/e2e/*.test.mjs` 13/13 pass.
 
 Phase 1 (working tree before commit; SHA below once committed), macOS arm64, Xcode 27.2, Swift 6.4.2:
