@@ -6,7 +6,7 @@ description: Moving from legacy libraries to RNQC
 import { Callout } from 'fumadocs-ui/components/callout';
 import { Step, Steps } from 'fumadocs-ui/components/steps';
 
-If you are coming from `react-native-crypto` (the slow, standard shim) or `expo-crypto`, here is how to upgrade.
+If you are coming from `react-native-crypto` (the slow, standard shim) or `expo-crypto`, here is how to upgrade. If you already use RNQC 1.x, see [Migrating from RNQC 1.x to 2.0](#migrating-from-rnqc-1x-to-20).
 
 ## Why Upgrade?
 *   **Performance**: **Hundreds of times faster** (via C++/JSI).
@@ -33,8 +33,8 @@ npm uninstall react-native-crypto rn-nodeify react-native-randombytes
 ### Install RNQC
 
 ```bash
-npm install react-native-quick-crypto react-native-nitro-modules
-npx react-native spm update
+npm install react-native-quick-crypto@next react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101 react-native-quick-base64@3.0.3
+npx react-native spm add --deintegrate
 ```
 </Step>
 
@@ -89,3 +89,67 @@ const digest = await Crypto.digestStringAsync(
 import { createHash } from 'react-native-quick-crypto';
 const digest = createHash('sha256').update('Hello world').digest('hex');
 ```
+
+## Migrating from RNQC 1.x to 2.0
+
+RNQC 2.0 is in alpha and publishes under the npm tag `next`. The `crypto.*` and `subtle.*` API is unchanged from 1.x; what changes is the toolchain.
+
+<Steps>
+
+<Step>
+### Meet the new requirements
+
+*   React Native 0.88 or newer (New Architecture).
+*   Nitro Modules v1. Install `react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101` exactly; RNQC's peer dependency is pinned to it.
+*   `react-native-quick-base64` 3.0.3 or newer.
+*   Xcode 27 (Swift 6.4 toolchain) on iOS. The iOS deployment target is 16 or newer (16.4 when you use the Expo config plugin).
+</Step>
+
+<Step>
+### Update dependencies
+
+```bash
+bun add react-native-quick-crypto@next react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101 react-native-quick-base64@3.0.3
+```
+
+Other libraries in your app that use Nitro Modules 0.x must also move to Nitro Modules v1. Nitro Modules 0.x and v1 do not interoperate, so an app cannot run both.
+</Step>
+
+<Step>
+### Move iOS to Swift Package Manager
+
+RNQC 2.0 builds through Swift Package Manager only; CocoaPods builds are not supported. Convert a CocoaPods app once:
+
+```bash
+npx react-native spm add --deintegrate
+```
+
+After that, run `npx react-native spm update` when native dependencies change. The OpenSSL and optional libsodium frameworks download from GitHub releases when Swift Package Manager resolves packages.
+</Step>
+
+<Step>
+### Expo
+
+Use Expo SDK 58 or newer and turn on Expo's Swift Package Manager preview in `app.json`:
+
+```json title="app.json"
+{
+  "expo": {
+    "plugins": ["react-native-quick-crypto"],
+    "experiments": { "swiftPackageManager": true }
+  }
+}
+```
+
+Then run `npx expo prebuild` and `npx expo run:ios` or `npx expo run:android`. Expo Go cannot be used.
+</Step>
+
+<Step>
+### Remove deep imports
+
+The package now has an `exports` map. Only `react-native-quick-crypto`, `react-native-quick-crypto/jest`, `react-native-quick-crypto/app.plugin.js` and `react-native-quick-crypto/package.json` resolve. Imports such as `react-native-quick-crypto/lib/...` or `react-native-quick-crypto/src/...` no longer work; import from the package root instead.
+</Step>
+
+</Steps>
+
+RNQC 2.0 can also run outside React Native; see [Bare Host](/docs/guides/bare-host).

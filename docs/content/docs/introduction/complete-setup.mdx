@@ -15,7 +15,7 @@ This guide covers the full installation process, including how to configure RNQC
 
 <Tab value="React Native">
 
-Install the package and the required `react-native-nitro-modules` core.
+Install the package, the exact Nitro Modules v1 build it is pinned to, and `react-native-quick-base64`.
 
 <Steps>
 
@@ -23,7 +23,7 @@ Install the package and the required `react-native-nitro-modules` core.
 ### Install Dependencies
 
 ```bash
-bun add react-native-quick-crypto react-native-nitro-modules
+bun add react-native-quick-crypto@next react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101 react-native-quick-base64@3.0.3
 ```
 
 <Callout type="warn" title="React Native 0.88+">
@@ -33,11 +33,13 @@ bun add react-native-quick-crypto react-native-nitro-modules
 
 <Step>
 ### Link the Swift package (iOS)
-RNQC builds through Swift Package Manager. Let React Native's autolinking add it to your Xcode project.
+RNQC 2.0 builds through Swift Package Manager only (Xcode 27); CocoaPods builds are not supported. If your app still uses CocoaPods, convert it once. React Native's autolinking then adds RNQC to your Xcode project.
 
 ```bash
-npx react-native spm update
+npx react-native spm add --deintegrate
 ```
+
+If your app is already on Swift Package Manager, run `npx react-native spm update` after adding or removing native dependencies.
 
 </Step>
 
@@ -47,7 +49,7 @@ npx react-native spm update
 
 <Tab value="Expo">
 
-For Expo projects, use the Expo CLI to ensure compatibility.
+RNQC 2.0 needs Expo SDK 58 or newer.
 
 <Steps>
 
@@ -55,19 +57,20 @@ For Expo projects, use the Expo CLI to ensure compatibility.
 ### Install Dependencies
 
 ```bash
-npx expo install react-native-quick-crypto
+bun add react-native-quick-crypto@next react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101 react-native-quick-base64@3.0.3
 ```
 
 </Step>
 
 <Step>
 ### Add Config Plugin
-Add the library to your `plugins` list in `app.json` (or `app.config.js`).
+Add the library to your `plugins` list in `app.json` (or `app.config.js`). The `experiments.swiftPackageManager` flag turns on Expo's Swift Package Manager preview, which RNQC 2.0 needs on iOS.
 
 ```json title="app.json"
 {
   "expo": {
-    "plugins": ["react-native-quick-crypto"]
+    "plugins": ["react-native-quick-crypto"],
+    "experiments": { "swiftPackageManager": true }
   }
 }
 ```
@@ -76,14 +79,16 @@ Add the library to your `plugins` list in `app.json` (or `app.config.js`).
 
 <Step>
 ### Prebuild
-Generate the native android and ios directories.
+Generate the native android and ios directories, then run the app.
 
 ```bash
 npx expo prebuild
+npx expo run:ios
+npx expo run:android
 ```
 
 <Callout type="warn">
-  This library requires native code. You **must** run `prebuild` to generate the native directories. It will not work in Expo Go.
+  This library requires native code. You **must** run `prebuild` to generate the native directories. It will not work in Expo Go. Expo's Swift Package Manager support is a preview in SDK 58.
 </Callout>
 </Step>
 
@@ -157,7 +162,7 @@ Alternatively, use `babel-plugin-module-resolver` to alias imports during transp
 ### Install Plugin
 
 ```bash
-yarn add --dev babel-plugin-module-resolver
+bun add --dev babel-plugin-module-resolver
 ```
 
 </Step>
@@ -195,7 +200,7 @@ module.exports = {
 Restart your bundler to apply changes.
 
 ```bash
-yarn start --reset-cache
+bun start --reset-cache
 ```
 
 </Step>

@@ -7,6 +7,13 @@ on:
         description: 'Version to release (e.g., 1.0.0-beta.21) or increment (patch, minor, major, prepatch, preminor, premajor, prerelease)'
         required: true
         default: 'patch'
+      npm-tag:
+        description: 'npm dist-tag: latest for stable releases from main, next for RNQC 2.0 prereleases from the next branch'
+        type: choice
+        options:
+          - latest
+          - next
+        default: 'latest'
       dry-run:
         description: 'Dry run (no actual publish)'
         type: boolean
@@ -54,6 +61,18 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
+      - name: Check npm tag
+        run: |
+          if [ "$NPM_TAG" = "latest" ]; then
+            if [ "$GITHUB_REF_NAME" != "main" ] || [[ "$VERSION" == *-* || "$VERSION" == pre* ]]; then
+              echo "::error::npm tag 'latest' is only for stable releases from main"
+              exit 1
+            fi
+          fi
+        env:
+          NPM_TAG: ${{ inputs.npm-tag }}
+          VERSION: ${{ inputs.version }}
+
       - name: Copy README to package
         run: cp README.md packages/react-native-quick-crypto/README.md
 
@@ -61,23 +80,27 @@ jobs:
         working-directory: packages/react-native-quick-crypto
         run: |
           if [ "$DRY_RUN" = "true" ]; then
-            bun release "$VERSION" --dry-run --ci
+            bun release "$VERSION" --npm.tag="$NPM_TAG" --dry-run --ci
           else
-            bun release "$VERSION" --ci
+            bun release "$VERSION" --npm.tag="$NPM_TAG" --ci
           fi
         env:
           NPM_CONFIG_PROVENANCE: true
           VERSION: ${{ inputs.version }}
+          NPM_TAG: ${{ inputs.npm-tag }}
           DRY_RUN: ${{ inputs.dry-run }}
 
       - name: Create Git tag and GitHub release
         run: |
+          LATEST=true
+          [ "$NPM_TAG" = "latest" ] || LATEST=false
           if [ "$DRY_RUN" = "true" ]; then
-            bun run release-it "$VERSION" --dry-run --ci
+            bun run release-it "$VERSION" --github.makeLatest="$LATEST" --dry-run --ci
           else
-            bun run release-it "$VERSION" --ci
+            bun run release-it "$VERSION" --github.makeLatest="$LATEST" --ci
           fi
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ inputs.version }}
+          NPM_TAG: ${{ inputs.npm-tag }}
           DRY_RUN: ${{ inputs.dry-run }}

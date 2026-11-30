@@ -96,10 +96,11 @@ We use [release-it](https://github.com/release-it/release-it) to make it easier 
 Releases are published via GitHub Actions using npm's OIDC trusted publishing (no tokens required). To publish a new version:
 
 1. Go to **Actions** → **Release** → **Run workflow**
-2. Select the `main` branch
-3. Enter the version (e.g., `1.0.0-beta.21`) or increment type (`patch`, `minor`, `major`, `prerelease`)
-4. Optionally check "Dry run" to test without publishing
-5. Click **Run workflow**
+2. Select the branch: `main` for 1.x releases, `next` for RNQC 2.0 prereleases
+3. Enter the version (e.g., `1.1.11`) or increment type (`patch`, `minor`, `major`). From `next`, always enter the explicit version (e.g., `2.0.0-alpha.1`)
+4. Set the npm tag: `latest` for stable releases from `main`, `next` for prereleases from `next`. The workflow refuses `latest` from any other branch or for a prerelease, and a `next` release is not marked Latest on GitHub
+5. Optionally check "Dry run" to test without publishing
+6. Click **Run workflow**
 
 The workflow will:
 - Bump the version in package.json

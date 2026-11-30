@@ -13,12 +13,19 @@ Stay up to date with the latest changes in RNQC.
 
 | Version | RN Architecture | Modules |
 | ------- | ------ | ------- |
-| `1.x`     | **New Architecture** [->](https://github.com/reactwg/react-native-new-architecture/blob/main/docs/enable-apps.md)  | **Nitro Modules** [->](https://github.com/mrousavy/nitro) |
+| `2.x`     | **New Architecture** [->](https://github.com/reactwg/react-native-new-architecture/blob/main/docs/enable-apps.md)  | **Nitro Modules v1** [->](https://github.com/mrousavy/nitro) |
+| `1.x`     | **New Architecture**  | **Nitro Modules** 0.x |
 | `0.x`     | Old (Bridge) & New (Interop)  | Bridge & JSI |
 
+| Version | React Native | iOS build | npm tag |
+| ------- | ------------ | --------- | ------- |
+| `2.x`     | 0.88+ | Swift Package Manager only (Xcode 27) | `next` (alpha) |
+| `1.x`     | 0.75+ | CocoaPods | `latest` |
+| `0.x`     | older versions | CocoaPods | |
+
 > [!NOTE]
-> **Version 1.x** is a major refactor (Nitro Modules). It requires **React Native 0.75+**.
-> If you need to support earlier versions, please continue using `0.x`.
+> **Version 2.x** is in alpha and publishes under the `next` npm tag. It requires **React Native 0.88+** and Nitro Modules v1; see the [migration guide](/docs/guides/migration).
+> **Version 1.x** (npm tag `latest`) requires **React Native 0.75+**. If you need to support earlier versions, please continue using `0.x`.
 
 <div className="flex items-center justify-between mt-12 mb-6 border-b border-fd-border pb-2">
   <h2 className="text-2xl font-bold !m-0 !border-0 scroll-m-20" id="latest-releases">
