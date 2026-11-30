@@ -19,7 +19,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: 'pages'
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -46,7 +46,10 @@ jobs:
       - name: Checkout main
         uses: actions/checkout@v5
 
+      # The root site must keep deploying even if next is missing or broken.
       - name: Checkout next
+        id: next
+        continue-on-error: true
         uses: actions/checkout@v5
         with:
           ref: next
@@ -65,10 +68,13 @@ jobs:
           bun run build
 
       - name: Build next docs
+        if: steps.next.outcome == 'success'
+        continue-on-error: true
         working-directory: next-src/docs
         env:
           DOCS_BASE_PATH: /react-native-quick-crypto/next
         run: |
+          grep -q DOCS_BASE_PATH next.config.mjs || exit 0
           bun install --frozen-lockfile
           bun run build
           cp -R out "$GITHUB_WORKSPACE/docs/out/next"
