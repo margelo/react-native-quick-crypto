@@ -2,6 +2,7 @@ import { RootProvider } from 'fumadocs-ui/provider/next';
 import localFont from 'next/font/local';
 import './global.css';
 import 'katex/dist/katex.css';
+import type { Metadata } from 'next';
 import { basePath } from '@/lib/basePath';
 
 const satoshi = localFont({
@@ -52,6 +53,11 @@ const clashDisplay = localFont({
   variable: '--font-clash-display',
   display: 'swap',
 });
+
+// Preview docs for the next major version stay out of search results.
+export const metadata: Metadata = basePath.endsWith('/next')
+  ? { robots: { index: false, follow: false } }
+  : {};
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

@@ -1,8 +1,12 @@
 name: Deploy Docs to GitHub Pages
 
+# Publishes main's docs at the site root and next's docs under /next.
+# Only main may deploy to the github-pages environment, so a push to next
+# re-runs this workflow on main, which then builds both branches.
+
 on:
   push:
-    branches: [main]
+    branches: [main, next]
     paths:
       - 'docs/**'
       - '.github/workflows/deploy-docs.yml'
@@ -24,11 +28,29 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
 jobs:
+  dispatch:
+    if: github.ref == 'refs/heads/next'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Deploy from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-docs.yml --ref main -R "$GITHUB_REPOSITORY"
+
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout main
         uses: actions/checkout@v5
+
+      - name: Checkout next
+        uses: actions/checkout@v5
+        with:
+          ref: next
+          path: next-src
 
       - name: Setup Bun
         uses: ./.github/actions/setup-bun
@@ -36,13 +58,20 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
-      - name: Install dependencies
+      - name: Build main docs
         working-directory: docs
-        run: bun install --frozen-lockfile
+        run: |
+          bun install --frozen-lockfile
+          bun run build
 
-      - name: Build docs
-        working-directory: docs
-        run: bun run build
+      - name: Build next docs
+        working-directory: next-src/docs
+        env:
+          DOCS_BASE_PATH: /react-native-quick-crypto/next
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+          cp -R out "$GITHUB_WORKSPACE/docs/out/next"
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
