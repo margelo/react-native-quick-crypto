@@ -5,7 +5,7 @@ Issue #1105. Publish RNQC 2.0 (on Nitro Modules v1) as `react-native-quick-crypt
 ## Live tracker
 
 - [ ] Phase 1: release tooling for prereleases. `release.yml` `npm-tag` input, `makeLatest=false` for prereleases, CONTRIBUTING release steps.
-- [ ] Phase 2: Expo spike using a scratch Expo SDK 58 app and the packed RNQC tarball, iOS via Expo's SwiftPM preview plugin, plus Android. Package hygiene (`expo` peer floor, Podfile-less `withXCode`).
+- [x] Phase 2: Expo spike using a scratch Expo SDK 58 app and the packed RNQC tarball, iOS via Expo's SwiftPM preview plugin, plus Android. Package hygiene (`expo` peer floor, Podfile-less `withXCode`).
 - [ ] Phase 3: docs pass. README, docs mdx, troubleshooting, 1.x→2.0 migration, Expo wording from Phase 2.
 - [ ] Qualification: targeted checks from the diff.
 - [ ] Independent review.
@@ -23,14 +23,45 @@ Issue #1105. Publish RNQC 2.0 (on Nitro Modules v1) as `react-native-quick-crypt
 - The npm tag is a `release.yml` workflow input (default `latest`), not package config, so nothing has to be reverted when `next` merges to `main`.
 - Releases go through the existing `release.yml` workflow dispatched on `--ref next`.
 - The docs site keeps deploying from `main` only, so it stays on 1.x until the merge. The README on `next` gets the 2.0 content.
+- Expo SDK 58 (RN 0.88) is the floor, so the `expo` peer is `>=58.0.0`; older Expo cannot run RNQC 2.0 anyway (RN 0.88 minimum).
 - The GitHub release for a prerelease is marked prerelease and not "Latest".
 
 ## Evidence
 
-(none yet)
+Spike (scratch Expo SDK 58.1.0 app, RN 0.88.1, packed RNQC tarball from `next` @ e32dd50d, `bun add` of the tarball + nitro nightly.138 + quick-base64 3.0.3, `react-native-quick-crypto` in app.json plugins; App.tsx checks sha256('abc') and randomBytes(16), renders and logs `RNQC_PASS`):
+
+- iOS, Release, own simulator `rnqc-expo-spike` (iPhone 17, iOS 26.2), Xcode 27.2: `expo prebuild -p ios --no-install`, then `setup-apple-spm.js add --deintegrate --yes --config-command ...`, then `xcodebuild -project app.xcodeproj -scheme app -configuration Release`. App launched, `RNQC_PASS` on screen. PASS.
+- iOS, same simulator, with `"experiments": {"swiftPackageManager": true}`: `expo prebuild -p ios` (SwiftPM set up automatically, re-run keeps it), then `expo run:ios --device <udid> --configuration Release --no-bundler`. Build succeeded, `RNQC_PASS`. PASS.
+- Android, Release APK (`./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a`), AVD Pixel_8_Pro on port 5590 (API 36 arm64), logcat `ReactNativeJS: RNQC_PASS`. PASS. AVD shut down.
+- Repo changes (uncommitted at time of writing, see commit): `bun install` (clean), `bun tsc` and `bun lint` (root, exit 0), `cd packages/react-native-quick-crypto && bun run test` (3 suites, 19 tests pass). macOS.
+
+## Expo findings
+
+Expo SDK 58+ works with RNQC 2.0 on both platforms. Prerequisites: `expo >= 58`, `react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101` exact, `react-native-quick-base64@3.0.3`.
+
+Install:
+```
+bun add react-native-quick-crypto@next react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101 react-native-quick-base64@3.0.3
+```
+app.json: `"plugins": ["react-native-quick-crypto"]`.
+
+iOS (Swift Package Manager only; CocoaPods is not supported by RNQC 2.0). Recommended, one-step:
+1. In app.json add `"experiments": { "swiftPackageManager": true }`. This is Expo's SwiftPM preview (expo SDK 58.0.11+).
+2. `npx expo prebuild -p ios` (WITHOUT `--no-install`; with it Expo prints the `setup-apple-spm.js` command to finish manually). Prebuild sets up SwiftPM; re-running `prebuild` (it clears ios/) keeps SwiftPM because of the flag.
+3. `npx expo run:ios` (add `--configuration Release` for bundled JS).
+
+Without the flag: `npx expo prebuild -p ios --no-install`, then from the app root
+`node node_modules/react-native/scripts/setup-apple-spm.js add --deintegrate --yes --config-command '["npx","expo-modules-autolinking","react-native-config","--json","--platform","ios"]'`
+and build with `xcodebuild -project ios/<app>.xcodeproj`. In that mode a re-run of `expo prebuild` wipes ios/ and the SwiftPM conversion must be repeated, and `expo run:ios` refuses ("experiments.swiftPackageManager is not enabled"). So the flag is the supported path.
+
+The RNQC iOS dependencies (OpenSSL xcframework, libsodium optional) resolve through SwiftPM; no RNQC-side change was needed. `Package.swift` sibling detection worked unchanged under node_modules.
+
+Android: `npx expo prebuild -p android` then `npx expo run:android` / Gradle. Autolinking worked with no extra steps. Needs JAVA_HOME to a JDK 17 (Android Studio's jbr works). Use `-PreactNativeArchitectures=<abi>` to match the emulator ABI (arm64-v8a on Apple silicon).
+
+Notes: Expo's SwiftPM support is a preview in SDK 58 (CocoaPods remains Expo's default). Expo Go cannot be used (native module); use a development build or `expo run`. The `withXCode` Podfile patch is now skipped when no Podfile exists. Spike did not exercise EAS Build or dev-client Metro flows.
 
 ## Unverified
 
-- Expo SDK 58 iOS through Expo's SwiftPM preview plugin (Phase 2 settles it).
+- Expo: EAS Build, dev-client with Metro, physical devices, Intel/x86_64 Android emulators (Phase 2 covered Release builds on one simulator and one arm64 AVD only).
+- Libsodium (`SODIUM_ENABLED`) under Expo SwiftPM was not tried.
 - Whether npm trusted publishing (OIDC) accepts a dispatch from `next`. Settled by the release workflow dry run, then the real run.
-- A clean-room install of the packed tarball in a fresh app (Phase 2 settles it for Expo).

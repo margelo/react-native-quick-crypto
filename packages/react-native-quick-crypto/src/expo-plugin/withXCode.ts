@@ -122,10 +122,13 @@ export const withXCode: ConfigPlugin<ConfigProps> = config => {
         modConfig.modRequest.platformProjectRoot,
         'Podfile',
       );
-      fs.writeFileSync(
-        podfilePath,
-        patchPodfile(fs.readFileSync(podfilePath, 'utf-8')),
-      );
+      // no Podfile when the app has no CocoaPods integration (Swift Package Manager)
+      if (fs.existsSync(podfilePath)) {
+        fs.writeFileSync(
+          podfilePath,
+          patchPodfile(fs.readFileSync(podfilePath, 'utf-8')),
+        );
+      }
       return modConfig;
     },
   ]);
