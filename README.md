@@ -26,14 +26,23 @@ QuickCrypto can be used as a drop-in replacement for your Web3/Crypto apps or CR
 
 | Version | RN Architecture | Modules |
 | ------- | ------ | ------- |
-| `1.x`     | new [->](https://github.com/reactwg/react-native-new-architecture/blob/main/docs/enable-apps.md)  | Nitro Modules [->](https://github.com/mrousavy/nitro) |
+| `2.x`     | new [->](https://github.com/reactwg/react-native-new-architecture/blob/main/docs/enable-apps.md)  | Nitro Modules v1 [->](https://github.com/mrousavy/nitro) |
+| `1.x`     | new  | Nitro Modules 0.x |
 | `0.x`     | old, new 🤞  | Bridge & JSI |
 
-> Note: Minimum supported version of React Native is `0.75`.  If you need to use earlier versions, please use `0.x` versions of this library.
+| Version | React Native | iOS build | npm tag |
+| ------- | ------------ | --------- | ------- |
+| `2.x`     | `0.88`+ | Swift Package Manager only (Xcode 27) | `next` (alpha) |
+| `1.x`     | `0.75`+ | CocoaPods | `latest` |
+| `0.x`     | older versions | CocoaPods | |
+
+> RNQC 2.0 is in alpha. `npm install react-native-quick-crypto` still installs `1.x`; use `react-native-quick-crypto@next` for RNQC 2.0. If you need React Native earlier than `0.88`, stay on `1.x` (or `0.x` for versions before `0.75`).
 
 ## Migration
 
-Our goal in refactoring to v1.0 was to maintain API compatibility.  If you are upgrading to v1.0 from v0.x, and find any discrepancies, please open an issue in this repo.
+The `crypto.*` and `subtle.*` API is the same in `1.x` and `2.x`. Moving to RNQC 2.0 changes the toolchain: React Native `0.88`+, Nitro Modules v1, Swift Package Manager on iOS, and a package `exports` map that no longer resolves deep imports. See the [migration guide](https://margelo.github.io/react-native-quick-crypto/docs/guides/migration) for the steps. If you find any API discrepancies, please open an issue in this repo.
+
+RNQC 2.0 also runs outside React Native, in any host that provides a JSI runtime. See the [bare host guide](https://margelo.github.io/react-native-quick-crypto/docs/guides/bare-host).
 
 ## Benchmarks
 
@@ -48,11 +57,18 @@ There is a benchmark suite in the Example app in this repo that has benchmarks o
 </h3>
 
 ```sh
-bun add react-native-quick-crypto react-native-nitro-modules react-native-quick-base64
-npx react-native spm update
+bun add react-native-quick-crypto@next react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101 react-native-quick-base64@3.0.3
 ```
 
-RNQC 2.0 runs on Nitro Modules v1 and needs React Native 0.88 or newer. Install `react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101` exactly: RNQC's generated bindings are tied to that Nitro Modules v1 build, and the peer dependency is pinned to it.
+RNQC 2.0 runs on Nitro Modules v1 and needs React Native 0.88 or newer. Install `react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101` exactly: RNQC's generated bindings are tied to that Nitro Modules v1 build, and the peer dependency is pinned to it. To stay on RNQC 1.x, install `react-native-quick-crypto` without a tag.
+
+On iOS, RNQC 2.0 builds through Swift Package Manager only (Xcode 27); CocoaPods builds are not supported. If your app still uses CocoaPods, convert it once:
+
+```sh
+npx react-native spm add --deintegrate
+```
+
+If your app is already on Swift Package Manager, run `npx react-native spm update` after adding or removing native dependencies.
 
 <h3>
   Expo  <a href="#">
@@ -64,10 +80,32 @@ RNQC 2.0 runs on Nitro Modules v1 and needs React Native 0.88 or newer. Install 
   </a>
 </h3>
 
+Requires Expo SDK 58 or newer. Expo Go cannot be used because RNQC is a native module; use a development build.
+
 ```sh
-expo install react-native-quick-crypto
-expo prebuild
+bun add react-native-quick-crypto@next react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101 react-native-quick-base64@3.0.3
 ```
+
+Add the config plugin and Expo's Swift Package Manager preview flag to `app.json`:
+
+```json
+{
+  "expo": {
+    "plugins": ["react-native-quick-crypto"],
+    "experiments": { "swiftPackageManager": true }
+  }
+}
+```
+
+Then generate the native projects and run:
+
+```sh
+npx expo prebuild
+npx expo run:ios
+npx expo run:android
+```
+
+Expo's Swift Package Manager support is a preview in SDK 58.
 
 Optional: override `global.Buffer` and `global.crypto` in your application as early as possible for example in index.js.
 
@@ -105,7 +143,7 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
 You need to install `babel-plugin-module-resolver`, it's a babel plugin that will alias any imports in the code with the values you pass to it. It tricks any module that will try to import certain dependencies with the native versions we require for React Native.
 
 ```sh
-yarn add --dev babel-plugin-module-resolver
+bun add --dev babel-plugin-module-resolver
 ```
 
 Then, in your `babel.config.js`, add the plugin to swap the `crypto`, `stream` and `buffer` dependencies:
@@ -131,7 +169,7 @@ module.exports = {
 
 > **Note:** `react-native-quick-crypto` re-exports `Buffer` from `@craftzdog/react-native-buffer`, so you can use either as the buffer alias. Using `react-native-quick-crypto` ensures a single Buffer instance across your app.
 
-Then restart your bundler using `yarn start --reset-cache`.
+Then restart your bundler using `bun start --reset-cache`.
 
 ## Usage
 

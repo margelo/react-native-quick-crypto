@@ -98,22 +98,22 @@ Follow these steps to integrate Quick Crypto into your React Native project.
     <Tabs items={['npm', 'yarn', 'pnpm', 'bun']}>
       <Tab value="npm">
         ```bash
-        npm install react-native-quick-crypto react-native-nitro-modules react-native-quick-base64
+        npm install react-native-quick-crypto@next react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101 react-native-quick-base64@3.0.3
         ```
       </Tab>
       <Tab value="yarn">
         ```bash
-        yarn add react-native-quick-crypto react-native-nitro-modules react-native-quick-base64
+        yarn add react-native-quick-crypto@next react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101 react-native-quick-base64@3.0.3
         ```
       </Tab>
       <Tab value="pnpm">
         ```bash
-        pnpm add react-native-quick-crypto react-native-nitro-modules react-native-quick-base64
+        pnpm add react-native-quick-crypto@next react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101 react-native-quick-base64@3.0.3
         ```
       </Tab>
       <Tab value="bun">
         ```bash
-        bun add react-native-quick-crypto react-native-nitro-modules react-native-quick-base64
+        bun add react-native-quick-crypto@next react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101 react-native-quick-base64@3.0.3
         ```
       </Tab>
     </Tabs>
@@ -126,11 +126,13 @@ Follow these steps to integrate Quick Crypto into your React Native project.
   <Step>
     ### iOS Setup (Swift Package Manager)
 
-    RNQC builds through Swift Package Manager on iOS. Let React Native's autolinking add it to your Xcode project.
+    RNQC 2.0 builds through Swift Package Manager only (Xcode 27); CocoaPods builds are not supported. If your app still uses CocoaPods, convert it once. React Native's autolinking then adds RNQC to your Xcode project.
 
     ```bash
-    npx react-native spm update
+    npx react-native spm add --deintegrate
     ```
+
+    If your app is already on Swift Package Manager, run `npx react-native spm update` after adding or removing native dependencies.
   </Step>
 
   <Step>
@@ -201,26 +203,26 @@ export default function App() {
 
 ## For Expo Users
 
-Quick Crypto includes a **Config Plugin** for Expo.
-
-Add the plugin to your `app.json` or `app.config.js`:
+RNQC 2.0 needs Expo SDK 58 or newer. Install it with the same command as above, then add the **Config Plugin** and Expo's Swift Package Manager preview flag to your `app.json` or `app.config.js`:
 
 ```json title="app.json"
 {
   "expo": {
-    "plugins": [
-      ["react-native-quick-crypto", { "sodiumEnabled": true }] // Optional configuration
-    ]
+    "plugins": ["react-native-quick-crypto"],
+    "experiments": { "swiftPackageManager": true }
   }
 }
 ```
 
-Then rebuild your development client:
+Then generate the native projects and run a development build:
 
 ```bash
 npx expo prebuild
 npx expo run:ios
+npx expo run:android
 ```
+
+Expo's Swift Package Manager support is a preview in SDK 58. For the optional libsodium ciphers, see [Complete Setup](/docs/introduction/complete-setup#xsalsa20-support-optional).
 
 ---
 
@@ -232,7 +234,7 @@ npx expo run:ios
       Does this work with Expo Go?
     </summary>
     <div className="mt-2 text-fd-muted-foreground">
-      No. Expo Go does not support custom native modules. You must use a **Custom Development Client** (CNG) or `npx expo prebuild`.
+      No. Expo Go does not support custom native modules. You must use a **Custom Development Client** (CNG) or `npx expo prebuild`, on Expo SDK 58 or newer.
     </div>
   </details>
 

@@ -4,9 +4,9 @@ Issue #1105. Publish RNQC 2.0 (on Nitro Modules v1) as `react-native-quick-crypt
 
 ## Live tracker
 
-- [ ] Phase 1: release tooling for prereleases. `release.yml` `npm-tag` input, `makeLatest=false` for prereleases, CONTRIBUTING release steps.
+- [x] Phase 1: release tooling for prereleases. `release.yml` `npm-tag` input, `makeLatest=false` for prereleases, CONTRIBUTING release steps.
 - [x] Phase 2: Expo spike using a scratch Expo SDK 58 app and the packed RNQC tarball, iOS via Expo's SwiftPM preview plugin, plus Android. Package hygiene (`expo` peer floor, Podfile-less `withXCode`).
-- [ ] Phase 3: docs pass. README, docs mdx, troubleshooting, 1.x→2.0 migration, Expo wording from Phase 2.
+- [x] Phase 3: docs pass. README, docs mdx, troubleshooting, 1.x→2.0 migration, Expo wording from Phase 2.
 - [ ] Qualification: targeted checks from the diff.
 - [ ] Independent review.
 - [ ] Plan moved to `plans/done/`, PR into `next`.
@@ -24,6 +24,8 @@ Issue #1105. Publish RNQC 2.0 (on Nitro Modules v1) as `react-native-quick-crypt
 - Releases go through the existing `release.yml` workflow dispatched on `--ref next`.
 - The docs site keeps deploying from `main` only, so it stays on 1.x until the merge. The README on `next` gets the 2.0 content.
 - Expo SDK 58 (RN 0.88) is the floor, so the `expo` peer is `>=58.0.0`; older Expo cannot run RNQC 2.0 anyway (RN 0.88 minimum).
+- RNQC 2.0 docs use one install line everywhere: `react-native-quick-crypto@next`, the exact Nitro Modules v1 pin, and `react-native-quick-base64@3.0.3` (peer floor is `>=3.0.3`). iOS wording: `npx react-native spm add --deintegrate` to convert a CocoaPods app, `spm update` once on SwiftPM (subcommands checked against `setup-apple-spm.js`).
+- "No interop between Nitro Modules 0.x and v1" comes from the #1100 research (issue body), not re-tested.
 - The GitHub release for a prerelease is marked prerelease and not "Latest".
 
 ## Evidence
@@ -34,6 +36,9 @@ Spike (scratch Expo SDK 58.1.0 app, RN 0.88.1, packed RNQC tarball from `next` @
 - iOS, same simulator, with `"experiments": {"swiftPackageManager": true}`: `expo prebuild -p ios` (SwiftPM set up automatically, re-run keeps it), then `expo run:ios --device <udid> --configuration Release --no-bundler`. Build succeeded, `RNQC_PASS`. PASS.
 - Android, Release APK (`./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a`), AVD Pixel_8_Pro on port 5590 (API 36 arm64), logcat `ReactNativeJS: RNQC_PASS`. PASS. AVD shut down.
 - Repo changes (uncommitted at time of writing, see commit): `bun install` (clean), `bun tsc` and `bun lint` (root, exit 0), `cd packages/react-native-quick-crypto && bun run test` (3 suites, 19 tests pass). macOS.
+
+- Phase 1: commit e32dd50d. `actionlint .github/workflows/release.yml` ok; `release-it 2.0.0-alpha.0 --npm.tag=next --dry-run --ci` printed `npm publish . --tag next`; pre-commit hooks passed. macOS.
+- Phase 3 (docs): README, `introduction/{complete-setup,quick-start,releases}.mdx`, `guides/migration.mdx` (new 1.x to 2.0 section), `.docs/troubleshooting.md`. `cd docs && bun run types:check` passed; `git diff --check` clean; repo-wide grep for `pod install`, `Podfile`, `expo install`, unpinned Nitro install and `0.75` leaves only labelled 1.x statements. Prettier is not configured for md/mdx (lint-staged covers ts/js only), so not run. macOS.
 
 ## Expo findings
 
