@@ -7,10 +7,10 @@ Issue #1105. Publish RNQC 2.0 (on Nitro Modules v1) as `react-native-quick-crypt
 - [x] Phase 1: release tooling for prereleases. `release.yml` `npm-tag` input, `makeLatest=false` for prereleases, CONTRIBUTING release steps.
 - [x] Phase 2: Expo spike using a scratch Expo SDK 58 app and the packed RNQC tarball, iOS via Expo's SwiftPM preview plugin, plus Android. Package hygiene (`expo` peer floor, Podfile-less `withXCode`).
 - [x] Phase 3: docs pass. README, docs mdx, troubleshooting, 1.x→2.0 migration, Expo wording from Phase 2.
-- [ ] Qualification: targeted checks from the diff.
-- [ ] Independent review.
-- [ ] Plan moved to `plans/done/`, PR into `next`.
-- [ ] Release `2.0.0-alpha.0` under `next` after merge. Outward-facing; needs maintainer go-ahead.
+- [x] Qualification: targeted checks from the diff.
+- [x] Independent review.
+- [x] Plan moved to `plans/done/`, PR into `next`.
+- [ ] Release `2.0.0-alpha.0` under `next` after merge. Outward-facing; owner: maintainer. #1105 stays open until the alpha is installable from npm.
 
 ## Decisions
 
@@ -39,6 +39,23 @@ Spike (scratch Expo SDK 58.1.0 app, RN 0.88.1, packed RNQC tarball from `next` @
 
 - Phase 1: commit e32dd50d. `actionlint .github/workflows/release.yml` ok; `release-it 2.0.0-alpha.0 --npm.tag=next --dry-run --ci` printed `npm publish . --tag next`; pre-commit hooks passed. macOS.
 - Phase 3 (docs): README, `introduction/{complete-setup,quick-start,releases}.mdx`, `guides/migration.mdx` (new 1.x to 2.0 section), `.docs/troubleshooting.md`. `cd docs && bun run types:check` passed; `git diff --check` clean; repo-wide grep for `pod install`, `Podfile`, `expo install`, unpinned Nitro install and `0.75` leaves only labelled 1.x statements. Prettier is not configured for md/mdx (lint-staged covers ts/js only), so not run. macOS.
+
+- Qualification, HEAD d3558518 plus review fixes (macOS): `bun install --frozen-lockfile` ok; `cd example && npx react-native bundle --platform ios|android --dev false --entry-file index.ts` both succeed (about 3.9 MB each) after the `bun.lock` re-hoist from the `expo` devDependency bump. No library runtime code changed, so the #1104 E2E evidence stays current. `agentscm/local-validation` does not apply to PRs into `next`.
+- Review fixes: `actionlint .github/workflows/release.yml` ok; the new npm-tag guard, run under bash against six cases, refuses `latest` for `next`-branch, `-beta`, and `prerelease` inputs and allows `latest main 1.1.11`, `latest main patch`, `next next 2.0.0-alpha.0`.
+
+## Review
+
+Independent review (Opus), base `origin/next`, at d3558518:
+- Fix: `npm-tag` defaulted to free-text `latest`, so a dispatch from `next` with the default would publish the alpha as npm `latest`. Now a `latest`/`next` choice plus a guard step that refuses `latest` off `main` or for prerelease versions.
+- Fix: `bare-host.mdx` install line lacked `@next` and the Nitro pin.
+- Fix: README links to the docs site pointed at pages that only exist after `next` merges (the site deploys from `main`). They now point at `blob/next` sources.
+- Fix: CONTRIBUTING says releases from `next` need an explicit version (`prerelease` would give `1.1.11-0`).
+- Resolved: the "58.0.11+" cutoff for Expo's SwiftPM support was a recon inference; `scripts/spm/plugin.js` ships from `expo@58.0.0`. Docs keep "SDK 58"; only 58.1.0 was run.
+- Skip: libsodium-under-Expo advice (already listed as unverified); no unit test for the Podfile-less guard (spike covered it).
+
+## Follow-ups
+
+- When `next` merges to `main`: point the README migration and bare-host links back at `margelo.github.io`, and drop `@next` from install lines once 2.0 is `latest`.
 
 ## Expo findings
 
@@ -69,4 +86,5 @@ Notes: Expo's SwiftPM support is a preview in SDK 58 (CocoaPods remains Expo's d
 
 - Expo: EAS Build, dev-client with Metro, physical devices, Intel/x86_64 Android emulators (Phase 2 covered Release builds on one simulator and one arm64 AVD only).
 - Libsodium (`SODIUM_ENABLED`) under Expo SwiftPM was not tried.
+- Expo SDK 58 patch releases before 58.1.0.
 - Whether npm trusted publishing (OIDC) accepts a dispatch from `next`. Settled by the release workflow dry run, then the real run.

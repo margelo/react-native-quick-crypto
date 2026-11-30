@@ -97,8 +97,8 @@ Releases are published via GitHub Actions using npm's OIDC trusted publishing (n
 
 1. Go to **Actions** → **Release** → **Run workflow**
 2. Select the branch: `main` for 1.x releases, `next` for RNQC 2.0 prereleases
-3. Enter the version (e.g., `1.1.11`, or `2.0.0-alpha.1` from `next`) or increment type (`patch`, `minor`, `major`, `prerelease`)
-4. Set the npm tag: `latest` for `main`, `next` for prereleases from `next`. A non-`latest` tag also keeps the GitHub release from being marked Latest
+3. Enter the version (e.g., `1.1.11`) or increment type (`patch`, `minor`, `major`). From `next`, always enter the explicit version (e.g., `2.0.0-alpha.1`)
+4. Set the npm tag: `latest` for stable releases from `main`, `next` for prereleases from `next`. The workflow refuses `latest` from any other branch or for a prerelease, and a `next` release is not marked Latest on GitHub
 5. Optionally check "Dry run" to test without publishing
 6. Click **Run workflow**
 

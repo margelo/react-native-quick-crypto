@@ -8,8 +8,11 @@ on:
         required: true
         default: 'patch'
       npm-tag:
-        description: 'npm dist-tag (use next for 2.0 prereleases from the next branch)'
-        required: true
+        description: 'npm dist-tag: latest for stable releases from main, next for RNQC 2.0 prereleases from the next branch'
+        type: choice
+        options:
+          - latest
+          - next
         default: 'latest'
       dry-run:
         description: 'Dry run (no actual publish)'
@@ -57,6 +60,18 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Check npm tag
+        run: |
+          if [ "$NPM_TAG" = "latest" ]; then
+            if [ "$GITHUB_REF_NAME" != "main" ] || [[ "$VERSION" == *-* || "$VERSION" == pre* ]]; then
+              echo "::error::npm tag 'latest' is only for stable releases from main"
+              exit 1
+            fi
+          fi
+        env:
+          NPM_TAG: ${{ inputs.npm-tag }}
+          VERSION: ${{ inputs.version }}
 
       - name: Copy README to package
         run: cp README.md packages/react-native-quick-crypto/README.md

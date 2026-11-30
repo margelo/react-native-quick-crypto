@@ -40,9 +40,9 @@ QuickCrypto can be used as a drop-in replacement for your Web3/Crypto apps or CR
 
 ## Migration
 
-The `crypto.*` and `subtle.*` API is the same in `1.x` and `2.x`. Moving to RNQC 2.0 changes the toolchain: React Native `0.88`+, Nitro Modules v1, Swift Package Manager on iOS, and a package `exports` map that no longer resolves deep imports. See the [migration guide](https://margelo.github.io/react-native-quick-crypto/docs/guides/migration) for the steps. If you find any API discrepancies, please open an issue in this repo.
+The `crypto.*` and `subtle.*` API is the same in `1.x` and `2.x`. Moving to RNQC 2.0 changes the toolchain: React Native `0.88`+, Nitro Modules v1, Swift Package Manager on iOS, and a package `exports` map that no longer resolves deep imports. See the [migration guide](https://github.com/margelo/react-native-quick-crypto/blob/next/docs/content/docs/guides/migration.mdx#migrating-from-rnqc-1x-to-20) for the steps. If you find any API discrepancies, please open an issue in this repo.
 
-RNQC 2.0 also runs outside React Native, in any host that provides a JSI runtime. See the [bare host guide](https://margelo.github.io/react-native-quick-crypto/docs/guides/bare-host).
+RNQC 2.0 also runs outside React Native, in any host that provides a JSI runtime. See the [bare host guide](https://github.com/margelo/react-native-quick-crypto/blob/next/docs/content/docs/guides/bare-host.mdx).
 
 ## Benchmarks
 
