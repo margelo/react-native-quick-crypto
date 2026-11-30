@@ -3,7 +3,9 @@ import { createMDX } from 'fumadocs-mdx/next';
 const withMDX = createMDX();
 
 const isGitHubPages = process.env.GITHUB_ACTIONS === 'true';
-const basePath = isGitHubPages ? '/react-native-quick-crypto' : '';
+const basePath =
+  process.env.DOCS_BASE_PATH ??
+  (isGitHubPages ? '/react-native-quick-crypto' : '');
 
 /** @type {import('next').NextConfig} */
 const config = {
