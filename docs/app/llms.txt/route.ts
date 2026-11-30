@@ -5,22 +5,34 @@ import { getLLMSummary, source } from '@/lib/source';
 
 export const revalidate = false;
 
-interface PackageJson {
-  peerDependencies: Record<string, string>;
-}
-
-const pkg = JSON.parse(
+const pkg: unknown = JSON.parse(
   readFileSync(
     join(process.cwd(), '../packages/react-native-quick-crypto/package.json'),
     'utf8',
   ),
-) as PackageJson;
-
-const nitro = pkg.peerDependencies['react-native-nitro-modules'];
-const base64 = pkg.peerDependencies['react-native-quick-base64'].replace(
-  /^>=/,
-  '',
 );
+
+function peerVersion(name: string, pattern: RegExp): string {
+  const peers =
+    typeof pkg === 'object' && pkg !== null && 'peerDependencies' in pkg
+      ? pkg.peerDependencies
+      : undefined;
+  const range =
+    typeof peers === 'object' && peers !== null && name in peers
+      ? (peers as Record<string, unknown>)[name]
+      : undefined;
+  const version = typeof range === 'string' ? pattern.exec(range)?.[1] : null;
+  if (!version) {
+    throw new Error(`llms.txt: unexpected peerDependencies.${name}`);
+  }
+  return version;
+}
+
+const nitro = peerVersion(
+  'react-native-nitro-modules',
+  /^(\d+\.\d+\.\d+(?:-[\w.]+)?)$/,
+);
+const base64 = peerVersion('react-native-quick-base64', /^>=(\d+\.\d+\.\d+)$/);
 const site = `${siteOrigin}${basePath}`;
 
 export async function GET(): Promise<Response> {
@@ -48,6 +60,7 @@ export async function GET(): Promise<Response> {
     `- use a caret/range or a different version for react-native-nitro-modules; the generated bindings require exactly ${nitro}.`,
     '- run `pod install` or edit the Podfile for RNQC; the QuickCrypto.podspec is a discovery stub, not a build target.',
     '- expect Expo Go to work; a dev client or prebuild is required.',
+    `- follow this recipe in a JSI host without React Native; use ${site}/docs/guides/bare-host instead.`,
     '',
     '## Docs',
     '',

@@ -6,6 +6,7 @@ on:
     paths:
       - 'docs/**'
       - '.github/workflows/deploy-docs.yml'
+      - 'packages/react-native-quick-crypto/package.json'
   workflow_dispatch:
 
 permissions:
