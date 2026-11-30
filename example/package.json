@@ -40,7 +40,7 @@
     "react-native": "0.88.1",
     "react-native-bouncy-checkbox": "2.1.10",
     "react-native-nitro-modules": "1.0.0-alpha.nightly.138.g43e09c161101",
-    "react-native-quick-base64": "3.0.2",
+    "react-native-quick-base64": "3.0.3",
     "react-native-quick-crypto": "workspace:*",
     "react-native-safe-area-context": "5.11.1",
     "react-native-screens": "4.30.1",

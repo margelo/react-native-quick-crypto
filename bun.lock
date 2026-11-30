@@ -47,7 +47,7 @@
         "react-native": "0.88.1",
         "react-native-bouncy-checkbox": "2.1.10",
         "react-native-nitro-modules": "1.0.0-alpha.nightly.138.g43e09c161101",
-        "react-native-quick-base64": "3.0.2",
+        "react-native-quick-base64": "3.0.3",
         "react-native-quick-crypto": "workspace:*",
         "react-native-safe-area-context": "5.11.1",
         "react-native-screens": "4.30.1",
@@ -120,7 +120,7 @@
         "react": "*",
         "react-native": ">=0.88.0",
         "react-native-nitro-modules": "1.0.0-alpha.nightly.138.g43e09c161101",
-        "react-native-quick-base64": ">=3.0.0",
+        "react-native-quick-base64": ">=3.0.3",
       },
       "optionalPeers": [
         "expo",
@@ -139,7 +139,6 @@
   ],
   "patchedDependencies": {
     "react-native-screens@4.30.1": "patches/react-native-screens@4.30.1.patch",
-    "react-native-quick-base64@3.0.2": "patches/react-native-quick-base64@3.0.2.patch",
     "react-native-vector-icons@10.3.0": "patches/react-native-vector-icons@10.3.0.patch",
   },
   "packages": {
@@ -2131,7 +2130,7 @@
 
     "react-native-nitro-modules": ["react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101", "", { "dependencies": { "nitro-core": "1.0.0-alpha.nightly.138.g43e09c161101" }, "peerDependencies": { "react": "*", "react-native": ">=0.88.0" } }, "sha512-wMBTgHxy6WyzIVnccmXGjbQGTJWbix7kTYAP9BJWy6Cp6Dcdy0A+QWujGL/t6W/0smD1rYyLx1u7PQBJp8UjvA=="],
 
-    "react-native-quick-base64": ["react-native-quick-base64@3.0.2", "", { "peerDependencies": { "react": "*", "react-native": "*" } }, "sha512-+PbqCbM7mxKc/5Sd6AhcWOymTv3bsyjkyZmD0lBowz4q2Zs/Vb1NYUsV0K0b6dgPcF2f0wjQOgDPgb2zOF8OtA=="],
+    "react-native-quick-base64": ["react-native-quick-base64@3.0.3", "", { "peerDependencies": { "react": "*", "react-native": "*" } }, "sha512-WmRaw3X6HHvWUKpxNA73bvDT1ThWJQGiIyutCtKUjkKatDgVpNl/3Q/Y5KezXfLD9tb0r2ZSOqRw23nFdFkGVg=="],
 
     "react-native-quick-crypto": ["react-native-quick-crypto@workspace:packages/react-native-quick-crypto"],
 
