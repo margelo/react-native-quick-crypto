@@ -125,7 +125,8 @@ packagingOptions {
 
   sourceSets {
     main {
-      java.srcDirs += ["${project.buildDir}/generated/source/codegen/java"]
+      // Nitro UI compiles src/main, so React Native-only sources live in src/reactnative.
+      java.srcDirs += ["src/reactnative/java", "${project.buildDir}/generated/source/codegen/java"]
     }
   }
 }

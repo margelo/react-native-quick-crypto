@@ -4,12 +4,16 @@ import Foundation
 import PackageDescription
 
 // React Native autolinking places this package next to NitroModules
-// (build/generated/autolinking/libs/{NitroModules,QuickCrypto}). Any other host
+// (build/generated/autolinking/libs/{NitroModules,QuickCrypto}); Nitro UI places
+// it next to nitro-core (.nitro/native/{nitro-core,app-quickcrypto}). Any other host
 // declares its own Nitro Modules dependency and compiles these sources itself.
 let packageDirectory = URL(fileURLWithPath: Context.packageDirectory)
-let reactNative = FileManager.default.fileExists(
-  atPath: packageDirectory.deletingLastPathComponent()
-    .appendingPathComponent("NitroModules/Package.swift").path)
+func sibling(_ name: String) -> Bool {
+  FileManager.default.fileExists(
+    atPath: packageDirectory.deletingLastPathComponent().appendingPathComponent("\(name)/Package.swift").path)
+}
+let reactNative = sibling("NitroModules")
+let nitroPackage: String? = reactNative ? "NitroModules" : sibling("nitro-core") ? "nitro-core" : nil
 
 let generated = "nitrogen/generated"
 let cppDirectories =
@@ -48,7 +52,7 @@ let package = Package(
   name: "QuickCrypto",
   platforms: [.iOS(.v16), .macOS(.v13), .tvOS(.v16), .visionOS(.v1)],
   products: [.library(name: "QuickCrypto", targets: ["QuickCrypto"])],
-  dependencies: reactNative ? [.package(name: "NitroModules", path: "../NitroModules")] : [],
+  dependencies: nitroPackage.map { [.package(path: "../\($0)")] } ?? [],
   targets: [
     .binaryTarget(
       name: "QuickCryptoOpenSSL",
@@ -58,7 +62,7 @@ let package = Package(
     .target(
       name: "QuickCrypto",
       dependencies: ["QuickCryptoOpenSSL"] + (sodium ? ["QuickCryptoSodium"] : [])
-        + (reactNative ? [.product(name: "NitroModules", package: "NitroModules")] : []),
+        + (nitroPackage.map { [.product(name: "NitroModules", package: $0)] } ?? []),
       path: ".",
       exclude: ["\(generated)/apple/c++/include/module.modulemap"] + nonNativeDirectories,
       sources: [

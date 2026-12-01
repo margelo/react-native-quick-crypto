@@ -24,7 +24,7 @@ endif()
 # Define C++ library and add all sources
 add_library(
   ${PACKAGE_NAME} SHARED
-  src/main/cpp/cpp-adapter.cpp
+  src/reactnative/cpp/cpp-adapter.cpp
   ../cpp/argon2/HybridArgon2.cpp
   ../cpp/blake3/HybridBlake3.cpp
   ../cpp/certificate/HybridCertificate.cpp
@@ -84,7 +84,6 @@ include(${CMAKE_SOURCE_DIR}/../nitrogen/generated/android/QuickCrypto+autolinkin
 
 # local includes
 include_directories(
-  "src/main/cpp"
   "../cpp/argon2"
   "../cpp/blake3"
   "../cpp/certificate"
