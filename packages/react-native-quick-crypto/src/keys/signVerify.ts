@@ -274,9 +274,9 @@ export function sign(
   if (callback) {
     try {
       const signature = doSign();
-      process.nextTick(callback, null, signature);
+      queueMicrotask(() => callback(null, signature));
     } catch (err) {
-      process.nextTick(callback, err as Error);
+      queueMicrotask(() => callback(err as Error));
     }
     return;
   }
@@ -316,9 +316,9 @@ export function verify(
   if (callback) {
     try {
       const result = doVerify();
-      process.nextTick(callback, null, result);
+      queueMicrotask(() => callback(null, result));
     } catch (err) {
-      process.nextTick(callback, err as Error);
+      queueMicrotask(() => callback(err as Error));
     }
     return;
   }

@@ -1,15 +1,5 @@
 import { assert, expect } from 'chai';
 
-declare global {
-  // eslint-disable-next-line no-var
-  var base64ToArrayBuffer: (
-    base64: string,
-    removeLinebreaks?: boolean,
-  ) => ArrayBuffer;
-  // eslint-disable-next-line no-var
-  var base64FromArrayBuffer: (buffer: ArrayBuffer, urlSafe?: boolean) => string;
-}
-
 import type {
   CryptoKey,
   CryptoKeyPair,
@@ -25,10 +15,12 @@ import {
   ab2str,
   binaryLikeToArrayBuffer,
   Buffer,
+  bufferToString,
   // createPublicKey, // TODO: for 'bad usages' test
   // createPrivateKey, // TODO: for 'bad usages' test
   getRandomValues,
   PQC_SEEDLESS_PKCS8_LENGTHS,
+  stringToBuffer,
   subtle,
 } from 'react-native-quick-crypto';
 import { MLKEM_VARIANTS } from './mlkem_constants';
@@ -80,11 +72,11 @@ function base64ToArrayBuffer(val: string): ArrayBuffer {
   while (cleaned.endsWith('.')) {
     cleaned = cleaned.slice(0, -1);
   }
-  return global.base64ToArrayBuffer(cleaned);
+  return stringToBuffer(cleaned, 'base64');
 }
 
 function arrayBufferToBase64(buffer: ArrayBuffer, urlSafe: boolean = false) {
-  return global.base64FromArrayBuffer(buffer, urlSafe);
+  return bufferToString(buffer, urlSafe ? 'base64url' : 'base64');
 }
 
 function trimBase64Padding(str: string): string {
@@ -92,7 +84,7 @@ function trimBase64Padding(str: string): string {
 }
 
 function toByteArray(b64: string): Uint8Array {
-  return new Uint8Array(global.base64ToArrayBuffer(b64));
+  return new Uint8Array(stringToBuffer(b64, 'base64'));
 }
 
 const SUITE = 'subtle.importKey/exportKey';

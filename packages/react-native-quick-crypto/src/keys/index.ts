@@ -395,9 +395,9 @@ function generateKey(
 
   try {
     const key = generateKeySync(type, options);
-    process.nextTick(callback, null, key);
+    queueMicrotask(() => callback(null, key));
   } catch (err) {
-    process.nextTick(callback, err as Error);
+    queueMicrotask(() => callback(err as Error));
   }
 }
 

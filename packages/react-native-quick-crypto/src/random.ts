@@ -225,7 +225,7 @@ export function randomInt(
     if (x < randLimit) {
       const n = (x % range) + min;
       if (isSync) return n;
-      process.nextTick(callback as RandomIntCallback, null, n);
+      queueMicrotask(() => (callback as RandomIntCallback)(null, n));
       return;
     }
   }
