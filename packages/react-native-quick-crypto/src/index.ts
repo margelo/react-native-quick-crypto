@@ -70,7 +70,7 @@ export function install(): void {
   globalThis.crypto = QuickCrypto;
 }
 
-// random, cipher, hash use nextTick; bare hosts may have no process or setImmediate
+// Node-style dependencies expect process.nextTick; bare hosts may have no process or setImmediate
 const nodeProcess = (globalThis.process ??= {} as NodeJS.Process);
 nodeProcess.nextTick ??= (callback, ...args): void => {
   const run = (): void => callback(...args);

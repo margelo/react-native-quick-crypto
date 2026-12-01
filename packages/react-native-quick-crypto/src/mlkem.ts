@@ -232,9 +232,9 @@ export function encapsulate(
   if (callback) {
     try {
       const result = doEncapsulate();
-      process.nextTick(callback, null, result);
+      queueMicrotask(() => callback(null, result));
     } catch (err) {
-      process.nextTick(callback, err as Error);
+      queueMicrotask(() => callback(err as Error));
     }
     return;
   }
@@ -269,9 +269,9 @@ export function decapsulate(
   if (callback) {
     try {
       const result = doDecapsulate();
-      process.nextTick(callback, null, result);
+      queueMicrotask(() => callback(null, result));
     } catch (err) {
-      process.nextTick(callback, err as Error);
+      queueMicrotask(() => callback(err as Error));
     }
     return;
   }
