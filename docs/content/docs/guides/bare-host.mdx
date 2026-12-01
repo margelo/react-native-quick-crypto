@@ -97,7 +97,7 @@ install(); // optional: sets global.crypto and global.Buffer
 createHash('sha256').update('abc').digest('hex');
 ```
 
-The `react-native` condition selects an entry that imports `react-native-nitro-modules` and `react-native-quick-base64` first. In a bare host, `install()` doesn't set the `base64ToArrayBuffer` or `base64FromArrayBuffer` globals.
+The `react-native` condition selects an entry that imports `react-native-nitro-modules` first.
 
 The shared entry exports an ES module namespace. A CommonJS `require('react-native-quick-crypto')` therefore returns the namespace object, whose properties are read-only getters; property reads and `install()` behave as before, but assigning to the returned object no longer works.
 

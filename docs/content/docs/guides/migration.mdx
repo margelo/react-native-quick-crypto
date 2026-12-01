@@ -150,6 +150,12 @@ Then run `npx expo prebuild` and `npx expo run:ios` or `npx expo run:android`. E
 The package now has an `exports` map. Only `react-native-quick-crypto`, `react-native-quick-crypto/jest`, `react-native-quick-crypto/app.plugin.js` and `react-native-quick-crypto/package.json` resolve. Imports such as `react-native-quick-crypto/lib/...` or `react-native-quick-crypto/src/...` no longer work; import from the package root instead.
 </Step>
 
+<Step>
+### Replace the base64 globals
+
+RNQC 1.x relied on `react-native-quick-base64` installing `global.base64ToArrayBuffer` and `global.base64FromArrayBuffer`. RNQC 2.0 doesn't set them. Use `stringToBuffer(string, 'base64')` and `bufferToString(arrayBuffer, 'base64')` from `react-native-quick-crypto` instead; both are native.
+</Step>
+
 </Steps>
 
 RNQC 2.0 can also run outside React Native; see [Bare Host](/docs/guides/bare-host).

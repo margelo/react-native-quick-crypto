@@ -54,5 +54,6 @@ const buf = Buffer.from('hello');
 
 1.  **`global.Buffer`**: Re-exported from [`@craftzdog/react-native-buffer`](https://github.com/craftzdog/react-native-buffer). You can also import it directly: `import { Buffer } from 'react-native-quick-crypto'`.
 2.  **`global.crypto`**: Points to `QuickCrypto`.
-3.  **`global.process`**: Adds `process.nextTick` (mapped to `setImmediate`).
-4.  **`global.base64ToArrayBuffer` / `global.base64FromArrayBuffer`**: Native base64 encoding/decoding from [`react-native-quick-base64`](https://github.com/craftzdog/react-native-quick-base64).
+3.  **`global.process`**: On import, not in `install()`, RNQC adds `process.nextTick` if it is missing. It uses `setImmediate`, or a microtask when there is none.
+
+For native base64 without `Buffer`, use `bufferToString(arrayBuffer, 'base64')` and `stringToBuffer(string, 'base64')` from `react-native-quick-crypto`. They also accept `base64url` and `hex`. `install()` no longer sets the `base64ToArrayBuffer` and `base64FromArrayBuffer` globals.
