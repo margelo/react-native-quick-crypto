@@ -1,0 +1,9 @@
+// Nitro UI applies this to its runtime library in place of build.gradle, which belongs to React Native.
+def sodium = System.getenv('SODIUM_ENABLED') == '1'
+
+android.defaultConfig.externalNativeBuild.cmake.arguments("-DQUICKCRYPTO_SODIUM=${sodium ? 'ON' : 'OFF'}")
+
+dependencies {
+  implementation 'io.github.ronickg:openssl-static:3.6.2-3'
+  if (sodium) implementation 'io.github.ronickg:sodium:1.0.22-2'
+}

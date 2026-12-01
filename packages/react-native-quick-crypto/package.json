@@ -50,6 +50,8 @@
     "android/gradle.properties",
     "android/CMakeLists.txt",
     "android/cmake",
+    "android/nitro-ui.cmake",
+    "android/nitro-ui.gradle",
     "android/src",
     "apple",
     "ios/openssl/include",

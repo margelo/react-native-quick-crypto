@@ -1,0 +1,11 @@
+{
+  "extends": "nitro-ui-cli/tsconfig.json",
+  "compilerOptions": {
+    // One @types/react for the app, the renderer and the shared example sources.
+    "paths": {
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"]
+    }
+  },
+  "include": ["src"]
+}

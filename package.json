@@ -29,6 +29,10 @@
     "packages/react-native-quick-crypto/**/*.{js,jsx,ts,tsx}": [
       "bun lint",
       "bun format"
+    ],
+    "example-nitro/**/*.{js,jsx,ts,tsx}": [
+      "bun lint",
+      "bun format"
     ]
   },
   "devDependencies": {
@@ -100,13 +104,19 @@
   },
   "workspaces": [
     "packages/react-native-quick-crypto",
-    "example"
+    "example",
+    "example-nitro"
   ],
   "dependencies": {
     "caniuse-lite": "1.0.30001757"
   },
   "patchedDependencies": {
     "react-native-screens@4.30.1": "patches/react-native-screens@4.30.1.patch",
-    "react-native-vector-icons@10.3.0": "patches/react-native-vector-icons@10.3.0.patch"
+    "react-native-vector-icons@10.3.0": "patches/react-native-vector-icons@10.3.0.patch",
+    "nitro-ui-bundler@0.1.0": "patches/nitro-ui-bundler@0.1.0.patch"
+  },
+  "overrides": {
+    "nitro-core": "1.0.0-alpha.nightly.138.g43e09c161101",
+    "nitrogen": "1.0.0-alpha.nightly.138.g43e09c161101"
   }
 }

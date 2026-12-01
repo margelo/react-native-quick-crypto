@@ -33,7 +33,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # Include directories
 include_directories(
-  "android/src/main/cpp"
+  "android/src/reactnative/cpp"
   "cpp/cipher"
   "cpp/ed25519"
   "cpp/hash"
@@ -51,7 +51,7 @@ include_directories(
 
 # Source files
 add_library(QuickCrypto STATIC
-  android/src/main/cpp/cpp-adapter.cpp
+  android/src/reactnative/cpp/cpp-adapter.cpp
   cpp/cipher/CCMCipher.cpp
   cpp/cipher/HybridCipher.cpp
   cpp/cipher/OCBCipher.cpp

@@ -2,7 +2,7 @@
 
 CPP_DIRS=(
   # react-native-quick-crypto
-  "packages/react-native-quick-crypto/android/src/main/cpp"
+  "packages/react-native-quick-crypto/android/src/reactnative/cpp"
   "packages/react-native-quick-crypto/cpp"
 )
 
