@@ -1,0 +1,29 @@
+{
+  "name": "react-native-quick-crypto-example-nitro",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "nitro-ui start",
+    "ios": "SODIUM_ENABLED=1 nitro-ui ios",
+    "android": "SODIUM_ENABLED=1 nitro-ui android",
+    "lint": "eslint \"src/**/*.{ts,tsx}\"",
+    "format": "prettier --check \"src/**/*.{ts,tsx}\"",
+    "typescript": "tsc --noEmit"
+  },
+  "dependencies": {
+    "base64-js": "1.5.1",
+    "buffer": "6.0.3",
+    "event-target-polyfill": "0.0.4",
+    "nitro-ui-cli": "0.1.0",
+    "nitro-ui-core": "0.1.0",
+    "nitro-ui-navigation": "0.1.0",
+    "nitro-ui-renderer": "0.1.0",
+    "react": "19.3.0",
+    "react-native-quick-crypto": "workspace:*",
+    "readable-stream": "4.7.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "typescript": "7.0.2"
+  }
+}
