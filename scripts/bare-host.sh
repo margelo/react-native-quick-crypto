@@ -23,7 +23,7 @@
 #
 # Prerequisites: Xcode (iphonesimulator SDK and a simulator runtime), bun, cmake,
 # ninja, git, rsync, a bun-installed repo (example/node_modules provides the
-# base64-js and multiformats packages that aliases.mjs resolves), and network
+# multiformats package that aliases.mjs resolves), and network
 # access on first run
 # (Nitro, Hermes, OpenSSL binary target, simdutf-swift).
 #

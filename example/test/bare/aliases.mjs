@@ -7,7 +7,6 @@ const rnqcEntry = fileURLToPath(
   ),
 );
 const aliases = {
-  'react-native-quick-base64': fileURLToPath(import.meta.resolve('base64-js')),
   'react-native-quick-crypto': rnqcEntry,
   crypto: rnqcEntry,
   'node:crypto': rnqcEntry,

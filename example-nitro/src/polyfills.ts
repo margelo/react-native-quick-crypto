@@ -24,20 +24,4 @@ class TextDecoderPolyfill {
 const g = globalThis as Record<string, unknown>;
 g.TextEncoder ??= TextEncoderPolyfill;
 g.TextDecoder ??= TextDecoderPolyfill;
-// RNQC's React Native install() sets these from react-native-quick-base64. Assigned, not
-// ??=, because a single-script bundle hoists same-named test helpers onto globalThis.
-g.base64ToArrayBuffer = (s: string, removeLinebreaks = false): ArrayBuffer => {
-  const b = Buffer.from(
-    removeLinebreaks ? s.replace(/[\r\n]/g, '') : s,
-    'base64',
-  );
-  return b.buffer.slice(
-    b.byteOffset,
-    b.byteOffset + b.byteLength,
-  ) as ArrayBuffer;
-};
-g.base64FromArrayBuffer = (b: ArrayBuffer, urlSafe = false): string => {
-  const s = Buffer.from(b).toString('base64');
-  return urlSafe ? s.replace(/\+/g, '-').replace(/\//g, '_') : s;
-};
 g.structuredClone ??= <T>(obj: T): T => JSON.parse(JSON.stringify(obj)) as T;

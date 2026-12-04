@@ -11,7 +11,6 @@
     "typescript": "tsc --noEmit"
   },
   "dependencies": {
-    "base64-js": "1.5.1",
     "buffer": "6.0.3",
     "event-target-polyfill": "0.0.4",
     "nitro-ui-cli": "0.1.0",
