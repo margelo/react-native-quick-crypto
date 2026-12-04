@@ -85,7 +85,7 @@ Bundle for your host without the `react-native` export condition. RNQC's `export
 
 Hermes does not support async generators, so run your bundle through a transform such as `@babel/plugin-transform-async-generator-functions`. The bundle also needs runtime globals such as `global`, `setImmediate`, `process` and `AbortController`.
 
-The shared entry uses `@craftzdog/react-native-buffer`. Off React Native it uses `base64-js`, but your bundler still has to resolve its React Native branch. Alias `react-native-quick-base64` to `base64-js` in your bundler. The shared entry also imports `util` and `string_decoder`, so your host needs polyfills for them.
+The shared entry uses `@craftzdog/react-native-buffer` 6.1.3 or newer, which uses `base64-js` unless a React Native bundler redirects it through its `react-native` field, so no base64 alias is needed. The shared entry also imports `util` and `string_decoder`, so your host needs polyfills for them.
 
 If your bundler honors the `browser` condition, packages such as `multiformats` resolve to builds that call `crypto.subtle` instead of `createHash`. Alias those subpaths to their Node builds if you want them to use RNQC's `crypto` export.
 
@@ -112,6 +112,5 @@ The pieces a bare host needs, as the script wires them:
 
 1. `margelo::nitro::install(runtime, dispatcher)` before any JavaScript loads RNQC.
 2. Registration: `System.loadLibrary("QuickCrypto")` on Android after Nitro core is loaded, and a single `registerHybridClasses()` call on Apple (guard it with `std::call_once` if the runtime is created more than once).
-3. A bundle with `react-native-quick-base64` aliased to `base64-js`.
-4. A prelude that defines the globals bare Hermes lacks: `global`, `self`, `console`, `AbortController`/`AbortSignal`, and `kCustomPromisifiedSymbol` (read by the bundled `util` polyfill). See `example/test/bare/prelude.ts`.
-5. An async-generator transform (`@babel/plugin-transform-async-generator-functions`) over the finished bundle, because Hermes rejects async generators and `for await`. See `example/test/bare/host/hermes-transform.mjs`.
+3. A prelude that defines the globals bare Hermes lacks: `global`, `self`, `console`, `AbortController`/`AbortSignal`, and `kCustomPromisifiedSymbol` (read by the bundled `util` polyfill). See `example/test/bare/prelude.ts`.
+4. An async-generator transform (`@babel/plugin-transform-async-generator-functions`) over the finished bundle, because Hermes rejects async generators and `for await`. See `example/test/bare/host/hermes-transform.mjs`.
