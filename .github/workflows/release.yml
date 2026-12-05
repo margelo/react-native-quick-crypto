@@ -26,7 +26,7 @@ env:
 
 jobs:
   release:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     permissions:
       contents: write
       id-token: write
@@ -54,7 +54,7 @@ jobs:
         run: bun install
 
       - name: Install clang-format
-        run: brew install clang-format
+        run: sudo apt-get install -y clang-format
 
       - name: Configure Git
         run: |
