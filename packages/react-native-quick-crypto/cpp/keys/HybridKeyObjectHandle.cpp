@@ -53,7 +53,17 @@ HybridKeyObjectHandle::HybridKeyObjectHandle() : HybridObject(TAG) {
 
 facebook::jsi::Value HybridKeyObjectHandle::importSlhDsaRawPrivateKey(facebook::jsi::Runtime& runtime, const facebook::jsi::Value&,
                                                                       const facebook::jsi::Value* args, size_t argCount) {
-  constexpr const char* error = "SLH-DSA raw private key validation failed";
+  return importSlhDsaRawPrivate(runtime, args, argCount, SlhDsaRawPrivateFormat::rawPrivate);
+}
+
+facebook::jsi::Value HybridKeyObjectHandle::importSlhDsaRawSeed(facebook::jsi::Runtime& runtime, const facebook::jsi::Value&,
+                                                                const facebook::jsi::Value* args, size_t argCount) {
+  return importSlhDsaRawPrivate(runtime, args, argCount, SlhDsaRawPrivateFormat::rawSeed);
+}
+
+facebook::jsi::Value HybridKeyObjectHandle::importSlhDsaRawPrivate(facebook::jsi::Runtime& runtime, const facebook::jsi::Value* args,
+                                                                   size_t argCount, SlhDsaRawPrivateFormat format) {
+  const char* const error = slhDsaRawPrivateError(format);
   if (argCount != 2 || !args[0].isString() || !args[1].isObject()) {
     throw facebook::jsi::JSError(runtime, error);
   }
@@ -67,14 +77,14 @@ facebook::jsi::Value HybridKeyObjectHandle::importSlhDsaRawPrivateKey(facebook::
     auto buffer = std::move(object).getArrayBuffer(runtime);
     const auto size = buffer.size(runtime);
     const auto variant = args[0].getString(runtime).utf8(runtime);
-    const auto expectedSize = slhDsaRawPrivateKeySize(variant);
+    const auto expectedSize = slhDsaRawPrivateInputSize(variant, format);
     if (expectedSize == 0 || size != expectedSize) {
       throw std::invalid_argument(error);
     }
 
     // Fail before copying if this runtime cannot dispatch Promise callbacks.
     Dispatcher::getRuntimeGlobalDispatcher(runtime);
-    auto validation = std::make_shared<SlhDsaRawPrivateKeyValidation>(variant, buffer.data(runtime), size);
+    auto validation = std::make_shared<SlhDsaRawPrivateKeyValidation>(variant, format, buffer.data(runtime), size);
     using Result = std::shared_ptr<HybridKeyObjectHandleSpec>;
     using ValidationPromise = Promise<Result>;
     using Resolve = JSIConverter<std::function<void(Result)>>;
@@ -111,7 +121,7 @@ facebook::jsi::Value HybridKeyObjectHandle::importSlhDsaRawPrivateKey(facebook::
         try {
           // The worker owns a synchronous copy, never a JS-backed buffer.
           auto active = std::move(validation);
-          auto key = active->validate();
+          auto key = active->importKey();
           auto handle = std::make_shared<HybridKeyObjectHandle>();
           handle->setKeyObjectData(KeyObjectData::CreateAsymmetric(KeyType::PRIVATE, ncrypto::EVPKeyPointer(key.release())));
           output = std::move(handle);
@@ -145,6 +155,7 @@ void HybridKeyObjectHandle::loadHybridMethods() {
   HybridKeyObjectHandleSpec::loadHybridMethods();
   registerHybrids(this, [](Prototype& prototype) {
     prototype.registerRawHybridMethod("importSlhDsaRawPrivateKey", 2, &HybridKeyObjectHandle::importSlhDsaRawPrivateKey);
+    prototype.registerRawHybridMethod("importSlhDsaRawSeed", 2, &HybridKeyObjectHandle::importSlhDsaRawSeed);
   });
 }
 
@@ -153,6 +164,38 @@ void HybridKeyObjectHandle::loadHybridMethods() {
 void HybridKeyObjectHandle::dispose() {
   data_ = KeyObjectData();
 }
+
+#if OPENSSL_VERSION_NUMBER >= 0x30500000L
+// ncrypto's seed helpers are defined for ML-DSA and ML-KEM ids only. Any other
+// id is undefined behaviour inside them, so no other id may reach them.
+static ncrypto::EVPKeyPointer newKeyFromSeed(int nid, const ncrypto::Buffer<const unsigned char>& seed) {
+  switch (nid) {
+    case EVP_PKEY_ML_DSA_44:
+    case EVP_PKEY_ML_DSA_65:
+    case EVP_PKEY_ML_DSA_87:
+    case EVP_PKEY_ML_KEM_512:
+    case EVP_PKEY_ML_KEM_768:
+    case EVP_PKEY_ML_KEM_1024:
+      return ncrypto::EVPKeyPointer::NewRawSeed(nid, seed);
+    default:
+      return {};
+  }
+}
+
+static bool isSlhDsa(const ncrypto::EVPKeyPointer& pkey) {
+  const char* typeName = EVP_PKEY_get0_type_name(pkey.get());
+  return typeName != nullptr && std::string_view(typeName).starts_with("SLH-DSA-");
+}
+
+// An SLH-DSA key has no seed parameter. FIPS 205 defines its seed as the first
+// 3n bytes of the 4n-byte private key.
+static ncrypto::DataPointer pqcSeed(const ncrypto::EVPKeyPointer& pkey) {
+  if (!isSlhDsa(pkey))
+    return pkey.rawSeed();
+  const auto privateKey = pkey.rawPrivateKey();
+  return ncrypto::DataPointer::Copy({.data = privateKey.get(), .len = privateKey.size() / 4 * 3});
+}
+#endif
 
 // Helper functions for base64url encoding/decoding with BIGNUMs
 static std::string bn_to_base64url(const BIGNUM* bn, size_t expected_size = 0) {
@@ -291,7 +334,7 @@ std::shared_ptr<ArrayBuffer> HybridKeyObjectHandle::exportKey(std::optional<KFor
             }
             return ToNativeArrayBuffer(std::string(reinterpret_cast<const char*>(rawData.get()), rawData.size()));
           } else {
-            auto rawData = pkey.rawSeed();
+            auto rawData = pqcSeed(pkey);
             if (!rawData) {
               throw std::runtime_error("Failed to get raw PQC seed");
             }
@@ -523,6 +566,10 @@ JWK HybridKeyObjectHandle::exportJwk(const JWK& key, bool handleRsaPss) {
         result.pub = base64url_encode(reinterpret_cast<const unsigned char*>(pubKey.get()), pubKey.size());
 
         if (keyType == KeyType::PRIVATE) {
+          // https://wicg.github.io/webcrypto-modern-algos/#slh-dsa-jwk: "priv" is the private key, not a seed.
+          if (isSlhDsa(pkey)) {
+            throw std::runtime_error("SLH-DSA private keys do not support JWK export");
+          }
           auto seed = pkey.rawSeed();
           if (!seed) {
             throw std::runtime_error("Key does not have an available seed");
@@ -669,7 +716,7 @@ std::shared_ptr<ArrayBuffer> HybridKeyObjectHandle::exportRawSeed() {
     throw std::runtime_error("The key type does not support raw seed export");
   }
 
-  auto rawData = pkey.rawSeed();
+  auto rawData = pqcSeed(pkey);
   if (!rawData) {
     throw std::runtime_error("Key does not have an available seed");
   }
@@ -1186,7 +1233,7 @@ std::optional<KeyType> HybridKeyObjectHandle::initJwk(const JWK& keyData, std::o
           .data = reinterpret_cast<const unsigned char*>(seedBytes.data()),
           .len = seedBytes.size(),
       };
-      pkey = ncrypto::EVPKeyPointer::NewRawSeed(nid, buf);
+      pkey = newKeyFromSeed(nid, buf);
       if (!pkey) {
         throw std::runtime_error("Invalid JWK AKP key");
       }
@@ -1382,7 +1429,7 @@ bool HybridKeyObjectHandle::initPqcRaw(const std::string& algorithmName, const s
     pkey = ncrypto::EVPKeyPointer::NewRawPublic(nid, buffer);
   } else {
     // This path derives a key from a seed, not a supplied complete private key.
-    pkey = ncrypto::EVPKeyPointer::NewRawSeed(nid, buffer);
+    pkey = newKeyFromSeed(nid, buffer);
   }
 
   if (!pkey) {
@@ -1567,6 +1614,8 @@ bool HybridKeyObjectHandle::initRawPrivate(const std::string& asymmetricKeyType,
 
 bool HybridKeyObjectHandle::initRawSeed(const std::string& asymmetricKeyType, const std::shared_ptr<ArrayBuffer>& keyData) {
 #if OPENSSL_VERSION_NUMBER >= 0x30500000L
+  if (asymmetricKeyType.starts_with("slh-dsa-") || asymmetricKeyType.starts_with("SLH-DSA-"))
+    throw std::runtime_error("SLH-DSA raw seeds require createPrivateKeyAsync()");
   data_ = KeyObjectData();
 
   int nid = evpNidForAsymmetricKeyType(asymmetricKeyType);
@@ -1575,7 +1624,7 @@ bool HybridKeyObjectHandle::initRawSeed(const std::string& asymmetricKeyType, co
   }
 
   ncrypto::Buffer<const unsigned char> buffer{.data = reinterpret_cast<const unsigned char*>(keyData->data()), .len = keyData->size()};
-  auto pkey = ncrypto::EVPKeyPointer::NewRawSeed(nid, buffer);
+  auto pkey = newKeyFromSeed(nid, buffer);
   if (!pkey) {
     throw std::runtime_error("Failed to create key from raw seed");
   }
