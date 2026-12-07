@@ -6,7 +6,7 @@ import type {
 } from '../specs/sign.nitro';
 import { KeyObject, CryptoKey } from './classes';
 import { isCryptoKey } from './utils';
-import type { BinaryLike } from '../utils';
+import type { BinaryLike, KeyObjectHandle } from '../utils';
 import {
   binaryLikeToArrayBuffer as toAB,
   isStringOrBuffer,
@@ -155,6 +155,23 @@ function getSaltLength(options?: SignOptions): number | undefined {
   return options?.saltLength;
 }
 
+type NativeKeyArgs = [
+  keyHandle: KeyObjectHandle,
+  padding: number | undefined,
+  saltLength: number | undefined,
+  dsaEncoding: number | undefined,
+];
+
+function nativeKeyArgs(key: KeyInput, isPublic: boolean): NativeKeyArgs {
+  const { keyObject, options } = prepareKey(key, isPublic);
+  return [
+    keyObject.handle,
+    options?.padding,
+    getSaltLength(options),
+    dsaEncodingToNumber(options?.dsaEncoding),
+  ];
+}
+
 export class Sign {
   private handle: SignHandleSpec;
 
@@ -175,14 +192,7 @@ export class Sign {
       throw new Error('Private key is required');
     }
 
-    const { keyObject, options } = prepareKey(privateKey, false);
-
-    const signature = this.handle.sign(
-      keyObject.handle,
-      options?.padding,
-      getSaltLength(options),
-      dsaEncodingToNumber(options?.dsaEncoding),
-    );
+    const signature = this.handle.sign(...nativeKeyArgs(privateKey, false));
 
     const buf = Buffer.from(signature);
     if (outputEncoding) {
@@ -216,7 +226,7 @@ export class Verify {
       throw new Error('Public key is required');
     }
 
-    const { keyObject, options } = prepareKey(publicKey, true);
+    const [keyHandle, ...options] = nativeKeyArgs(publicKey, true);
 
     // Convert signature to ArrayBuffer
     let sigBuffer: ArrayBuffer;
@@ -226,13 +236,7 @@ export class Verify {
       sigBuffer = toAB(signature);
     }
 
-    return this.handle.verify(
-      keyObject.handle,
-      sigBuffer,
-      options?.padding,
-      getSaltLength(options),
-      dsaEncodingToNumber(options?.dsaEncoding),
-    );
+    return this.handle.verify(keyHandle, sigBuffer, ...options);
   }
 }
 
@@ -246,6 +250,44 @@ export function createVerify(algorithm: string): Verify {
 
 type SignCallback = (err: Error | null, signature?: Buffer) => void;
 type VerifyCallback = (err: Error | null, result?: boolean) => void;
+
+async function signOneShot(
+  algorithm: string | null | undefined,
+  data: BinaryLike,
+  key: KeyInput,
+): Promise<Buffer> {
+  if (key === null || key === undefined) {
+    throw new Error('Private key is required');
+  }
+  const handle = NitroModules.createHybridObject<SignHandleSpec>('SignHandle');
+  const signature = await handle.signOneShot(
+    algorithm ?? '',
+    toAB(data),
+    ...nativeKeyArgs(key, false),
+  );
+  return Buffer.from(signature);
+}
+
+async function verifyOneShot(
+  algorithm: string | null | undefined,
+  data: BinaryLike,
+  key: KeyInput,
+  signature: BinaryLike,
+): Promise<boolean> {
+  if (key === null || key === undefined) {
+    throw new Error('Key is required');
+  }
+  const [keyHandle, ...options] = nativeKeyArgs(key, true);
+  const handle =
+    NitroModules.createHybridObject<VerifyHandleSpec>('VerifyHandle');
+  return handle.verifyOneShot(
+    algorithm ?? '',
+    toAB(data),
+    keyHandle,
+    toAB(signature),
+    ...options,
+  );
+}
 
 export function sign(
   algorithm: string | null | undefined,
@@ -264,26 +306,20 @@ export function sign(
   key: KeyInput,
   callback?: SignCallback,
 ): Buffer | void {
-  const doSign = (): Buffer => {
-    if (key === null || key === undefined) {
-      throw new Error('Private key is required');
-    }
-    const signer = new Sign(algorithm ?? '');
-    signer.update(data);
-    return signer.sign(key);
-  };
-
   if (callback) {
-    try {
-      const signature = doSign();
-      process.nextTick(callback, null, signature);
-    } catch (err) {
-      process.nextTick(callback, err as Error);
-    }
+    signOneShot(algorithm, data, key).then(
+      signature => process.nextTick(callback, null, signature),
+      (err: Error) => process.nextTick(callback, err),
+    );
     return;
   }
 
-  return doSign();
+  if (key === null || key === undefined) {
+    throw new Error('Private key is required');
+  }
+  const signer = new Sign(algorithm ?? '');
+  signer.update(data);
+  return signer.sign(key);
 }
 
 export function verify(
@@ -306,24 +342,18 @@ export function verify(
   signature: BinaryLike,
   callback?: VerifyCallback,
 ): boolean | void {
-  const doVerify = (): boolean => {
-    if (key === null || key === undefined) {
-      throw new Error('Key is required');
-    }
-    const verifier = new Verify(algorithm ?? '');
-    verifier.update(data);
-    return verifier.verify(key, signature);
-  };
-
   if (callback) {
-    try {
-      const result = doVerify();
-      process.nextTick(callback, null, result);
-    } catch (err) {
-      process.nextTick(callback, err as Error);
-    }
+    verifyOneShot(algorithm, data, key, signature).then(
+      result => process.nextTick(callback, null, result),
+      (err: Error) => process.nextTick(callback, err),
+    );
     return;
   }
 
-  return doVerify();
+  if (key === null || key === undefined) {
+    throw new Error('Key is required');
+  }
+  const verifier = new Verify(algorithm ?? '');
+  verifier.update(data);
+  return verifier.verify(key, signature);
 }

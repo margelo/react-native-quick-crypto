@@ -148,7 +148,6 @@ void HybridKeyObjectHandle::loadHybridMethods() {
   });
 }
 
-// All current operations on a key handle run synchronously on the JS thread.
 // EVP contexts and KeyObjectData copies retain their own references; dropping
 // this handle's reference must not invalidate those independent owners.
 void HybridKeyObjectHandle::dispose() {
