@@ -33,7 +33,7 @@ function createUtils(): UtilsWithStringConverter {
 const utils = createUtils();
 
 const isHermes =
-  (global as { HermesInternal?: unknown }).HermesInternal != null;
+  (globalThis as { HermesInternal?: unknown }).HermesInternal != null;
 
 const baseNativeEncodings = [
   'hex',
