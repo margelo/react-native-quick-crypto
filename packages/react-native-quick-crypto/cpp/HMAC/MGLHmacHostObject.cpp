@@ -10,6 +10,7 @@
 #endif
 
 #include <jsi/jsi.h>
+#include <openssl/crypto.h>
 #include <openssl/hmac.h>
 
 #include <memory>
@@ -73,14 +74,16 @@ MGLHmacHostObject::MGLHmacHostObject(
   this->fields.push_back(HOST_LAMBDA("digest", {
     auto size = HMAC_size(this->context);
 
-    unsigned char *OUT md = new unsigned char[size];
-    unsigned int OUT length;
+    // The digest can be secret (e.g. BIP32/SLIP-10 key derivation), so keep
+    // it in an owned buffer and wipe it once it is copied into the JS array.
+    std::vector<unsigned char> md(size);
+    unsigned int OUT length = 0;
 
-    HMAC_Final(this->context, md, &length);
+    HMAC_Final(this->context, md.data(), &length);
 
     MGLTypedArray<MGLTypedArrayKind::Uint8Array> MGLtypedArray(runtime, length);
-    std::vector<unsigned char> vec(md, md + length);
-    MGLtypedArray.update(runtime, vec);
+    MGLtypedArray.updateUnsafe(runtime, md.data(), length);
+    OPENSSL_cleanse(md.data(), md.size());
 
     return MGLtypedArray;
   }));
