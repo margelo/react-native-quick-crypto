@@ -7,5 +7,5 @@
       "react/*": ["./node_modules/@types/react/*"]
     }
   },
-  "include": ["src"]
+  "include": ["src", "aliasPlugin.ts"]
 }

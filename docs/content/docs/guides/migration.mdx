@@ -33,7 +33,7 @@ npm uninstall react-native-crypto rn-nodeify react-native-randombytes
 ### Install RNQC
 
 ```bash
-npm install react-native-quick-crypto@next react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101 react-native-quick-base64@3.0.3
+npm install react-native-quick-crypto@next react-native-nitro-modules@1.0.0-nightly.141.gd8c0fd3b1c0d react-native-quick-base64@3.0.3
 npx react-native spm add --deintegrate
 ```
 </Step>
@@ -100,7 +100,7 @@ RNQC 2.0 is in alpha and publishes under the npm tag `next`. The `crypto.*` and 
 ### Meet the new requirements
 
 *   React Native 0.88 or newer (New Architecture).
-*   Nitro Modules v1. Install `react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101` exactly; RNQC's peer dependency is pinned to it.
+*   Nitro Modules v1. Install `react-native-nitro-modules@1.0.0-nightly.141.gd8c0fd3b1c0d` exactly; RNQC's peer dependency is pinned to it.
 *   `react-native-quick-base64` 3.0.3 or newer.
 *   Xcode 27 (Swift 6.4 toolchain) on iOS. The iOS deployment target is 16 or newer (16.4 when you use the Expo config plugin).
 </Step>
@@ -109,7 +109,7 @@ RNQC 2.0 is in alpha and publishes under the npm tag `next`. The `crypto.*` and 
 ### Update dependencies
 
 ```bash
-bun add react-native-quick-crypto@next react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101 react-native-quick-base64@3.0.3
+bun add react-native-quick-crypto@next react-native-nitro-modules@1.0.0-nightly.141.gd8c0fd3b1c0d react-native-quick-base64@3.0.3
 ```
 
 Other libraries in your app that use Nitro Modules 0.x must also move to Nitro Modules v1. Nitro Modules 0.x and v1 do not interoperate, so an app cannot run both.
