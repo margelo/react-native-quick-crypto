@@ -226,27 +226,13 @@ export class Sign {
       throw new Error('Private key is required');
     }
 
-    const [keyHandle, padding, saltLength, dsaEncoding] = nativeKeyArgs(
-      privateKey,
-      false,
-    );
-    const signature = this.handle.sign(
-      keyHandle,
-      padding,
-      saltLength,
-      dsaEncoding,
-    );
+    const signature = this.handle.sign(...nativeKeyArgs(privateKey, false));
 
     const buf = Buffer.from(signature);
     if (outputEncoding) {
       return buf.toString(outputEncoding);
     }
     return buf;
-  }
-
-  /** @internal one-shot `crypto.sign`; unlike `sign`, honours `options.context` */
-  signWithContext(privateKey: KeyInput): Buffer {
-    return Buffer.from(this.handle.sign(...nativeKeyArgs(privateKey, false)));
   }
 }
 
@@ -274,34 +260,16 @@ export class Verify {
       throw new Error('Public key is required');
     }
 
-    const [keyHandle, padding, saltLength, dsaEncoding] = nativeKeyArgs(
-      publicKey,
-      true,
-    );
-
-    return this.handle.verify(
-      keyHandle,
-      this.signatureToArrayBuffer(signature, signatureEncoding),
-      padding,
-      saltLength,
-      dsaEncoding,
-    );
-  }
-
-  /** @internal one-shot `crypto.verify`; unlike `verify`, honours `options.context` */
-  verifyWithContext(publicKey: KeyInput, signature: BinaryLike): boolean {
     const [keyHandle, ...options] = nativeKeyArgs(publicKey, true);
-    return this.handle.verify(keyHandle, toAB(signature), ...options);
-  }
 
-  private signatureToArrayBuffer(
-    signature: BinaryLike,
-    signatureEncoding?: BufferEncoding,
-  ): ArrayBuffer {
+    let sigBuffer: ArrayBuffer;
     if (signatureEncoding && typeof signature === 'string') {
-      return toAB(Buffer.from(signature, signatureEncoding));
+      sigBuffer = toAB(Buffer.from(signature, signatureEncoding));
+    } else {
+      sigBuffer = toAB(signature);
     }
-    return toAB(signature);
+
+    return this.handle.verify(keyHandle, sigBuffer, ...options);
   }
 }
 
@@ -384,7 +352,7 @@ export function sign(
   }
   const signer = new Sign(algorithm ?? '');
   signer.update(data);
-  return signer.signWithContext(key);
+  return signer.sign(key);
 }
 
 export function verify(
@@ -420,5 +388,5 @@ export function verify(
   }
   const verifier = new Verify(algorithm ?? '');
   verifier.update(data);
-  return verifier.verifyWithContext(key, signature);
+  return verifier.verify(key, signature);
 }

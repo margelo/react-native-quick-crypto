@@ -44,9 +44,6 @@ constexpr size_t kMaxSignatureContextLength = 255;
 // Initializes a sign/verify context, passing a non-empty context string to OpenSSL as Node.js does.
 // An empty context is equivalent to none. Only the one-shot key types support a context.
 inline void initDigestSignVerify(EVP_MD_CTX* ctx, EVP_PKEY* pkey, bool isSign, bool oneShot, const std::vector<uint8_t>& context) {
-  if (context.size() > kMaxSignatureContextLength) {
-    throw std::runtime_error("context string must be at most 255 bytes");
-  }
   const char* failure = isSign ? "Failed to initialize one-shot signing" : "Failed to initialize one-shot verification";
   EVP_PKEY_CTX* pkey_ctx_raw = nullptr;
   if (context.empty()) {

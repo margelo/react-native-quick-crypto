@@ -2964,16 +2964,15 @@ function signatureContext(algorithm: SubtleAlgorithm): Uint8Array | undefined {
   if (context.byteLength > 255) {
     throw lazyDOMException('context string must be at most 255 bytes', {
       name: 'OperationError',
-      cause: Object.assign(new RangeError('context too long'), {
-        code: 'ERR_OUT_OF_RANGE',
-      }),
+      cause: Object.assign(
+        new RangeError('context string must be at most 255 bytes'),
+        {
+          code: 'ERR_OUT_OF_RANGE',
+        },
+      ),
     });
   }
   return context.byteLength > 0 ? context : undefined;
-}
-
-function toArrayBuffer(buf: Buffer): ArrayBuffer {
-  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
 }
 
 function contextSignVerify(
@@ -2984,7 +2983,9 @@ function contextSignVerify(
 ): ArrayBuffer | boolean {
   const input = new Uint8Array(bufferLikeToArrayBuffer(data));
   if (signature === undefined) {
-    return toArrayBuffer(sign(null, input, { key: key.keyObject, context }));
+    return bufferLikeToArrayBuffer(
+      sign(null, input, { key: key.keyObject, context }),
+    );
   }
   return verify(
     null,

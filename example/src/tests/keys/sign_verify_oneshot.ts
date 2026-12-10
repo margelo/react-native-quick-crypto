@@ -4,6 +4,7 @@ import {
   verify,
   generateKeyPair,
   generateKeyPairSync,
+  createSign,
   createPrivateKey,
   createPublicKey,
   constants,
@@ -744,6 +745,19 @@ test(SUITE, 'ML-DSA signatures are bound to their context', async () => {
       callbackSignature,
     ),
   ).to.equal(false);
+});
+
+test(SUITE, 'streaming Sign.sign forwards the context', () => {
+  const { privateKey, publicKey } = generateKeyPairSync('ml-dsa-44');
+  const context = Buffer.from('context a');
+  const signature = createSign('')
+    .update(testDataBuffer)
+    .sign({ key: privateKey, context });
+
+  expect(
+    verify(null, testDataBuffer, { key: publicKey, context }, signature),
+  ).to.equal(true);
+  expect(verify(null, testDataBuffer, publicKey, signature)).to.equal(false);
 });
 
 test(SUITE, 'an empty context is the same as no context', () => {

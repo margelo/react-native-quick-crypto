@@ -1620,19 +1620,42 @@ test(SUITE, 'Ed25519 ignores a WebCrypto context', async () => {
   ).to.equal(true);
 });
 
-test(SUITE, 'Ed448 context over 255 bytes is rejected', async () => {
-  const { privateKey } = await importEd448Vector();
-  let name = '';
+interface ContextRangeCause {
+  code?: unknown;
+  message?: unknown;
+}
+
+function expectContextTooLong(error: unknown): void {
+  expect(error).to.be.instanceOf(Error);
+  const failure = error as Error & { cause?: ContextRangeCause };
+  expect(failure.name).to.equal('OperationError');
+  expect(failure.cause?.code).to.equal('ERR_OUT_OF_RANGE');
+  expect(failure.cause?.message).to.equal(
+    'context string must be at most 255 bytes',
+  );
+}
+
+async function rejection(run: () => Promise<unknown>): Promise<unknown> {
   try {
-    await subtle.sign(
-      { name: 'Ed448', context: new Uint8Array(256) },
-      privateKey,
-      testData,
-    );
+    await run();
   } catch (e) {
-    name = (e as Error).name;
+    return e;
   }
-  expect(name).to.equal('OperationError');
+  return undefined;
+}
+
+test(SUITE, 'Ed448 context over 255 bytes is rejected', async () => {
+  const { privateKey, publicKey } = await importEd448Vector();
+  const tooLong = { name: 'Ed448' as const, context: new Uint8Array(256) };
+  const signature = await subtle.sign({ name: 'Ed448' }, privateKey, testData);
+  expectContextTooLong(
+    await rejection(() => subtle.sign(tooLong, privateKey, testData)),
+  );
+  expectContextTooLong(
+    await rejection(() =>
+      subtle.verify(tooLong, publicKey, signature, testData),
+    ),
+  );
 });
 
 test(
@@ -1718,15 +1741,43 @@ test(SUITE, 'ML-DSA-44 context over 255 bytes is rejected', async () => {
     'sign',
     'verify',
   ]);
-  let name = '';
-  try {
-    await subtle.sign(
-      { name: 'ML-DSA-44', context: new Uint8Array(256) },
-      keyPair.privateKey,
+  const tooLong = { name: 'ML-DSA-44' as const, context: new Uint8Array(256) };
+  const signature = await subtle.sign(
+    { name: 'ML-DSA-44' },
+    keyPair.privateKey,
+    testData,
+  );
+  expectContextTooLong(
+    await rejection(() => subtle.sign(tooLong, keyPair.privateKey, testData)),
+  );
+  expectContextTooLong(
+    await rejection(() =>
+      subtle.verify(tooLong, keyPair.publicKey, signature, testData),
+    ),
+  );
+});
+
+test(SUITE, 'SLH-DSA-SHA2-128f context sign/verify', async () => {
+  const name = 'SLH-DSA-SHA2-128f' as const;
+  const keyPair = await generateKeyPairChecked({ name }, true, [
+    'sign',
+    'verify',
+  ]);
+  const ctxA = { name, context: encoder.encode('A') };
+  const signature = await subtle.sign(ctxA, keyPair.privateKey, testData);
+
+  expect(
+    await subtle.verify(ctxA, keyPair.publicKey, signature, testData),
+  ).to.equal(true);
+  expect(
+    await subtle.verify(
+      { name, context: encoder.encode('B') },
+      keyPair.publicKey,
+      signature,
       testData,
-    );
-  } catch (e) {
-    name = (e as Error).name;
-  }
-  expect(name).to.equal('OperationError');
+    ),
+  ).to.equal(false);
+  expect(
+    await subtle.verify({ name }, keyPair.publicKey, signature, testData),
+  ).to.equal(false);
 });
