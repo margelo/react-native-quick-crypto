@@ -21,6 +21,7 @@ namespace margelo::nitro::crypto { class HybridKeyObjectHandleSpec; }
 #include <memory>
 #include "HybridKeyObjectHandleSpec.hpp"
 #include <optional>
+#include <NitroModules/Promise.hpp>
 
 namespace margelo::nitro::crypto {
 
@@ -56,6 +57,7 @@ namespace margelo::nitro::crypto {
       virtual void init(const std::string& algorithm) = 0;
       virtual void update(const std::shared_ptr<ArrayBuffer>& data) = 0;
       virtual bool verify(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const std::shared_ptr<ArrayBuffer>& signature, std::optional<double> padding, std::optional<double> saltLength, std::optional<double> dsaEncoding) = 0;
+      virtual std::shared_ptr<Promise<bool>> verifyOneShot(const std::string& algorithm, const std::shared_ptr<ArrayBuffer>& data, const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const std::shared_ptr<ArrayBuffer>& signature, std::optional<double> padding, std::optional<double> saltLength, std::optional<double> dsaEncoding) = 0;
 
     protected:
       // Hybrid Setup

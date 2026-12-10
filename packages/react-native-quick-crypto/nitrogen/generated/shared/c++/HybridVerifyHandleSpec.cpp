@@ -17,6 +17,7 @@ namespace margelo::nitro::crypto {
       prototype.registerHybridMethod("init", &HybridVerifyHandleSpec::init);
       prototype.registerHybridMethod("update", &HybridVerifyHandleSpec::update);
       prototype.registerHybridMethod("verify", &HybridVerifyHandleSpec::verify);
+      prototype.registerHybridMethod("verifyOneShot", &HybridVerifyHandleSpec::verifyOneShot);
     });
   }
 

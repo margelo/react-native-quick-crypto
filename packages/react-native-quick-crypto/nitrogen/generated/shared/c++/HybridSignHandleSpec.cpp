@@ -17,6 +17,7 @@ namespace margelo::nitro::crypto {
       prototype.registerHybridMethod("init", &HybridSignHandleSpec::init);
       prototype.registerHybridMethod("update", &HybridSignHandleSpec::update);
       prototype.registerHybridMethod("sign", &HybridSignHandleSpec::sign);
+      prototype.registerHybridMethod("signOneShot", &HybridSignHandleSpec::signOneShot);
     });
   }
 
