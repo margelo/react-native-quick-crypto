@@ -50,7 +50,7 @@
     "eslint-plugin-react-native": "5.0.0",
     "husky": "9.1.7",
     "lint-staged": "16.1.6",
-    "nitrogen": "1.0.0-alpha.nightly.138.g43e09c161101",
+    "nitrogen": "1.0.0-nightly.141.gd8c0fd3b1c0d",
     "prettier": "3.5.3",
     "release-it": "20.0.1",
     "typescript": "5.8.3",
@@ -113,11 +113,10 @@
   },
   "patchedDependencies": {
     "react-native-screens@4.30.1": "patches/react-native-screens@4.30.1.patch",
-    "react-native-vector-icons@10.3.0": "patches/react-native-vector-icons@10.3.0.patch",
-    "nitro-ui-bundler@0.1.0": "patches/nitro-ui-bundler@0.1.0.patch"
+    "react-native-vector-icons@10.3.0": "patches/react-native-vector-icons@10.3.0.patch"
   },
   "overrides": {
-    "nitro-core": "1.0.0-alpha.nightly.138.g43e09c161101",
-    "nitrogen": "1.0.0-alpha.nightly.138.g43e09c161101"
+    "nitro-core": "1.0.0-nightly.141.gd8c0fd3b1c0d",
+    "nitrogen": "1.0.0-nightly.141.gd8c0fd3b1c0d"
   }
 }
