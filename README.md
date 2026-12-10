@@ -57,10 +57,10 @@ There is a benchmark suite in the Example app in this repo that has benchmarks o
 </h3>
 
 ```sh
-bun add react-native-quick-crypto@next react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101 react-native-quick-base64@3.0.3
+bun add react-native-quick-crypto@next react-native-nitro-modules@1.0.0-nightly.141.gd8c0fd3b1c0d react-native-quick-base64@3.0.3
 ```
 
-RNQC 2.0 runs on Nitro Modules v1 and needs React Native 0.88 or newer. Install `react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101` exactly: RNQC's generated bindings are tied to that Nitro Modules v1 build, and the peer dependency is pinned to it. To stay on RNQC 1.x, install `react-native-quick-crypto` without a tag.
+RNQC 2.0 runs on Nitro Modules v1 and needs React Native 0.88 or newer. Install `react-native-nitro-modules@1.0.0-nightly.141.gd8c0fd3b1c0d` exactly: RNQC's generated bindings are tied to that Nitro Modules v1 build, and the peer dependency is pinned to it. To stay on RNQC 1.x, install `react-native-quick-crypto` without a tag.
 
 On iOS, RNQC 2.0 builds through Swift Package Manager only (Xcode 27); CocoaPods builds are not supported. If your app still uses CocoaPods, convert it once:
 
@@ -83,7 +83,7 @@ If your app is already on Swift Package Manager, run `npx react-native spm updat
 Requires Expo SDK 58 or newer. Expo Go cannot be used because RNQC is a native module; use a development build.
 
 ```sh
-bun add react-native-quick-crypto@next react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101 react-native-quick-base64@3.0.3
+bun add react-native-quick-crypto@next react-native-nitro-modules@1.0.0-nightly.141.gd8c0fd3b1c0d react-native-quick-base64@3.0.3
 ```
 
 Add the config plugin and Expo's Swift Package Manager preview flag to `app.json`:

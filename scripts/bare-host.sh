@@ -36,8 +36,8 @@
 
 set -euo pipefail
 
-# Must move with the Nitro Modules peer pin (1.0.0-alpha.nightly.138.g43e09c161101).
-NITRO_SHA=43e09c161101c115720a1467a24e2d778131bfb8
+# Must move with the Nitro Modules peer pin (1.0.0-nightly.141.gd8c0fd3b1c0d).
+NITRO_SHA=d8c0fd3b1c0db5dfe79db48a1205770090b6e9e5
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 pkg="$repo_root/packages/react-native-quick-crypto"
