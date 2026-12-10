@@ -2,6 +2,7 @@
   "name": "QuickCryptoNitro",
   "alias": {
     "react-native-quick-crypto": "../packages/react-native-quick-crypto/src/index.ts",
-    "crypto": "../packages/react-native-quick-crypto/src/index.ts"
+    "crypto": "../packages/react-native-quick-crypto/src/index.ts",
+    "stream": "readable-stream"
   }
 }

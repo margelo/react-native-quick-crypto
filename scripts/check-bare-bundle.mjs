@@ -43,7 +43,6 @@ const tmp = mkdtempSync(join(tmpdir(), 'rnqc-bare-bundle-'));
 const external = [
   'nitro-core',
   'react-native-nitro-modules',
-  'react-native-quick-base64',
   'react-native',
 ];
 
