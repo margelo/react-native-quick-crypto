@@ -363,8 +363,8 @@ for (const v of SLH_DSA_VARIANTS) {
     generateKey: null,
     exportKey: null,
     importKey: null,
-    sign: null,
-    verify: null,
+    sign: 'ContextParams',
+    verify: 'ContextParams',
   };
 }
 

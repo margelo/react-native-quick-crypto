@@ -152,7 +152,7 @@ static std::shared_ptr<ArrayBuffer> signData(EVP_PKEY* pkey, const EVP_MD* md, E
     // mirrors ncrypto's EVPMDCtxPointer::signInit (Node.js deps/ncrypto/ncrypto.cc
     // and ~/dev/ncrypto/src/ncrypto.cpp), which works for RSA, ECDSA, Ed25519,
     // Ed448 and ML-DSA without any algorithm-name pre-creation.
-    initDigestSignVerify(sign_ctx.get(), pkey, true, is_one_shot, context);
+    initDigestSignVerify(sign_ctx.get(), pkey, true, context);
 
     // Get the accumulated data from the digest context
     // For Ed25519/Ed448, we need to pass the original data, not a digest

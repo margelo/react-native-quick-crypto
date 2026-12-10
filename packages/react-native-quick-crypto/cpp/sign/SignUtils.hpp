@@ -10,6 +10,7 @@
 #include <openssl/evp.h>
 #include <openssl/params.h>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "../utils/QuickCryptoUtils.hpp"
@@ -41,9 +42,22 @@ inline std::vector<uint8_t> contextBytes(const std::optional<std::shared_ptr<Arr
 
 constexpr size_t kMaxSignatureContextLength = 255;
 
+// Matched by name: provider-only keys such as ML-DSA do not report their legacy NID through EVP_PKEY_id.
+inline bool supportsContextString(EVP_PKEY* pkey) {
+  if (EVP_PKEY_is_a(pkey, "ED25519") || EVP_PKEY_is_a(pkey, "ED448")) {
+    return true;
+  }
+  const char* name = EVP_PKEY_get0_type_name(pkey);
+  if (name == nullptr) {
+    return false;
+  }
+  std::string_view type(name);
+  return type.starts_with("ML-DSA-") || type.starts_with("SLH-DSA-");
+}
+
 // Initializes a sign/verify context, passing a non-empty context string to OpenSSL as Node.js does.
-// An empty context is equivalent to none. Only the one-shot key types support a context.
-inline void initDigestSignVerify(EVP_MD_CTX* ctx, EVP_PKEY* pkey, bool isSign, bool oneShot, const std::vector<uint8_t>& context) {
+// An empty context is equivalent to none.
+inline void initDigestSignVerify(EVP_MD_CTX* ctx, EVP_PKEY* pkey, bool isSign, const std::vector<uint8_t>& context) {
   const char* failure = isSign ? "Failed to initialize one-shot signing" : "Failed to initialize one-shot verification";
   EVP_PKEY_CTX* pkey_ctx_raw = nullptr;
   if (context.empty()) {
@@ -54,7 +68,7 @@ inline void initDigestSignVerify(EVP_MD_CTX* ctx, EVP_PKEY* pkey, bool isSign, b
     }
     return;
   }
-  if (!oneShot) {
+  if (!supportsContextString(pkey)) {
     throw std::runtime_error("Context parameter is unsupported");
   }
   OSSL_PARAM params[3];

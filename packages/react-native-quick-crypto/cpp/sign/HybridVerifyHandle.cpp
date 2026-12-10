@@ -147,7 +147,7 @@ static bool verifyData(EVP_PKEY* pkey, const EVP_MD* md, EVP_MD_CTX* md_ctx, con
     // mirrors ncrypto's EVPMDCtxPointer::verifyInit (Node.js deps/ncrypto/ncrypto.cc
     // and ~/dev/ncrypto/src/ncrypto.cpp), which works for RSA, ECDSA, Ed25519,
     // Ed448 and ML-DSA without any algorithm-name pre-creation.
-    initDigestSignVerify(verify_ctx.get(), pkey, false, isOneShotVariant(pkey), context);
+    initDigestSignVerify(verify_ctx.get(), pkey, false, context);
 
     int result = EVP_DigestVerify(verify_ctx.get(), sig_data, sig_len, data_buffer.data(), data_buffer.size());
     return result == 1;

@@ -1,3 +1,5 @@
+import { Buffer } from 'react-native-quick-crypto';
+
 // Signature-context vectors: RFC 8032 section 7 (Ed25519ctx, Ed448) and the Node.js ML-DSA-44
 // fixture (test/fixtures/crypto/ml-dsa.js, 32-byte context).
 export interface ContextVector {
@@ -65,6 +67,11 @@ jrCNTOp2liyKj2oEgoqKLALyWKMMqSUBrzPjd4QbvClK9H/ddSkTe1qkwF0zh2f7
 i1PwCyjkN0Tsm1FJF4H8k5Fgz8Wx3XiQoDEb+iINT0oT8sWG+Io=
 -----END PUBLIC KEY-----
 `;
+
+export const mlDsa44PublicKeySpki = Buffer.from(
+  mlDsa44PublicKeyPem.replace(/-----[A-Z ]+-----|\s/g, ''),
+  'base64',
+);
 
 export const mlDsa44Data =
   '2b7ed0bc7795694ab4acd35903fe8cd7d80f6a1c8688a6c3414409457514a1457855bbb219e30a1beea8fe869082d99fc8282f9050d024e59eaf0730ba9db70a';

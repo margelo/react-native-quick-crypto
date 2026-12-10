@@ -7,7 +7,6 @@ import {
   ab2str,
   Ed,
   randomBytes,
-  createPublicKey,
 } from 'react-native-quick-crypto';
 import type {
   CryptoKeyPair,
@@ -19,7 +18,7 @@ import {
   contextVectors,
   mlDsa44Context32Signature,
   mlDsa44Data,
-  mlDsa44PublicKeyPem,
+  mlDsa44PublicKeySpki,
 } from '../keys/signContextFixtures';
 
 const encoder = new TextEncoder();
@@ -1662,13 +1661,9 @@ test(
   SUITE,
   'ML-DSA-44 verifies the Node.js vector with a context',
   async () => {
-    const spki = createPublicKey(mlDsa44PublicKeyPem).export({
-      format: 'der',
-      type: 'spki',
-    });
     const publicKey = await subtle.importKey(
       'spki',
-      spki,
+      mlDsa44PublicKeySpki,
       { name: 'ML-DSA-44' },
       true,
       ['verify'],

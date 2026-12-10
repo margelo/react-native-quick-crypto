@@ -8,6 +8,9 @@ import {
   createPrivateKey,
   createPublicKey,
   constants,
+  subtle,
+  isCryptoKeyPair,
+  CryptoKey,
 } from 'react-native-quick-crypto';
 import { expect } from 'chai';
 import { test } from '../util';
@@ -692,6 +695,20 @@ for (const v of contextVectors) {
   });
 }
 
+// RNQC's generateKeyPairSync has no ML-DSA support; generate through WebCrypto.
+async function mlDsa44KeyPair() {
+  const pair = await subtle.generateKey({ name: 'ML-DSA-44' }, true, [
+    'sign',
+    'verify',
+  ]);
+  if (!isCryptoKeyPair(pair)) throw new Error('Expected key pair');
+  const { privateKey, publicKey } = pair;
+  if (!(privateKey instanceof CryptoKey && publicKey instanceof CryptoKey)) {
+    throw new Error('Expected CryptoKeys');
+  }
+  return { privateKey: privateKey.keyObject, publicKey: publicKey.keyObject };
+}
+
 test(SUITE, 'ML-DSA-44 verifies the Node.js vector with a context', () => {
   const publicKey = createPublicKey(mlDsa44PublicKeyPem);
   const data = Buffer.from(mlDsa44Data, 'hex');
@@ -712,7 +729,7 @@ test(SUITE, 'ML-DSA-44 verifies the Node.js vector with a context', () => {
 });
 
 test(SUITE, 'ML-DSA signatures are bound to their context', async () => {
-  const { privateKey, publicKey } = generateKeyPairSync('ml-dsa-44');
+  const { privateKey, publicKey } = await mlDsa44KeyPair();
   const a = Buffer.from('context a');
   const b = Buffer.from('context b');
   const signature = sign(null, testDataBuffer, { key: privateKey, context: a });
@@ -747,8 +764,8 @@ test(SUITE, 'ML-DSA signatures are bound to their context', async () => {
   ).to.equal(false);
 });
 
-test(SUITE, 'streaming Sign.sign forwards the context', () => {
-  const { privateKey, publicKey } = generateKeyPairSync('ml-dsa-44');
+test(SUITE, 'streaming Sign.sign forwards the context', async () => {
+  const { privateKey, publicKey } = await mlDsa44KeyPair();
   const context = Buffer.from('context a');
   const signature = createSign('')
     .update(testDataBuffer)
@@ -760,8 +777,8 @@ test(SUITE, 'streaming Sign.sign forwards the context', () => {
   expect(verify(null, testDataBuffer, publicKey, signature)).to.equal(false);
 });
 
-test(SUITE, 'an empty context is the same as no context', () => {
-  const { privateKey, publicKey } = generateKeyPairSync('ml-dsa-44');
+test(SUITE, 'an empty context is the same as no context', async () => {
+  const { privateKey, publicKey } = await mlDsa44KeyPair();
   const empty = new Uint8Array(0);
   const signature = sign(null, testDataBuffer, {
     key: privateKey,
@@ -774,7 +791,7 @@ test(SUITE, 'an empty context is the same as no context', () => {
 });
 
 test(SUITE, 'a context longer than 255 bytes throws a RangeError', async () => {
-  const { privateKey, publicKey } = generateKeyPairSync('ml-dsa-44');
+  const { privateKey, publicKey } = await mlDsa44KeyPair();
   const tooLong = new Uint8Array(256);
   const rsa = createPrivateKey(rsaPrivateKeyPem);
   const signature = sign(null, testDataBuffer, privateKey);
@@ -809,8 +826,8 @@ test(SUITE, 'a context longer than 255 bytes throws a RangeError', async () => {
 test(
   SUITE,
   'a context that is not an ArrayBufferView throws a TypeError',
-  () => {
-    const { privateKey } = generateKeyPairSync('ml-dsa-44');
+  async () => {
+    const { privateKey } = await mlDsa44KeyPair();
     const notAView = 'context' as unknown as ArrayBufferView;
     expect(() =>
       sign(null, testDataBuffer, { key: privateKey, context: notAView }),
