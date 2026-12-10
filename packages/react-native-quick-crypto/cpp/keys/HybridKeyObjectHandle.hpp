@@ -13,6 +13,8 @@
 
 namespace margelo::nitro::crypto {
 
+enum class SlhDsaRawPrivateFormat;
+
 class HybridKeyObjectHandle : public HybridKeyObjectHandleSpec {
  public:
   HybridKeyObjectHandle();
@@ -76,6 +78,10 @@ class HybridKeyObjectHandle : public HybridKeyObjectHandleSpec {
  private:
   facebook::jsi::Value importSlhDsaRawPrivateKey(facebook::jsi::Runtime& runtime, const facebook::jsi::Value& thisArg,
                                                  const facebook::jsi::Value* args, size_t argCount);
+  facebook::jsi::Value importSlhDsaRawSeed(facebook::jsi::Runtime& runtime, const facebook::jsi::Value& thisArg,
+                                           const facebook::jsi::Value* args, size_t argCount);
+  facebook::jsi::Value importSlhDsaRawPrivate(facebook::jsi::Runtime& runtime, const facebook::jsi::Value* args, size_t argCount,
+                                              SlhDsaRawPrivateFormat format);
   KeyObjectData data_;
 
   bool initRawKey(KeyType keyType, std::shared_ptr<ArrayBuffer> keyData);
