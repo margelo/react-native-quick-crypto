@@ -8,16 +8,23 @@
 #include <stdexcept>
 #include <string_view>
 
+using margelo::nitro::crypto::SlhDsaRawPrivateFormat;
 using margelo::nitro::crypto::SlhDsaRawPrivateKeyBusy;
 using margelo::nitro::crypto::SlhDsaRawPrivateKeyValidation;
 
 static void expectBusy(const std::array<uint8_t, 64>& raw) {
   try {
-    SlhDsaRawPrivateKeyValidation second("SLH-DSA-SHAKE-128s", raw.data(), raw.size());
+    SlhDsaRawPrivateKeyValidation second("SLH-DSA-SHAKE-128s", SlhDsaRawPrivateFormat::rawPrivate, raw.data(), raw.size());
   } catch (const SlhDsaRawPrivateKeyBusy& error) {
-    if (std::string_view(error.what()) == "SLH-DSA raw private key import busy")
-      return;
-    throw;
+    if (std::string_view(error.what()) != "SLH-DSA raw private key import busy")
+      throw;
+    try {
+      SlhDsaRawPrivateKeyValidation seed("SLH-DSA-SHAKE-128s", SlhDsaRawPrivateFormat::rawSeed, raw.data(), raw.size() / 4 * 3);
+    } catch (const SlhDsaRawPrivateKeyBusy& seedError) {
+      if (std::string_view(seedError.what()) == "SLH-DSA raw seed import busy")
+        return;
+      throw;
+    }
   }
   throw std::runtime_error("Overlapping admission did not reject as busy");
 }
@@ -25,10 +32,10 @@ static void expectBusy(const std::array<uint8_t, 64>& raw) {
 int main() {
   const std::array<uint8_t, 64> raw{};
   {
-    SlhDsaRawPrivateKeyValidation first("SLH-DSA-SHAKE-128s", raw.data(), raw.size());
+    SlhDsaRawPrivateKeyValidation first("SLH-DSA-SHAKE-128s", SlhDsaRawPrivateFormat::rawPrivate, raw.data(), raw.size());
     expectBusy(raw);
     try {
-      SlhDsaRawPrivateKeyValidation invalid("unsupported", raw.data(), raw.size());
+      SlhDsaRawPrivateKeyValidation invalid("unsupported", SlhDsaRawPrivateFormat::rawPrivate, raw.data(), raw.size());
       throw std::logic_error("Invalid variant was admitted");
     } catch (const std::runtime_error& error) {
       if (std::string_view(error.what()) != "SLH-DSA raw private key validation failed")
@@ -38,8 +45,8 @@ int main() {
     expectBusy(raw);
   }
   {
-    SlhDsaRawPrivateKeyValidation readmitted("SLH-DSA-SHAKE-128s", raw.data(), raw.size());
+    SlhDsaRawPrivateKeyValidation readmitted("SLH-DSA-SHAKE-128s", SlhDsaRawPrivateFormat::rawSeed, raw.data(), raw.size() / 4 * 3);
     expectBusy(raw);
   }
-  SlhDsaRawPrivateKeyValidation readmittedAgain("SLH-DSA-SHAKE-128s", raw.data(), raw.size());
+  SlhDsaRawPrivateKeyValidation readmittedAgain("SLH-DSA-SHAKE-128s", SlhDsaRawPrivateFormat::rawPrivate, raw.data(), raw.size());
 }

@@ -19,7 +19,7 @@ const error = 'SLH-DSA raw private key validation failed';
 // First test in each NIST ACVP keyGen FIPS 205 group, commit 975de31eb83d87039ec88934fdc47d8c312b892d.
 // https://github.com/usnistgov/ACVP-Server/blob/975de31eb83d87039ec88934fdc47d8c312b892d/gen-val/json-files/SLH-DSA-keyGen-FIPS205/internalProjection.json
 // Source SHA-256 d7c53a1b6450087047b57aae83a5a51a0ac89ecdb23ebe071e83fbb69ae9d920.
-const vectors = [
+export const vectors = [
   {
     variant: 'SLH-DSA-SHA2-128s',
     testCase: 1,
@@ -132,7 +132,18 @@ function importKey(raw: ArrayBuffer, variant: string = reference.variant) {
 }
 
 // Keep process-wide admission tests sequential even with the concurrent runner.
-test(SUITE, 'imports validated handles with bounded admission', async () => {
+let importQueue: Promise<void> = Promise.resolve();
+export function oneImportAtATime(
+  run: () => Promise<void>,
+): () => Promise<void> {
+  return () => {
+    const result = importQueue.then(run);
+    importQueue = result.catch(() => undefined);
+    return result;
+  };
+}
+
+async function importsValidatedHandles(): Promise<void> {
   for (const vector of vectors) {
     const raw = fixture(vector.privateKey);
     const pending = importKey(raw, vector.variant);
@@ -262,4 +273,10 @@ test(SUITE, 'imports validated handles with bounded admission', async () => {
   } finally {
     factory.dispose();
   }
-});
+}
+
+test(
+  SUITE,
+  'imports validated handles with bounded admission',
+  oneImportAtATime(importsValidatedHandles),
+);
