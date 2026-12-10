@@ -23,12 +23,12 @@ class HybridVerifyHandle : public HybridVerifyHandleSpec {
   void init(const std::string& algorithm) override;
   void update(const ArrayBuffer& data) override;
   bool verify(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const ArrayBuffer& signature,
-              const std::optional<double>& padding, const std::optional<double>& saltLength,
-              const std::optional<double>& dsaEncoding) override;
+              const std::optional<double>& padding, const std::optional<double>& saltLength, const std::optional<double>& dsaEncoding,
+              const std::optional<ArrayBuffer>& context) override;
   Promise<bool> verifyOneShot(const std::string& algorithm, const ArrayBuffer& data,
                               const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const ArrayBuffer& signature,
                               const std::optional<double>& padding, const std::optional<double>& saltLength,
-                              const std::optional<double>& dsaEncoding) override;
+                              const std::optional<double>& dsaEncoding, const std::optional<ArrayBuffer>& context) override;
 
  private:
   EVP_MD_CTX* md_ctx = nullptr;

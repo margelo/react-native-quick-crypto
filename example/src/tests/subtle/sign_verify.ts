@@ -14,6 +14,12 @@ import type {
 } from 'react-native-quick-crypto';
 import { test } from '../util';
 import { expect } from 'chai';
+import {
+  contextVectors,
+  mlDsa44Context32Signature,
+  mlDsa44Data,
+  mlDsa44PublicKeySpki,
+} from '../keys/signContextFixtures';
 
 const encoder = new TextEncoder();
 
@@ -1531,3 +1537,242 @@ test(
     expect(ab2str(sig1, 'hex')).to.not.equal(ab2str(sig2, 'hex'));
   },
 );
+
+// --- Signature context (#1123) ---
+
+const ED448_PKCS8_PREFIX = '3047020100300506032b6571043b0439';
+const ED448_SPKI_PREFIX = '3043300506032b6571033a00';
+const ed448Vector = contextVectors.find(v => v.algorithm === 'Ed448')!;
+
+async function importEd448Vector(): Promise<WebCryptoKeyPair> {
+  const privateKey = await subtle.importKey(
+    'pkcs8',
+    Buffer.from(ED448_PKCS8_PREFIX + ed448Vector.secretKey, 'hex'),
+    { name: 'Ed448' },
+    true,
+    ['sign'],
+  );
+  const publicKey = await subtle.importKey(
+    'spki',
+    Buffer.from(ED448_SPKI_PREFIX + ed448Vector.publicKey, 'hex'),
+    { name: 'Ed448' },
+    true,
+    ['verify'],
+  );
+  return { privateKey, publicKey };
+}
+
+test(SUITE, 'Ed448 RFC 8032 vector with context', async () => {
+  const { privateKey, publicKey } = await importEd448Vector();
+  const message = Buffer.from(ed448Vector.message, 'hex');
+  const context = Buffer.from(ed448Vector.context, 'hex');
+  const algorithm = { name: 'Ed448', context } as const;
+
+  const signature = await subtle.sign(algorithm, privateKey, message);
+  expect(ab2str(signature, 'hex')).to.equal(ed448Vector.signature);
+  expect(
+    await subtle.verify(algorithm, publicKey, signature, message),
+  ).to.equal(true);
+  expect(
+    await subtle.verify(
+      { name: 'Ed448', context: Buffer.from('bar') },
+      publicKey,
+      signature,
+      message,
+    ),
+  ).to.equal(false);
+  expect(
+    await subtle.verify({ name: 'Ed448' }, publicKey, signature, message),
+  ).to.equal(false);
+});
+
+test(SUITE, 'Ed448 empty context equals no context', async () => {
+  const { privateKey, publicKey } = await importEd448Vector();
+  const message = Buffer.from(ed448Vector.message, 'hex');
+  const signature = await subtle.sign(
+    { name: 'Ed448', context: new ArrayBuffer(0) },
+    privateKey,
+    message,
+  );
+  expect(
+    await subtle.verify({ name: 'Ed448' }, publicKey, signature, message),
+  ).to.equal(true);
+});
+
+test(SUITE, 'Ed25519 ignores a WebCrypto context', async () => {
+  const keyPair = await generateKeyPairChecked({ name: 'Ed25519' }, true, [
+    'sign',
+    'verify',
+  ]);
+  const signature = await subtle.sign(
+    { name: 'Ed25519' },
+    keyPair.privateKey,
+    testData,
+  );
+  expect(
+    await subtle.verify(
+      { name: 'Ed25519', context: encoder.encode('ctx') },
+      keyPair.publicKey,
+      signature,
+      testData,
+    ),
+  ).to.equal(true);
+});
+
+interface ContextRangeCause {
+  code?: unknown;
+  message?: unknown;
+}
+
+function expectContextTooLong(error: unknown): void {
+  expect(error).to.be.instanceOf(Error);
+  const failure = error as Error & { cause?: ContextRangeCause };
+  expect(failure.name).to.equal('OperationError');
+  expect(failure.cause?.code).to.equal('ERR_OUT_OF_RANGE');
+  expect(failure.cause?.message).to.equal(
+    'context string must be at most 255 bytes',
+  );
+}
+
+async function rejection(run: () => Promise<unknown>): Promise<unknown> {
+  try {
+    await run();
+  } catch (e) {
+    return e;
+  }
+  return undefined;
+}
+
+test(SUITE, 'Ed448 context over 255 bytes is rejected', async () => {
+  const { privateKey, publicKey } = await importEd448Vector();
+  const tooLong = { name: 'Ed448' as const, context: new Uint8Array(256) };
+  const signature = await subtle.sign({ name: 'Ed448' }, privateKey, testData);
+  expectContextTooLong(
+    await rejection(() => subtle.sign(tooLong, privateKey, testData)),
+  );
+  expectContextTooLong(
+    await rejection(() =>
+      subtle.verify(tooLong, publicKey, signature, testData),
+    ),
+  );
+});
+
+test(
+  SUITE,
+  'ML-DSA-44 verifies the Node.js vector with a context',
+  async () => {
+    const publicKey = await subtle.importKey(
+      'spki',
+      mlDsa44PublicKeySpki,
+      { name: 'ML-DSA-44' },
+      true,
+      ['verify'],
+    );
+    const data = Buffer.from(mlDsa44Data, 'hex');
+    const signature = Buffer.from(mlDsa44Context32Signature, 'hex');
+    expect(
+      await subtle.verify(
+        { name: 'ML-DSA-44', context: new Uint8Array(32) },
+        publicKey,
+        signature,
+        data,
+      ),
+    ).to.equal(true);
+    expect(
+      await subtle.verify({ name: 'ML-DSA-44' }, publicKey, signature, data),
+    ).to.equal(false);
+  },
+);
+
+for (const variant of MLDSA_VARIANTS) {
+  test(SUITE, `${variant} context sign/verify`, async () => {
+    const keyPair = await generateKeyPairChecked({ name: variant }, true, [
+      'sign',
+      'verify',
+    ]);
+    const ctxA = { name: variant, context: encoder.encode('A') };
+    const ctxB = { name: variant, context: encoder.encode('B') };
+    const signature = await subtle.sign(ctxA, keyPair.privateKey, testData);
+
+    expect(
+      await subtle.verify(ctxA, keyPair.publicKey, signature, testData),
+    ).to.equal(true);
+    expect(
+      await subtle.verify(ctxB, keyPair.publicKey, signature, testData),
+    ).to.equal(false);
+    expect(
+      await subtle.verify(
+        { name: variant },
+        keyPair.publicKey,
+        signature,
+        testData,
+      ),
+    ).to.equal(false);
+  });
+
+  test(SUITE, `${variant} empty context equals no context`, async () => {
+    const keyPair = await generateKeyPairChecked({ name: variant }, true, [
+      'sign',
+      'verify',
+    ]);
+    const signature = await subtle.sign(
+      { name: variant, context: new Uint8Array(0) },
+      keyPair.privateKey,
+      testData,
+    );
+    expect(
+      await subtle.verify(
+        { name: variant },
+        keyPair.publicKey,
+        signature,
+        testData,
+      ),
+    ).to.equal(true);
+  });
+}
+
+test(SUITE, 'ML-DSA-44 context over 255 bytes is rejected', async () => {
+  const keyPair = await generateKeyPairChecked({ name: 'ML-DSA-44' }, true, [
+    'sign',
+    'verify',
+  ]);
+  const tooLong = { name: 'ML-DSA-44' as const, context: new Uint8Array(256) };
+  const signature = await subtle.sign(
+    { name: 'ML-DSA-44' },
+    keyPair.privateKey,
+    testData,
+  );
+  expectContextTooLong(
+    await rejection(() => subtle.sign(tooLong, keyPair.privateKey, testData)),
+  );
+  expectContextTooLong(
+    await rejection(() =>
+      subtle.verify(tooLong, keyPair.publicKey, signature, testData),
+    ),
+  );
+});
+
+test(SUITE, 'SLH-DSA-SHA2-128f context sign/verify', async () => {
+  const name = 'SLH-DSA-SHA2-128f' as const;
+  const keyPair = await generateKeyPairChecked({ name }, true, [
+    'sign',
+    'verify',
+  ]);
+  const ctxA = { name, context: encoder.encode('A') };
+  const signature = await subtle.sign(ctxA, keyPair.privateKey, testData);
+
+  expect(
+    await subtle.verify(ctxA, keyPair.publicKey, signature, testData),
+  ).to.equal(true);
+  expect(
+    await subtle.verify(
+      { name, context: encoder.encode('B') },
+      keyPair.publicKey,
+      signature,
+      testData,
+    ),
+  ).to.equal(false);
+  expect(
+    await subtle.verify({ name }, keyPair.publicKey, signature, testData),
+  ).to.equal(false);
+});

@@ -118,13 +118,18 @@ struct VerifyJob {
   std::optional<double> padding;
   std::optional<double> saltLength;
   std::optional<double> dsaEncoding;
+  std::vector<uint8_t> context;
 };
 
 static bool verifyData(EVP_PKEY* pkey, const EVP_MD* md, EVP_MD_CTX* md_ctx, const std::vector<uint8_t>& data_buffer,
                        const unsigned char* sig_data, size_t sig_len, const std::optional<double>& padding,
-                       const std::optional<double>& saltLength, const std::optional<double>& dsaEncoding) {
+                       const std::optional<double>& saltLength, const std::optional<double>& dsaEncoding,
+                       const std::vector<uint8_t>& context) {
   if (!pkey) {
     throw std::runtime_error("Invalid public key for verification");
+  }
+  if (context.size() > kMaxSignatureContextLength) {
+    throw std::runtime_error("context string must be at most 255 bytes");
   }
 
   // Ed25519/Ed448/ML-DSA require one-shot verification with EVP_DigestVerify
@@ -141,16 +146,18 @@ static bool verifyData(EVP_PKEY* pkey, const EVP_MD* md, EVP_MD_CTX* md_ctx, con
     // mirrors ncrypto's EVPMDCtxPointer::verifyInit (Node.js deps/ncrypto/ncrypto.cc
     // and ~/dev/ncrypto/src/ncrypto.cpp), which works for RSA, ECDSA, Ed25519,
     // Ed448 and ML-DSA without any algorithm-name pre-creation.
-    EVP_PKEY_CTX* pkey_ctx_raw = nullptr;
-    if (EVP_DigestVerifyInit(verify_ctx.get(), &pkey_ctx_raw, nullptr, nullptr, pkey) <= 0) {
-      throw std::runtime_error("Failed to initialize one-shot verification");
-    }
+    initDigestSignVerify(verify_ctx.get(), pkey, false, context);
 
     int result = EVP_DigestVerify(verify_ctx.get(), sig_data, sig_len, data_buffer.data(), data_buffer.size());
+    // A mismatch is a normal false result; don't leave its error for the next operation.
+    ERR_clear_error();
     return result == 1;
   }
 
   // Standard verification flow for RSA/ECDSA
+  if (!context.empty()) {
+    throw std::runtime_error("Context parameter is unsupported");
+  }
   unsigned char digest[EVP_MAX_MD_SIZE];
   unsigned int digest_len = 0;
 
@@ -200,25 +207,27 @@ static bool verifyData(EVP_PKEY* pkey, const EVP_MD* md, EVP_MD_CTX* md_ctx, con
   }
 
   int result = EVP_PKEY_verify(pkey_ctx.get(), sig_data, sig_len, digest, digest_len);
+  ERR_clear_error();
   return result == 1;
 }
 
 bool HybridVerifyHandle::verify(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const ArrayBuffer& signature,
                                 const std::optional<double>& padding, const std::optional<double>& saltLength,
-                                const std::optional<double>& dsaEncoding) {
+                                const std::optional<double>& dsaEncoding, const std::optional<ArrayBuffer>& context) {
   if (!md_ctx) {
     throw std::runtime_error("Verify not initialized");
   }
 
   auto keyHandleImpl = std::static_pointer_cast<HybridKeyObjectHandle>(keyHandle);
   EVP_PKEY* pkey = keyHandleImpl->getKeyObjectData().GetAsymmetricKey().get();
-  return verifyData(pkey, md, md_ctx, data_buffer, dataOrEmpty(signature), signature.size(), padding, saltLength, dsaEncoding);
+  return verifyData(pkey, md, md_ctx, data_buffer, dataOrEmpty(signature), signature.size(), padding, saltLength, dsaEncoding,
+                    contextBytes(context));
 }
 
 Promise<bool> HybridVerifyHandle::verifyOneShot(const std::string& algorithm, const ArrayBuffer& data,
                                                 const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const ArrayBuffer& signature,
                                                 const std::optional<double>& padding, const std::optional<double>& saltLength,
-                                                const std::optional<double>& dsaEncoding) {
+                                                const std::optional<double>& dsaEncoding, const std::optional<ArrayBuffer>& context) {
   const uint8_t* data_ptr = dataOrEmpty(data);
   const uint8_t* sig_ptr = dataOrEmpty(signature);
   auto job = std::make_shared<const VerifyJob>(VerifyJob{
@@ -229,11 +238,12 @@ Promise<bool> HybridVerifyHandle::verifyOneShot(const std::string& algorithm, co
       .padding = padding,
       .saltLength = saltLength,
       .dsaEncoding = dsaEncoding,
+      .context = contextBytes(context),
   });
   return Promise<bool>::async([job]() {
     const auto md_ctx = digestContextFor(job->md, job->data);
     return verifyData(job->key.GetAsymmetricKey().get(), job->md, md_ctx.get(), job->data, job->signature.data(), job->signature.size(),
-                      job->padding, job->saltLength, job->dsaEncoding);
+                      job->padding, job->saltLength, job->dsaEncoding, job->context);
   });
 }
 

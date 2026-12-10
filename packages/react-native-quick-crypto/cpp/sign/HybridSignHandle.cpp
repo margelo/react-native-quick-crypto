@@ -117,13 +117,17 @@ struct SignJob {
   std::optional<double> padding;
   std::optional<double> saltLength;
   std::optional<double> dsaEncoding;
+  std::vector<uint8_t> context;
 };
 
 static ArrayBuffer signData(EVP_PKEY* pkey, const EVP_MD* md, EVP_MD_CTX* md_ctx, const std::vector<uint8_t>& data_buffer,
                             const std::optional<double>& padding, const std::optional<double>& saltLength,
-                            const std::optional<double>& dsaEncoding) {
+                            const std::optional<double>& dsaEncoding, const std::vector<uint8_t>& context) {
   if (!pkey) {
     throw std::runtime_error("Invalid private key for signing");
+  }
+  if (context.size() > kMaxSignatureContextLength) {
+    throw std::runtime_error("context string must be at most 255 bytes");
   }
 
   size_t sig_len = 0;
@@ -146,10 +150,7 @@ static ArrayBuffer signData(EVP_PKEY* pkey, const EVP_MD* md, EVP_MD_CTX* md_ctx
     // mirrors ncrypto's EVPMDCtxPointer::signInit (Node.js deps/ncrypto/ncrypto.cc
     // and ~/dev/ncrypto/src/ncrypto.cpp), which works for RSA, ECDSA, Ed25519,
     // Ed448 and ML-DSA without any algorithm-name pre-creation.
-    EVP_PKEY_CTX* pkey_ctx_raw = nullptr;
-    if (EVP_DigestSignInit(sign_ctx.get(), &pkey_ctx_raw, nullptr, nullptr, pkey) <= 0) {
-      throw std::runtime_error("Failed to initialize one-shot signing");
-    }
+    initDigestSignVerify(sign_ctx.get(), pkey, true, context);
 
     // Get the accumulated data from the digest context
     // For Ed25519/Ed448, we need to pass the original data, not a digest
@@ -171,6 +172,9 @@ static ArrayBuffer signData(EVP_PKEY* pkey, const EVP_MD* md, EVP_MD_CTX* md_ctx
     }
   } else {
     // Standard signing flow for RSA/ECDSA
+    if (!context.empty()) {
+      throw std::runtime_error("Context parameter is unsupported");
+    }
     unsigned char digest[EVP_MAX_MD_SIZE];
     unsigned int digest_len = 0;
 
@@ -239,20 +243,21 @@ static ArrayBuffer signData(EVP_PKEY* pkey, const EVP_MD* md, EVP_MD_CTX* md_ctx
 }
 
 ArrayBuffer HybridSignHandle::sign(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const std::optional<double>& padding,
-                                   const std::optional<double>& saltLength, const std::optional<double>& dsaEncoding) {
+                                   const std::optional<double>& saltLength, const std::optional<double>& dsaEncoding,
+                                   const std::optional<ArrayBuffer>& context) {
   if (!md_ctx) {
     throw std::runtime_error("Sign not initialized");
   }
 
   auto keyHandleImpl = std::static_pointer_cast<HybridKeyObjectHandle>(keyHandle);
   EVP_PKEY* pkey = keyHandleImpl->getKeyObjectData().GetAsymmetricKey().get();
-  return signData(pkey, md, md_ctx, data_buffer, padding, saltLength, dsaEncoding);
+  return signData(pkey, md, md_ctx, data_buffer, padding, saltLength, dsaEncoding, contextBytes(context));
 }
 
 Promise<ArrayBuffer> HybridSignHandle::signOneShot(const std::string& algorithm, const ArrayBuffer& data,
                                                    const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle,
                                                    const std::optional<double>& padding, const std::optional<double>& saltLength,
-                                                   const std::optional<double>& dsaEncoding) {
+                                                   const std::optional<double>& dsaEncoding, const std::optional<ArrayBuffer>& context) {
   const uint8_t* ptr = dataOrEmpty(data);
   auto job = std::make_shared<const SignJob>(SignJob{
       .key = std::static_pointer_cast<HybridKeyObjectHandle>(keyHandle)->getKeyObjectData().addRef(),
@@ -261,10 +266,12 @@ Promise<ArrayBuffer> HybridSignHandle::signOneShot(const std::string& algorithm,
       .padding = padding,
       .saltLength = saltLength,
       .dsaEncoding = dsaEncoding,
+      .context = contextBytes(context),
   });
   return Promise<ArrayBuffer>::async([job]() {
     const auto md_ctx = digestContextFor(job->md, job->data);
-    return signData(job->key.GetAsymmetricKey().get(), job->md, md_ctx.get(), job->data, job->padding, job->saltLength, job->dsaEncoding);
+    return signData(job->key.GetAsymmetricKey().get(), job->md, md_ctx.get(), job->data, job->padding, job->saltLength, job->dsaEncoding,
+                    job->context);
   });
 }
 
