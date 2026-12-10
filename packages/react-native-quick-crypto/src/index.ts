@@ -1,3 +1,5 @@
+import './utils/globalAlias';
+
 // polyfill imports
 import { Buffer } from '@craftzdog/react-native-buffer';
 

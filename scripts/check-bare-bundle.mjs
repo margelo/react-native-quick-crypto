@@ -30,6 +30,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
+import vm from 'node:vm';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -179,8 +180,43 @@ async function main() {
       'bundle still imports `stream`; readable-stream is not using its browser build (#1126)',
     );
   }
+
+  // 5. Load the bundle in a context with no `global`, as on bare Hermes. Native
+  // packages are stubbed; only the globals the bare-host guide lists are provided.
+  const stub = `const s = new Proxy(function () {}, { has: () => true, get: (_, k) => k === 'toString' || k === 'valueOf' ? () => '' : k === '__esModule' || typeof k === 'symbol' ? undefined : s, apply: () => s, construct: () => s });\nmodule.exports = s;`;
+  const stubNative = {
+    name: 'stub-native',
+    resolveId: id => (external.includes(id) ? `\0stub:${id}` : null),
+    load: id => (id.startsWith('\0stub:') ? stub : null),
+  };
+  const iifeBundle = await rolldown({
+    input: entry,
+    platform: 'neutral',
+    resolve: { mainFields: ['module', 'main'] },
+    plugins: [stubNative],
+    transform: {
+      define: { __DEV__: 'true', 'process.env.NODE_ENV': '"development"' },
+    },
+    onLog: () => {},
+  });
+  const iife = (await iifeBundle.generate({ format: 'iife' })).output[0].code;
+  await iifeBundle.close();
+  const context = vm.createContext({
+    process: { env: {} },
+    setImmediate,
+    console,
+    AbortController,
+    AbortSignal,
+  });
+  try {
+    vm.runInContext(iife, context, { filename: 'bundle.js' });
+  } catch (e) {
+    return fail(
+      `loading the bundle without \`global\` threw (#1126): ${e instanceof Error ? e.stack : e}`,
+    );
+  }
   console.log(
-    `check-bare-bundle: OK (${nitroSpecs.size} #nitro/* specifiers resolve, bundle ${code.length} bytes, no stream import)`,
+    `check-bare-bundle: OK (${nitroSpecs.size} #nitro/* specifiers resolve, bundle ${code.length} bytes, no stream import, loads without global)`,
   );
 }
 
