@@ -1,5 +1,5 @@
 import { Buffer } from '@craftzdog/react-native-buffer';
-import { Stream } from 'readable-stream';
+import { Stream } from './utils/stream';
 import type { TransformOptions } from 'readable-stream';
 import { Hmac as NativeHmac } from './specs/hmac.nitro';
 import type { BinaryLike, Encoding } from './utils/types';

@@ -1,11 +1,11 @@
-// Node-style globals React Native provides and Nitro UI's Hermes doesn't. Runs after the
-// Nitro UI runtime (which replaces globalThis.process) and before RNQC evaluates.
+// Node-style globals React Native provides and Nitro UI's Hermes doesn't (RNQC defines `global`
+// itself). Runs after the Nitro UI runtime (which replaces globalThis.process) and before RNQC
+// evaluates.
 type Process = {
   version?: string;
   nextTick?: (fn: (...args: unknown[]) => void, ...args: unknown[]) => void;
 };
 const g = globalThis as Record<string, unknown>;
-g.global ??= globalThis;
 g.self ??= globalThis;
 g.process ??= {};
 const proc = g.process as Process;

@@ -19,6 +19,7 @@
     "format:fix": "bun --filter='*' format:fix",
     "prepare": "husky && bun --filter='react-native-quick-crypto' prepare",
     "lint-staged": "lint-staged --no-stash",
+    "check:bare-bundle": "node scripts/check-bare-bundle.mjs",
     "release": "./scripts/release.sh"
   },
   "lint-staged": {

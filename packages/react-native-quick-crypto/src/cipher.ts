@@ -1,4 +1,5 @@
-import Stream, { type TransformOptions } from 'readable-stream';
+import { Stream } from './utils/stream';
+import type { TransformOptions } from 'readable-stream';
 import { StringDecoder } from 'string_decoder';
 import { Buffer } from '@craftzdog/react-native-buffer';
 import type { BinaryLike, BinaryLikeNode, Encoding } from './utils';

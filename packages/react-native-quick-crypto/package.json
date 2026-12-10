@@ -34,7 +34,7 @@
     "lint:fix": "eslint \"**/*.{js,ts,tsx}\" --fix",
     "format": "prettier --check \"**/*.{js,ts,tsx}\"",
     "format:fix": "prettier --write \"**/*.{js,ts,tsx}\"",
-    "prepare": "bun clean && bun tsc && bob build",
+    "prepare": "bun clean && bun tsc && bob build && del-cli lib/commonjs/package.json",
     "prepare:openssl-apple": "bash scripts/prepare-openssl-apple.sh",
     "prepack": "bash scripts/prepare-openssl-apple.sh",
     "release": "release-it",

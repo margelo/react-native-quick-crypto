@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - '.github/workflows/validate-js.yml'
+      - 'scripts/check-bare-bundle.mjs'
       - 'bun.lock'
       - 'packages/react-native-quick-crypto/src/**'
       - 'packages/react-native-quick-crypto/test/**'
@@ -20,6 +21,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/validate-js.yml'
+      - 'scripts/check-bare-bundle.mjs'
       - 'bun.lock'
       - 'packages/react-native-quick-crypto/src/**'
       - 'packages/react-native-quick-crypto/test/**'
@@ -77,6 +79,22 @@ jobs:
         run: |
           cd packages/react-native-quick-crypto
           bun run test
+
+  bare_bundle:
+    name: Bare-host bundle (packed package, Rolldown)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/setup-bun
+
+      - name: Bootstrap JS
+        run: |
+          bun install
+
+      - name: Check packed package bundles on bare hosts
+        # The root `bun install` runs the root `prepare`, which builds the package.
+        run: node scripts/check-bare-bundle.mjs --skip-build
 
   audit_runtime_deps:
     name: Audit runtime deps (bun audit)
