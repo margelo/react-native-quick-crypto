@@ -112,5 +112,5 @@ The pieces a bare host needs, as the script wires them:
 
 1. `margelo::nitro::install(runtime, dispatcher)` before any JavaScript loads RNQC.
 2. Registration: `System.loadLibrary("QuickCrypto")` on Android after Nitro core is loaded, and a single `registerHybridClasses()` call on Apple (guard it with `std::call_once` if the runtime is created more than once).
-3. A prelude that defines the globals bare Hermes lacks: `global`, `self`, `console`, `AbortController`/`AbortSignal`, and `kCustomPromisifiedSymbol` (read by the bundled `util` polyfill). See `example/test/bare/prelude.ts`.
+3. A prelude that defines the globals bare Hermes lacks: `self`, `console`, `AbortController`/`AbortSignal`, and `kCustomPromisifiedSymbol` (read by the bundled `util` polyfill). RNQC defines `global` itself; the harness prelude sets it anyway. See `example/test/bare/prelude.ts`.
 4. An async-generator transform (`@babel/plugin-transform-async-generator-functions`) over the finished bundle, because Hermes rejects async generators and `for await`. See `example/test/bare/host/hermes-transform.mjs`.

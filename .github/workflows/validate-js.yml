@@ -93,7 +93,8 @@ jobs:
           bun install
 
       - name: Check packed package bundles on bare hosts
-        run: node scripts/check-bare-bundle.mjs
+        # The root `bun install` runs the root `prepare`, which builds the package.
+        run: node scripts/check-bare-bundle.mjs --skip-build
 
   audit_runtime_deps:
     name: Audit runtime deps (bun audit)
