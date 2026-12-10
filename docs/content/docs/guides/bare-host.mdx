@@ -83,7 +83,7 @@ The resulting `libQuickCrypto.so` exports no OpenSSL symbols.
 
 Bundle for your host without the `react-native` export condition. RNQC's `exports` then resolve to the shared entry, which doesn't import React Native directly.
 
-Hermes does not support async generators, so run your bundle through a transform such as `@babel/plugin-transform-async-generator-functions`. The bundle also needs runtime globals such as `global`, `setImmediate`, `process` and `AbortController`.
+Hermes does not support async generators, so run your bundle through a transform such as `@babel/plugin-transform-async-generator-functions`. RNQC defines `global` itself when it is missing, and imports readable-stream's standalone build directly, so the bundle needs no `stream` alias. It still needs runtime globals such as `setImmediate`, `process` and `AbortController`.
 
 The shared entry uses `@craftzdog/react-native-buffer` 6.1.3 or newer, which uses `base64-js` unless a React Native bundler redirects it through its `react-native` field, so no base64 alias is needed. The shared entry also imports `util` and `string_decoder`, so your host needs polyfills for them.
 
