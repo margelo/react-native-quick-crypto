@@ -16,9 +16,9 @@ A Nitro UI app (or any bare host) bundles the published package, including `crea
 - [x] Phase 1 (#1125): stop shipping `lib/commonjs/package.json`.
 - [x] Phase 2 (#1126): import `readable-stream/lib/ours/browser.js` directly; RNQC sets `globalThis.global ??= globalThis` in a module evaluated before readable-stream; drop the now-unneeded `stream` alias/`global` line from `example-nitro`; update the bare-host guide (incl. #1127's removal of RNQC's own `global` read).
 - [x] Phase 3: packed-artifact regression check (pack, install, Node `#nitro/*` resolution, Rolldown neutral bundle with `mainFields: ['module','main']`), wired into CI.
-- [ ] Qualification: tsc/lint/format, regression check, example app hash/hmac/cipher streams on iOS, example-nitro if feasible.
-- [ ] Independent review.
-- [ ] Move plan to `plans/done/`, `/pr`.
+- [x] Qualification: tsc/lint/format, regression check, example app hash/hmac/cipher streams on iOS, example-nitro if feasible.
+- [x] Independent review.
+- [x] Move plan to `plans/done/`, `/pr`.
 
 ## Decisions
 
@@ -46,6 +46,11 @@ A Nitro UI app (or any bare host) bundles the published package, including `crea
 - Phase 3 follow-up (parent 456a72de + working tree): `node scripts/check-bare-bundle.mjs` -> OK (30 specifiers, 720737-byte bundle, no stream import, loads without `global`). Negative control: removing both `globalAlias` imports -> FAIL `ReferenceError: global is not defined`, exit 1; reverted. macOS, Node 26.
 - Review of e8cbbe7d (Opus, no correctness bugs). Applied: Fix 1 (single stubbed IIFE Rolldown build; `UNRESOLVED_IMPORT` collected and failing, covers `stream`), Fix 2 (dropped the Node `#nitro/*` scan; the bundle resolves through the installed tarball's `lib/commonjs`), Fix 3 (CI runs `--skip-build`; root `prepare` runs on `bun install`, not exercised in CI yet), Fix 5 (bare-host guide no longer lists `global` as host-supplied). Skipped: 4 (CI Node unpinned; ubuntu-latest's Node meets Rolldown's engines, bun runs the script if not), 6 (pre-existing `util`/`string_decoder` docs line, out of scope), 7 (pre-existing: `@types/readable-stream` is a devDependency, not made worse here), 8 (`source`-condition consumers compiling an untyped subpath; rare, same gap as 7), 9 (`window.global` on web hosts lacking it; matches RN, low risk), 10 (index.ts globalAlias import is deliberate: covers any dependency that reads `global` at load).
 - Review fixes (parent e8cbbe7d + working tree): `node scripts/check-bare-bundle.mjs --skip-build` -> OK. Negative controls, all exit 1: (a) nested `lib/commonjs/package.json` -> tarball assertion; with that assertion disabled, still FAIL via Rolldown `UNRESOLVED_IMPORT '#nitro/KeyObjectHandle'` from the installed `lib/commonjs`; (b) `hash.ts` importing `readable-stream` -> `UNRESOLVED_IMPORT 'stream'`; (c) `globalAlias` imports removed -> `ReferenceError: global is not defined`. All reverted. macOS, Node 26.
+
+- Qualification at 890f63dd (after `bun install --frozen-lockfile`; the local install was stale at react-native-buffer 6.1.2): `bun run e2e:ios` passed, 42 suites / 2217 tests (rnqc-owned iPhone 18 Pro simulator, iOS 27.2); then `bun run e2e:android` passed, 42 suites / 2217 tests (rnqc-owned pixel_10_pro emulator, API 36 arm64-v8a).
+- 890f63dd: `node scripts/check-bare-bundle.mjs --skip-build` OK with react-native-quick-base64 bundled, not external.
+- 890f63dd: `nitro-ui bundle --release --platform ios` in example-nitro builds; `nitro-ui ios --release` on a dedicated iPhone 18 Pro iOS 27.2 simulator launches with no `global` line in globals.ts and lists all 2217 tests (RNQC loaded). The suite was not run in-app: agent-device's shared daemon was in a locked state owned elsewhere.
+- example-nitro keeps its `stream` alias: its benchmarks import crypto-browserify, whose readable-stream 2.x requires `stream`. RNQC itself no longer needs it.
 
 ## Unverified
 
