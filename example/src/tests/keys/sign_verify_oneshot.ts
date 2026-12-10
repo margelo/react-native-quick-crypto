@@ -12,6 +12,7 @@ import {
   isCryptoKeyPair,
   CryptoKey,
 } from 'react-native-quick-crypto';
+import type { KeyObject } from 'react-native-quick-crypto';
 import { expect } from 'chai';
 import { test } from '../util';
 import { rsaPrivateKeyPem, rsaPublicKeyPem } from './fixtures';
@@ -696,7 +697,10 @@ for (const v of contextVectors) {
 }
 
 // RNQC's generateKeyPairSync has no ML-DSA support; generate through WebCrypto.
-async function mlDsa44KeyPair() {
+async function mlDsa44KeyPair(): Promise<{
+  privateKey: KeyObject;
+  publicKey: KeyObject;
+}> {
   const pair = await subtle.generateKey({ name: 'ML-DSA-44' }, true, [
     'sign',
     'verify',
