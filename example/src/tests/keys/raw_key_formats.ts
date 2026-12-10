@@ -72,17 +72,11 @@ test(SUITE, 'PublicKeyObject.export raw-public for EC P-256', async () => {
 });
 
 test(SUITE, 'PrivateKeyObject.export raw-seed for ML-DSA-44', async () => {
-  // ML-DSA may not be supported on all OpenSSL builds — guard.
-  let privateKey: PrivateKeyObject;
-  try {
-    ({ privateKey } = generateKeyPairSync('ml-dsa-44'));
-  } catch {
-    return; // skip if not supported
-  }
-  if (!(privateKey instanceof PrivateKeyObject)) return;
+  const { privateKey } = generateKeyPairSync('ml-dsa-44');
+  expect(privateKey).to.be.instanceOf(PrivateKeyObject);
   const seed = privateKey.export({ format: 'raw-seed' });
   expect(seed).to.be.instanceOf(Buffer);
-  expect(seed.length).to.be.greaterThan(0);
+  expect(seed.length).to.equal(32);
 });
 
 // --- createPublicKey / createPrivateKey with raw formats ---

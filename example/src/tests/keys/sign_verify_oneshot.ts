@@ -696,7 +696,6 @@ for (const v of contextVectors) {
   });
 }
 
-// RNQC's generateKeyPairSync has no ML-DSA support; generate through WebCrypto.
 async function mlDsa44KeyPair(): Promise<{
   privateKey: KeyObject;
   publicKey: KeyObject;
