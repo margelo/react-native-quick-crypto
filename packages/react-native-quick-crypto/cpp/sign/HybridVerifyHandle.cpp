@@ -150,6 +150,8 @@ static bool verifyData(EVP_PKEY* pkey, const EVP_MD* md, EVP_MD_CTX* md_ctx, con
     initDigestSignVerify(verify_ctx.get(), pkey, false, context);
 
     int result = EVP_DigestVerify(verify_ctx.get(), sig_data, sig_len, data_buffer.data(), data_buffer.size());
+    // A mismatch is a normal false result; don't leave its error for the next operation.
+    ERR_clear_error();
     return result == 1;
   }
 
@@ -206,6 +208,7 @@ static bool verifyData(EVP_PKEY* pkey, const EVP_MD* md, EVP_MD_CTX* md_ctx, con
   }
 
   int result = EVP_PKEY_verify(pkey_ctx.get(), sig_data, sig_len, digest, digest_len);
+  ERR_clear_error();
   return result == 1;
 }
 
