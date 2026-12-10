@@ -11,6 +11,7 @@
 #include <memory>
 #include <QuickCrypto/HybridKeyObjectHandleSpec.hpp>
 #include <optional>
+#include <NitroModules/Promise.hpp>
 #include <utility>
 #include "HybridVerifyHandle.hpp"
 #include <memory>
@@ -33,6 +34,7 @@ namespace margelo::nitro::crypto {
       clazz.registerHybridMethod("init", &HybridVerifyHandleSpec::init);
       clazz.registerHybridMethod("update", &HybridVerifyHandleSpec::update);
       clazz.registerHybridMethod("verify", &HybridVerifyHandleSpec::verify);
+      clazz.registerHybridMethod("verifyOneShot", &HybridVerifyHandleSpec::verifyOneShot);
       clazz.registerHybridConstructor(&HybridVerifyHandleSpecBindings::constructor);
     });
     return hybridClass;

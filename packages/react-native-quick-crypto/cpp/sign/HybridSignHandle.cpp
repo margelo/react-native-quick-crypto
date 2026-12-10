@@ -110,15 +110,18 @@ static bool isOneShotVariant(EVP_PKEY* pkey) {
 using EvpMdCtxPtr = std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)>;
 using EvpPkeyCtxPtr = std::unique_ptr<EVP_PKEY_CTX, decltype(&EVP_PKEY_CTX_free)>;
 
-ArrayBuffer HybridSignHandle::sign(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const std::optional<double>& padding,
-                                   const std::optional<double>& saltLength, const std::optional<double>& dsaEncoding) {
-  if (!md_ctx) {
-    throw std::runtime_error("Sign not initialized");
-  }
+struct SignJob {
+  KeyObjectData key;
+  const EVP_MD* md;
+  std::vector<uint8_t> data;
+  std::optional<double> padding;
+  std::optional<double> saltLength;
+  std::optional<double> dsaEncoding;
+};
 
-  auto keyHandleImpl = std::static_pointer_cast<HybridKeyObjectHandle>(keyHandle);
-  EVP_PKEY* pkey = keyHandleImpl->getKeyObjectData().GetAsymmetricKey().get();
-
+static ArrayBuffer signData(EVP_PKEY* pkey, const EVP_MD* md, EVP_MD_CTX* md_ctx, const std::vector<uint8_t>& data_buffer,
+                            const std::optional<double>& padding, const std::optional<double>& saltLength,
+                            const std::optional<double>& dsaEncoding) {
   if (!pkey) {
     throw std::runtime_error("Invalid private key for signing");
   }
@@ -233,6 +236,36 @@ ArrayBuffer HybridSignHandle::sign(const std::shared_ptr<HybridKeyObjectHandleSp
 
   uint8_t* raw_ptr = sig_buf.get();
   return ArrayBuffer::wrap(sig_buf.release(), sig_len, [raw_ptr]() { delete[] raw_ptr; });
+}
+
+ArrayBuffer HybridSignHandle::sign(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const std::optional<double>& padding,
+                                   const std::optional<double>& saltLength, const std::optional<double>& dsaEncoding) {
+  if (!md_ctx) {
+    throw std::runtime_error("Sign not initialized");
+  }
+
+  auto keyHandleImpl = std::static_pointer_cast<HybridKeyObjectHandle>(keyHandle);
+  EVP_PKEY* pkey = keyHandleImpl->getKeyObjectData().GetAsymmetricKey().get();
+  return signData(pkey, md, md_ctx, data_buffer, padding, saltLength, dsaEncoding);
+}
+
+Promise<ArrayBuffer> HybridSignHandle::signOneShot(const std::string& algorithm, const ArrayBuffer& data,
+                                                   const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle,
+                                                   const std::optional<double>& padding, const std::optional<double>& saltLength,
+                                                   const std::optional<double>& dsaEncoding) {
+  const uint8_t* ptr = dataOrEmpty(data);
+  auto job = std::make_shared<const SignJob>(SignJob{
+      .key = std::static_pointer_cast<HybridKeyObjectHandle>(keyHandle)->getKeyObjectData().addRef(),
+      .md = algorithm.empty() ? nullptr : getDigestByName(algorithm),
+      .data = std::vector<uint8_t>(ptr, ptr + data.size()),
+      .padding = padding,
+      .saltLength = saltLength,
+      .dsaEncoding = dsaEncoding,
+  });
+  return Promise<ArrayBuffer>::async([job]() {
+    const auto md_ctx = digestContextFor(job->md, job->data);
+    return signData(job->key.GetAsymmetricKey().get(), job->md, md_ctx.get(), job->data, job->padding, job->saltLength, job->dsaEncoding);
+  });
 }
 
 } // namespace margelo::nitro::crypto

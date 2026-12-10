@@ -110,22 +110,22 @@ static bool isOneShotVariant(EVP_PKEY* pkey) {
 using EvpMdCtxPtr = std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)>;
 using EvpPkeyCtxPtr = std::unique_ptr<EVP_PKEY_CTX, decltype(&EVP_PKEY_CTX_free)>;
 
-bool HybridVerifyHandle::verify(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const ArrayBuffer& signature,
-                                const std::optional<double>& padding, const std::optional<double>& saltLength,
-                                const std::optional<double>& dsaEncoding) {
-  if (!md_ctx) {
-    throw std::runtime_error("Verify not initialized");
-  }
+struct VerifyJob {
+  KeyObjectData key;
+  const EVP_MD* md;
+  std::vector<uint8_t> data;
+  std::vector<uint8_t> signature;
+  std::optional<double> padding;
+  std::optional<double> saltLength;
+  std::optional<double> dsaEncoding;
+};
 
-  auto keyHandleImpl = std::static_pointer_cast<HybridKeyObjectHandle>(keyHandle);
-  EVP_PKEY* pkey = keyHandleImpl->getKeyObjectData().GetAsymmetricKey().get();
-
+static bool verifyData(EVP_PKEY* pkey, const EVP_MD* md, EVP_MD_CTX* md_ctx, const std::vector<uint8_t>& data_buffer,
+                       const unsigned char* sig_data, size_t sig_len, const std::optional<double>& padding,
+                       const std::optional<double>& saltLength, const std::optional<double>& dsaEncoding) {
   if (!pkey) {
     throw std::runtime_error("Invalid public key for verification");
   }
-
-  const unsigned char* sig_data = dataOrEmpty(signature);
-  size_t sig_len = signature.size();
 
   // Ed25519/Ed448/ML-DSA require one-shot verification with EVP_DigestVerify
   // Also use one-shot path if no digest was specified (md == nullptr)
@@ -201,6 +201,40 @@ bool HybridVerifyHandle::verify(const std::shared_ptr<HybridKeyObjectHandleSpec>
 
   int result = EVP_PKEY_verify(pkey_ctx.get(), sig_data, sig_len, digest, digest_len);
   return result == 1;
+}
+
+bool HybridVerifyHandle::verify(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const ArrayBuffer& signature,
+                                const std::optional<double>& padding, const std::optional<double>& saltLength,
+                                const std::optional<double>& dsaEncoding) {
+  if (!md_ctx) {
+    throw std::runtime_error("Verify not initialized");
+  }
+
+  auto keyHandleImpl = std::static_pointer_cast<HybridKeyObjectHandle>(keyHandle);
+  EVP_PKEY* pkey = keyHandleImpl->getKeyObjectData().GetAsymmetricKey().get();
+  return verifyData(pkey, md, md_ctx, data_buffer, dataOrEmpty(signature), signature.size(), padding, saltLength, dsaEncoding);
+}
+
+Promise<bool> HybridVerifyHandle::verifyOneShot(const std::string& algorithm, const ArrayBuffer& data,
+                                                const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const ArrayBuffer& signature,
+                                                const std::optional<double>& padding, const std::optional<double>& saltLength,
+                                                const std::optional<double>& dsaEncoding) {
+  const uint8_t* data_ptr = dataOrEmpty(data);
+  const uint8_t* sig_ptr = dataOrEmpty(signature);
+  auto job = std::make_shared<const VerifyJob>(VerifyJob{
+      .key = std::static_pointer_cast<HybridKeyObjectHandle>(keyHandle)->getKeyObjectData().addRef(),
+      .md = algorithm.empty() ? nullptr : getDigestByName(algorithm),
+      .data = std::vector<uint8_t>(data_ptr, data_ptr + data.size()),
+      .signature = std::vector<uint8_t>(sig_ptr, sig_ptr + signature.size()),
+      .padding = padding,
+      .saltLength = saltLength,
+      .dsaEncoding = dsaEncoding,
+  });
+  return Promise<bool>::async([job]() {
+    const auto md_ctx = digestContextFor(job->md, job->data);
+    return verifyData(job->key.GetAsymmetricKey().get(), job->md, md_ctx.get(), job->data, job->signature.data(), job->signature.size(),
+                      job->padding, job->saltLength, job->dsaEncoding);
+  });
 }
 
 } // namespace margelo::nitro::crypto

@@ -9,6 +9,7 @@
 #include <openssl/ecdsa.h>
 #include <openssl/evp.h>
 #include <string>
+#include <vector>
 
 #include "../utils/QuickCryptoUtils.hpp"
 
@@ -18,6 +19,17 @@ enum DSASigEnc {
   kSigEncDER = 0,
   kSigEncP1363 = 1,
 };
+
+inline std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> digestContextFor(const EVP_MD* md, const std::vector<uint8_t>& data) {
+  std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> ctx{EVP_MD_CTX_new(), EVP_MD_CTX_free};
+  if (!ctx) {
+    throw std::runtime_error("Failed to create message digest context");
+  }
+  if (md != nullptr && (EVP_DigestInit_ex(ctx.get(), md, nullptr) <= 0 || EVP_DigestUpdate(ctx.get(), data.data(), data.size()) <= 0)) {
+    throw std::runtime_error("Failed to digest data");
+  }
+  return ctx;
+}
 
 inline unsigned int getBytesOfRS(EVP_PKEY* pkey) {
   int bits;

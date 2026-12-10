@@ -15,6 +15,7 @@
 // Forward declaration of `HybridKeyObjectHandleSpec` to properly resolve imports.
 namespace margelo::nitro::crypto { class HybridKeyObjectHandleSpec; }
 #include <optional>
+#include <NitroModules/Promise.hpp>
 
 namespace margelo::nitro::crypto {
 
@@ -56,6 +57,7 @@ namespace margelo::nitro::crypto {
       virtual void init(const std::string& algorithm) = 0;
       virtual void update(const ArrayBuffer& data) = 0;
       virtual ArrayBuffer sign(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const std::optional<double>& padding, const std::optional<double>& saltLength, const std::optional<double>& dsaEncoding) = 0;
+      virtual Promise<ArrayBuffer> signOneShot(const std::string& algorithm, const ArrayBuffer& data, const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const std::optional<double>& padding, const std::optional<double>& saltLength, const std::optional<double>& dsaEncoding) = 0;
 
     protected:
       // Hybrid Setup
