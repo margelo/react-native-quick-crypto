@@ -10,7 +10,7 @@ The context reaches OpenSSL (`OSSL_SIGNATURE_PARAM_CONTEXT_STRING`) as it does i
 
 ## Live tracker
 
-- [ ] Phase 1: native plumbing + `crypto.sign`/`crypto.verify` context (spec, C++, signVerify.ts, tests)
+- [x] Phase 1: native plumbing + `crypto.sign`/`crypto.verify` context (spec, C++, signVerify.ts, tests)
 - [ ] Phase 2: `subtle.sign`/`subtle.verify` context for ML-DSA and Ed448 (subtle.ts, tests)
 - [ ] Qualification: tsc/lint/format, clang-format, iOS + Android native runs of the sign suites
 - [ ] Independent review
@@ -27,11 +27,14 @@ The context reaches OpenSSL (`OSSL_SIGNATURE_PARAM_CONTEXT_STRING`) as it does i
 - SLH-DSA in `crypto.sign` gets context through the shared one-shot path, as Node does. `subtle` SLH-DSA stays unsupported (out of scope).
 - Only the one-shot `crypto.sign`/`crypto.verify` read `context`. The public streaming `Sign.sign`/`Verify.verify` ignore it, as in Node.
 - `context` must be an ArrayBufferView (Node `sig.js` `getContext`).
+- `context` rides on the four sign/verify Nitro methods. The sync `crypto.sign`/`verify` still use the streaming handle, through internal `Sign.signWithContext`/`Verify.verifyWithContext`; public `Sign.sign`/`Verify.verify` drop it.
 - The `MlDsa` keypair class is left unchanged. It is not exported from the package index, and nothing calls its `sign`/`verify`.
 
 ## Evidence
 
 (SHA — tool/test — result — platform)
+
+- Phase 1 commit — `bun tsc`, `bun lint`, prettier, clang-format, standalone `clang++ -fsyntax-only` of `initDigestSignVerify` against Homebrew OpenSSL — pass — macOS host. Native build and new sign suite cases not yet run (coordinator).
 
 ## Unverified
 

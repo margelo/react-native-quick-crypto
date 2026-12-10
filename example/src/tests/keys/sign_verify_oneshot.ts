@@ -11,6 +11,12 @@ import {
 import { expect } from 'chai';
 import { test } from '../util';
 import { rsaPrivateKeyPem, rsaPublicKeyPem } from './fixtures';
+import {
+  contextVectors,
+  mlDsa44Context32Signature,
+  mlDsa44Data,
+  mlDsa44PublicKeyPem,
+} from './signContextFixtures';
 
 const SUITE = 'keys.sign/verify';
 
@@ -634,5 +640,207 @@ test(
     expect(verify(null, testDataBuffer, publicKey, await signing)).to.equal(
       true,
     );
+  },
+);
+
+// --- Signature context (#1123) ---
+
+const PKCS8_PREFIX = {
+  Ed25519: '302e020100300506032b657004220420',
+  Ed448: '3047020100300506032b6571043b0439',
+};
+const SPKI_PREFIX = {
+  Ed25519: '302a300506032b6570032100',
+  Ed448: '3043300506032b6571033a00',
+};
+
+function contextKeyPair(v: (typeof contextVectors)[number]) {
+  return {
+    privateKey: createPrivateKey({
+      key: Buffer.from(PKCS8_PREFIX[v.algorithm] + v.secretKey, 'hex'),
+      format: 'der',
+      type: 'pkcs8',
+    }),
+    publicKey: createPublicKey({
+      key: Buffer.from(SPKI_PREFIX[v.algorithm] + v.publicKey, 'hex'),
+      format: 'der',
+      type: 'spki',
+    }),
+  };
+}
+
+for (const v of contextVectors) {
+  const name = v.algorithm === 'Ed25519' ? 'Ed25519ctx' : v.algorithm;
+  test(SUITE, `${name} RFC 8032 vector with context`, async () => {
+    const { privateKey, publicKey } = contextKeyPair(v);
+    const message = Buffer.from(v.message, 'hex');
+    const context = Buffer.from(v.context, 'hex');
+    const expected = Buffer.from(v.signature, 'hex');
+    const signKey = { key: privateKey, context };
+    const verifyKey = { key: publicKey, context };
+
+    expect(sign(null, message, signKey).toString('hex')).to.equal(v.signature);
+    expect(verify(null, message, verifyKey, expected)).to.equal(true);
+    expect(verify(null, message, publicKey, expected)).to.equal(false);
+    expect(
+      (await signWithCallback(null, message, signKey)).toString('hex'),
+    ).to.equal(v.signature);
+    expect(
+      await verifyWithCallback(null, message, verifyKey, expected),
+    ).to.equal(true);
+  });
+}
+
+test(SUITE, 'ML-DSA-44 verifies the Node.js vector with a context', () => {
+  const publicKey = createPublicKey(mlDsa44PublicKeyPem);
+  const data = Buffer.from(mlDsa44Data, 'hex');
+  const signature = Buffer.from(mlDsa44Context32Signature, 'hex');
+  const context = new Uint8Array(32);
+  expect(verify(null, data, { key: publicKey, context }, signature)).to.equal(
+    true,
+  );
+  expect(verify(null, data, publicKey, signature)).to.equal(false);
+  expect(
+    verify(
+      null,
+      data,
+      { key: publicKey, context: new Uint8Array(31) },
+      signature,
+    ),
+  ).to.equal(false);
+});
+
+test(SUITE, 'ML-DSA signatures are bound to their context', async () => {
+  const { privateKey, publicKey } = generateKeyPairSync('ml-dsa-44');
+  const a = Buffer.from('context a');
+  const b = Buffer.from('context b');
+  const signature = sign(null, testDataBuffer, { key: privateKey, context: a });
+
+  expect(
+    verify(null, testDataBuffer, { key: publicKey, context: a }, signature),
+  ).to.equal(true);
+  expect(
+    verify(null, testDataBuffer, { key: publicKey, context: b }, signature),
+  ).to.equal(false);
+  expect(verify(null, testDataBuffer, publicKey, signature)).to.equal(false);
+
+  const callbackSignature = await signWithCallback(null, testDataBuffer, {
+    key: privateKey,
+    context: a,
+  });
+  expect(
+    await verifyWithCallback(
+      null,
+      testDataBuffer,
+      { key: publicKey, context: a },
+      callbackSignature,
+    ),
+  ).to.equal(true);
+  expect(
+    await verifyWithCallback(
+      null,
+      testDataBuffer,
+      { key: publicKey, context: b },
+      callbackSignature,
+    ),
+  ).to.equal(false);
+});
+
+test(SUITE, 'an empty context is the same as no context', () => {
+  const { privateKey, publicKey } = generateKeyPairSync('ml-dsa-44');
+  const empty = new Uint8Array(0);
+  const signature = sign(null, testDataBuffer, {
+    key: privateKey,
+    context: empty,
+  });
+  expect(verify(null, testDataBuffer, publicKey, signature)).to.equal(true);
+  expect(
+    verify(null, testDataBuffer, { key: publicKey, context: empty }, signature),
+  ).to.equal(true);
+});
+
+test(SUITE, 'a context longer than 255 bytes throws a RangeError', async () => {
+  const { privateKey, publicKey } = generateKeyPairSync('ml-dsa-44');
+  const tooLong = new Uint8Array(256);
+  const rsa = createPrivateKey(rsaPrivateKeyPem);
+  const signature = sign(null, testDataBuffer, privateKey);
+
+  expect(() =>
+    sign(null, testDataBuffer, { key: privateKey, context: tooLong }),
+  ).to.throw(RangeError, 'context string must be at most 255 bytes');
+  expect(() =>
+    verify(
+      null,
+      testDataBuffer,
+      { key: publicKey, context: tooLong },
+      signature,
+    ),
+  ).to.throw(RangeError);
+  expect(() =>
+    sign('SHA256', testDataBuffer, { key: rsa, context: tooLong }),
+  ).to.throw(RangeError);
+
+  let rejected: unknown;
+  try {
+    await signWithCallback(null, testDataBuffer, {
+      key: privateKey,
+      context: tooLong,
+    });
+  } catch (err) {
+    rejected = err;
+  }
+  expect(rejected).to.be.instanceOf(RangeError);
+});
+
+test(
+  SUITE,
+  'a context that is not an ArrayBufferView throws a TypeError',
+  () => {
+    const { privateKey } = generateKeyPairSync('ml-dsa-44');
+    const notAView = 'context' as unknown as ArrayBufferView;
+    expect(() =>
+      sign(null, testDataBuffer, { key: privateKey, context: notAView }),
+    ).to.throw(TypeError, 'options.context');
+  },
+);
+
+test(
+  SUITE,
+  'a non-empty context on RSA and EC keys is unsupported',
+  async () => {
+    const context = Buffer.from('ctx');
+    const rsaSignature = sign('SHA256', testDataBuffer, rsaPrivateKeyPem);
+    const { privateKey: ecPrivate } = generateKeyPairSync('ec', {
+      namedCurve: 'P-256',
+    });
+
+    expect(() =>
+      sign('SHA256', testDataBuffer, {
+        key: createPrivateKey(rsaPrivateKeyPem),
+        context,
+      }),
+    ).to.throw('Context parameter is unsupported');
+    expect(() =>
+      verify(
+        'SHA256',
+        testDataBuffer,
+        { key: createPublicKey(rsaPublicKeyPem), context },
+        rsaSignature,
+      ),
+    ).to.throw('Context parameter is unsupported');
+    expect(() =>
+      sign('SHA256', testDataBuffer, { key: ecPrivate, context }),
+    ).to.throw('Context parameter is unsupported');
+
+    let rejected: unknown;
+    try {
+      await signWithCallback('SHA256', testDataBuffer, {
+        key: ecPrivate,
+        context,
+      });
+    } catch (err) {
+      rejected = err;
+    }
+    expect(rejected).to.be.instanceOf(Error);
   },
 );

@@ -8,6 +8,7 @@
 #include <openssl/ec.h>
 #include <openssl/ecdsa.h>
 #include <openssl/evp.h>
+#include <openssl/params.h>
 #include <string>
 #include <vector>
 
@@ -29,6 +30,49 @@ inline std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> digestContextFor(
     throw std::runtime_error("Failed to digest data");
   }
   return ctx;
+}
+
+inline std::vector<uint8_t> contextBytes(const std::optional<std::shared_ptr<ArrayBuffer>>& context) {
+  if (!context.has_value() || !*context) {
+    return {};
+  }
+  return std::vector<uint8_t>((*context)->data(), (*context)->data() + (*context)->size());
+}
+
+constexpr size_t kMaxSignatureContextLength = 255;
+
+// Initializes a sign/verify context, passing a non-empty context string to OpenSSL as Node.js does.
+// An empty context is equivalent to none. Only the one-shot key types support a context.
+inline void initDigestSignVerify(EVP_MD_CTX* ctx, EVP_PKEY* pkey, bool isSign, bool oneShot, const std::vector<uint8_t>& context) {
+  if (context.size() > kMaxSignatureContextLength) {
+    throw std::runtime_error("context string must be at most 255 bytes");
+  }
+  const char* failure = isSign ? "Failed to initialize one-shot signing" : "Failed to initialize one-shot verification";
+  EVP_PKEY_CTX* pkey_ctx_raw = nullptr;
+  if (context.empty()) {
+    int ok = isSign ? EVP_DigestSignInit(ctx, &pkey_ctx_raw, nullptr, nullptr, pkey)
+                    : EVP_DigestVerifyInit(ctx, &pkey_ctx_raw, nullptr, nullptr, pkey);
+    if (ok <= 0) {
+      throw std::runtime_error(failure);
+    }
+    return;
+  }
+  if (!oneShot) {
+    throw std::runtime_error("Context parameter is unsupported");
+  }
+  OSSL_PARAM params[3];
+  size_t n = 0;
+  params[n++] =
+      OSSL_PARAM_construct_octet_string(OSSL_SIGNATURE_PARAM_CONTEXT_STRING, const_cast<uint8_t*>(context.data()), context.size());
+  if (EVP_PKEY_is_a(pkey, "ED25519")) {
+    params[n++] = OSSL_PARAM_construct_utf8_string(OSSL_SIGNATURE_PARAM_INSTANCE, const_cast<char*>("Ed25519ctx"), 0);
+  }
+  params[n] = OSSL_PARAM_construct_end();
+  int ok = isSign ? EVP_DigestSignInit_ex(ctx, &pkey_ctx_raw, nullptr, nullptr, nullptr, pkey, params)
+                  : EVP_DigestVerifyInit_ex(ctx, &pkey_ctx_raw, nullptr, nullptr, nullptr, pkey, params);
+  if (ok <= 0) {
+    throw std::runtime_error(failure);
+  }
 }
 
 inline unsigned int getBytesOfRS(EVP_PKEY* pkey) {

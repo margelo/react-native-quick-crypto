@@ -25,12 +25,37 @@ interface KeyInputObject {
   padding?: number;
   saltLength?: number;
   dsaEncoding?: 'der' | 'ieee-p1363';
+  context?: ArrayBufferView;
 }
 
 interface SignOptions {
   padding?: number;
   saltLength?: number;
   dsaEncoding?: 'der' | 'ieee-p1363';
+  context?: ArrayBuffer;
+}
+
+const MAX_CONTEXT_LENGTH = 255;
+
+function contextToArrayBuffer(context: unknown): ArrayBuffer | undefined {
+  if (context === undefined) return undefined;
+  if (!ArrayBuffer.isView(context)) {
+    throw Object.assign(
+      new TypeError(
+        'The "options.context" property must be an instance of Buffer, TypedArray, or DataView.',
+      ),
+      { code: 'ERR_INVALID_ARG_TYPE' },
+    );
+  }
+  if (context.byteLength > MAX_CONTEXT_LENGTH) {
+    throw Object.assign(
+      new RangeError(
+        `context string must be at most ${MAX_CONTEXT_LENGTH} bytes`,
+      ),
+      { code: 'ERR_OUT_OF_RANGE' },
+    );
+  }
+  return toAB(context);
 }
 
 interface PreparedKey {
@@ -79,13 +104,20 @@ function prepareKey(key: KeyInput, isPublic: boolean): PreparedKey {
       padding,
       saltLength,
       dsaEncoding,
+      context,
     } = keyObj;
+    const options: SignOptions = {
+      padding,
+      saltLength,
+      dsaEncoding,
+      context: contextToArrayBuffer(context),
+    };
 
     // Nested KeyObject
     if (data instanceof KeyObject) {
       return {
         keyObject: data,
-        options: { padding, saltLength, dsaEncoding },
+        options,
       };
     }
 
@@ -93,7 +125,7 @@ function prepareKey(key: KeyInput, isPublic: boolean): PreparedKey {
     if (isCryptoKey(data)) {
       return {
         keyObject: (data as CryptoKey).keyObject,
-        options: { padding, saltLength, dsaEncoding },
+        options,
       };
     }
 
@@ -130,7 +162,7 @@ function prepareKey(key: KeyInput, isPublic: boolean): PreparedKey {
 
     return {
       keyObject,
-      options: { padding, saltLength, dsaEncoding },
+      options,
     };
   }
 
@@ -160,6 +192,7 @@ type NativeKeyArgs = [
   padding: number | undefined,
   saltLength: number | undefined,
   dsaEncoding: number | undefined,
+  context: ArrayBuffer | undefined,
 ];
 
 function nativeKeyArgs(key: KeyInput, isPublic: boolean): NativeKeyArgs {
@@ -169,6 +202,7 @@ function nativeKeyArgs(key: KeyInput, isPublic: boolean): NativeKeyArgs {
     options?.padding,
     getSaltLength(options),
     dsaEncodingToNumber(options?.dsaEncoding),
+    options?.context,
   ];
 }
 
@@ -192,13 +226,27 @@ export class Sign {
       throw new Error('Private key is required');
     }
 
-    const signature = this.handle.sign(...nativeKeyArgs(privateKey, false));
+    const [keyHandle, padding, saltLength, dsaEncoding] = nativeKeyArgs(
+      privateKey,
+      false,
+    );
+    const signature = this.handle.sign(
+      keyHandle,
+      padding,
+      saltLength,
+      dsaEncoding,
+    );
 
     const buf = Buffer.from(signature);
     if (outputEncoding) {
       return buf.toString(outputEncoding);
     }
     return buf;
+  }
+
+  /** @internal one-shot `crypto.sign`; unlike `sign`, honours `options.context` */
+  signWithContext(privateKey: KeyInput): Buffer {
+    return Buffer.from(this.handle.sign(...nativeKeyArgs(privateKey, false)));
   }
 }
 
@@ -226,17 +274,34 @@ export class Verify {
       throw new Error('Public key is required');
     }
 
+    const [keyHandle, padding, saltLength, dsaEncoding] = nativeKeyArgs(
+      publicKey,
+      true,
+    );
+
+    return this.handle.verify(
+      keyHandle,
+      this.signatureToArrayBuffer(signature, signatureEncoding),
+      padding,
+      saltLength,
+      dsaEncoding,
+    );
+  }
+
+  /** @internal one-shot `crypto.verify`; unlike `verify`, honours `options.context` */
+  verifyWithContext(publicKey: KeyInput, signature: BinaryLike): boolean {
     const [keyHandle, ...options] = nativeKeyArgs(publicKey, true);
+    return this.handle.verify(keyHandle, toAB(signature), ...options);
+  }
 
-    // Convert signature to ArrayBuffer
-    let sigBuffer: ArrayBuffer;
+  private signatureToArrayBuffer(
+    signature: BinaryLike,
+    signatureEncoding?: BufferEncoding,
+  ): ArrayBuffer {
     if (signatureEncoding && typeof signature === 'string') {
-      sigBuffer = toAB(Buffer.from(signature, signatureEncoding));
-    } else {
-      sigBuffer = toAB(signature);
+      return toAB(Buffer.from(signature, signatureEncoding));
     }
-
-    return this.handle.verify(keyHandle, sigBuffer, ...options);
+    return toAB(signature);
   }
 }
 
@@ -319,7 +384,7 @@ export function sign(
   }
   const signer = new Sign(algorithm ?? '');
   signer.update(data);
-  return signer.sign(key);
+  return signer.signWithContext(key);
 }
 
 export function verify(
@@ -355,5 +420,5 @@ export function verify(
   }
   const verifier = new Verify(algorithm ?? '');
   verifier.update(data);
-  return verifier.verify(key, signature);
+  return verifier.verifyWithContext(key, signature);
 }

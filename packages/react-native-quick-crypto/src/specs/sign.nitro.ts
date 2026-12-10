@@ -12,6 +12,7 @@ export interface SignHandle
     padding?: number,
     saltLength?: number,
     dsaEncoding?: number,
+    context?: ArrayBuffer,
   ): ArrayBuffer;
 
   signOneShot(
@@ -21,6 +22,7 @@ export interface SignHandle
     padding?: number,
     saltLength?: number,
     dsaEncoding?: number,
+    context?: ArrayBuffer,
   ): Promise<ArrayBuffer>;
 }
 
@@ -36,6 +38,7 @@ export interface VerifyHandle
     padding?: number,
     saltLength?: number,
     dsaEncoding?: number,
+    context?: ArrayBuffer,
   ): boolean;
 
   verifyOneShot(
@@ -46,5 +49,6 @@ export interface VerifyHandle
     padding?: number,
     saltLength?: number,
     dsaEncoding?: number,
+    context?: ArrayBuffer,
   ): Promise<boolean>;
 }
