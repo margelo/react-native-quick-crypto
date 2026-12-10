@@ -13,7 +13,7 @@ A Nitro UI app (or any bare host) bundles the published package, including `crea
 
 ## Live tracker
 
-- [ ] Phase 1 (#1125): stop shipping `lib/commonjs/package.json`.
+- [x] Phase 1 (#1125): stop shipping `lib/commonjs/package.json`.
 - [ ] Phase 2 (#1126): import `readable-stream/lib/ours/browser.js` directly; RNQC sets `globalThis.global ??= globalThis` in a module evaluated before readable-stream; drop the now-unneeded `stream` alias/`global` line from `example-nitro`; update the bare-host guide (incl. #1127's removal of RNQC's own `global` read).
 - [ ] Phase 3: packed-artifact regression check (pack, install, Node `#nitro/*` resolution, Rolldown neutral bundle with `mainFields: ['module','main']`), wired into CI.
 - [ ] Qualification: tsc/lint/format, regression check, example app hash/hmac/cipher streams on iOS, example-nitro if feasible.
@@ -28,9 +28,13 @@ A Nitro UI app (or any bare host) bundles the published package, including `crea
 
 ## Assumptions
 
+- Phase 1 done inline by the orchestrator (one-line script change), not by a phase subagent.
+
 - Metro already resolves `readable-stream` to `lib/ours/browser.js` via the `browser` field, so the RN path is unchanged.
 
 ## Evidence
+
+- Phase 1 (parent c01b1352 + prepare edit): `bun run prepare` leaves no `lib/commonjs/package.json`; Node `createRequire(lib/commonjs/x.js).resolve('#nitro/ECDH')` -> `nitrogen/generated/shared/javascript/ECDH.cjs`. macOS, Node 22.
 
 ## Unverified
 
