@@ -281,6 +281,8 @@ const isValid = await subtle.verify(
 | ML-KEM-512/768/1024                       |   ✅   |   ✅    |  ✅   |      ✅      |     ✅     |
 | `SLH-DSA-{SHA2,SHAKE}-{128,192,256}{s,f}` |   ✅   |   ✅    |  ✅   |      ✅      |     ✅     |
 
+For SLH-DSA, `jwk` covers public keys only, and `raw-seed` is an export format only. `subtle.importKey('raw-seed', ...)` rejects SLH-DSA keys. To import a seed, see [Import an SLH-DSA private key from its seed](#import-an-slh-dsa-private-key-from-its-seed).
+
 ```ts
 // Export ML-DSA public key as JWK
 const jwk = await subtle.exportKey('jwk', keyPair.publicKey);
@@ -417,3 +419,27 @@ All twelve SLH-DSA variants are supported, using lowercase `SlhDsaKeyPairType` n
 One raw-key import may be queued or running process-wide. An overlapping call rejects with `SLH-DSA raw private key import busy`; await the current import before retrying. OpenSSL 3.6 or newer is required.
 
 The raw native method checks the ArrayBuffer brand, variant and length, synchronously copies at most 128 bytes, and attaches Promise callbacks before queuing work. It erases the owned input and releases admission before settling. The native key is moved into a fresh handle; the factory retains no key. Call `handle.dispose()` when a key is no longer needed, including after cancellation that occurs while awaiting an import. This drops that handle's reference immediately even when a resolved native Promise retains the handle; independent native owners keep their own references.
+
+## Import an SLH-DSA private key from its seed
+
+`createPrivateKeyAsync()` also accepts `format: 'raw-seed'`. Use it when you store the seed and not `PK.root`. The seed is `SK.seed || SK.prf || PK.seed`, the first three `n`-byte fields of the private key. It must be exactly 48, 72 or 96 bytes for the selected variant. RNQC derives `PK.root` on a worker thread, as FIPS 205 Algorithm 18 specifies, and returns a `PrivateKeyObject`.
+
+```ts
+import { createPrivateKeyAsync, createPublicKey } from 'react-native-quick-crypto';
+
+const privateKey = await createPrivateKeyAsync({
+  key: seed, // ArrayBuffer only
+  format: 'raw-seed',
+  asymmetricKeyType: 'slh-dsa-sha2-128s',
+});
+const publicKey = createPublicKey(privateKey);
+
+publicKey.export({ format: 'raw-public' }); // PK.seed || PK.root
+privateKey.export({ format: 'raw-private' }); // seed || PK.root
+privateKey.export({ format: 'raw-seed' }); // the seed
+```
+
+A seed import follows the rules of a `raw-private` import. The call copies the input before it returns. One SLH-DSA import may be queued or running process-wide, across both formats. A wrong type, variant or length rejects with `SLH-DSA raw seed import failed`. An overlapping call rejects with `SLH-DSA raw seed import busy`.
+
+Synchronous `createPrivateKey()` rejects SLH-DSA `raw-seed` input with an instruction to use this method. `export({ format: 'raw-seed' })` returns the seed of any SLH-DSA private key, however the key was created.
+

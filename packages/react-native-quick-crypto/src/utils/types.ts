@@ -555,9 +555,13 @@ export type CipherOFBType = 'aes-128-ofb' | 'aes-192-ofb' | 'aes-256-ofb';
 
 export type KeyObjectHandle = KeyObjectHandleType;
 
-// Raw JSI factory method: brand checks and callback attachment precede admission.
+// Raw JSI factory methods: brand checks and callback attachment precede admission.
 export interface SlhDsaPrivateKeyFactoryHandle extends KeyObjectHandleType {
   importSlhDsaRawPrivateKey(
+    variant: string,
+    key: ArrayBuffer,
+  ): Promise<KeyObjectHandle>;
+  importSlhDsaRawSeed(
     variant: string,
     key: ArrayBuffer,
   ): Promise<KeyObjectHandle>;
@@ -568,7 +572,9 @@ export function isSlhDsaPrivateKeyFactoryHandle(
 ): handle is SlhDsaPrivateKeyFactoryHandle {
   return (
     'importSlhDsaRawPrivateKey' in handle &&
-    typeof handle.importSlhDsaRawPrivateKey === 'function'
+    typeof handle.importSlhDsaRawPrivateKey === 'function' &&
+    'importSlhDsaRawSeed' in handle &&
+    typeof handle.importSlhDsaRawSeed === 'function'
   );
 }
 

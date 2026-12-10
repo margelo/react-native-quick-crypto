@@ -80,18 +80,22 @@ function createPublicKeyFromRaw(input: KeyInputObject): PublicKeyObject {
   return new PublicKeyObject(handle);
 }
 
-/** RNQC extension: validates and imports a complete SLH-DSA key off-thread.
+/** RNQC extension: imports an SLH-DSA private key off-thread. 'raw-private'
+ * validates a complete key. 'raw-seed' derives the key from its 3n-byte seed.
  * The native call snapshots the ArrayBuffer before this function returns.
  */
 export async function createPrivateKeyAsync(input: {
   key: ArrayBuffer;
-  format: 'raw-private';
+  format: 'raw-private' | 'raw-seed';
   asymmetricKeyType: SlhDsaKeyPairType;
 }): Promise<PrivateKeyObject> {
-  const error = 'SLH-DSA raw private key validation failed';
+  const seed = input?.format === 'raw-seed';
+  const error = seed
+    ? 'SLH-DSA raw seed import failed'
+    : 'SLH-DSA raw private key validation failed';
   if (
     !input ||
-    input.format !== 'raw-private' ||
+    (input.format !== 'raw-private' && !seed) ||
     typeof input.asymmetricKeyType !== 'string'
   ) {
     throw new Error(error);
@@ -114,7 +118,9 @@ export async function createPrivateKeyAsync(input: {
     if (!isSlhDsaPrivateKeyFactoryHandle(factory)) {
       throw new Error('SLH-DSA raw private key import is unavailable');
     }
-    const handle = await factory.importSlhDsaRawPrivateKey(variant, input.key);
+    const handle = await (seed
+      ? factory.importSlhDsaRawSeed(variant, input.key)
+      : factory.importSlhDsaRawPrivateKey(variant, input.key));
     try {
       return new PrivateKeyObject(handle);
     } catch (err) {
@@ -133,11 +139,9 @@ function createPrivateKeyFromRaw(input: KeyInputObject): PrivateKeyObject {
   if (typeof input.asymmetricKeyType !== 'string') {
     throw new Error('options.asymmetricKeyType is required for raw key import');
   }
-  if (
-    input.format === 'raw-private' &&
-    input.asymmetricKeyType.toLowerCase().startsWith('slh-dsa-')
-  ) {
-    throw new Error('SLH-DSA raw private keys require createPrivateKeyAsync()');
+  if (input.asymmetricKeyType.toLowerCase().startsWith('slh-dsa-')) {
+    const what = input.format === 'raw-seed' ? 'raw seeds' : 'raw private keys';
+    throw new Error(`SLH-DSA ${what} require createPrivateKeyAsync()`);
   }
   if (input.asymmetricKeyType === 'ec' && !input.namedCurve) {
     throw new Error('options.namedCurve is required for EC raw key import');

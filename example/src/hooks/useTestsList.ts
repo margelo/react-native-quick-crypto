@@ -36,6 +36,7 @@ import '../tests/prime/prime_tests';
 import '../tests/random/random_tests';
 import '../tests/scrypt/scrypt_tests';
 import '../tests/slhdsa/raw_private_validation';
+import '../tests/slhdsa/raw_seed_import';
 import '../tests/subtle/argon2_deriveBits';
 import '../tests/subtle/deriveBits';
 import '../tests/subtle/derive_key';
