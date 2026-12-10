@@ -56,8 +56,8 @@ namespace margelo::nitro::crypto {
       // Methods
       virtual void init(const std::string& algorithm) = 0;
       virtual void update(const std::shared_ptr<ArrayBuffer>& data) = 0;
-      virtual std::shared_ptr<ArrayBuffer> sign(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, std::optional<double> padding, std::optional<double> saltLength, std::optional<double> dsaEncoding) = 0;
-      virtual std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>> signOneShot(const std::string& algorithm, const std::shared_ptr<ArrayBuffer>& data, const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, std::optional<double> padding, std::optional<double> saltLength, std::optional<double> dsaEncoding) = 0;
+      virtual std::shared_ptr<ArrayBuffer> sign(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, std::optional<double> padding, std::optional<double> saltLength, std::optional<double> dsaEncoding, const std::optional<std::shared_ptr<ArrayBuffer>>& context) = 0;
+      virtual std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>> signOneShot(const std::string& algorithm, const std::shared_ptr<ArrayBuffer>& data, const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, std::optional<double> padding, std::optional<double> saltLength, std::optional<double> dsaEncoding, const std::optional<std::shared_ptr<ArrayBuffer>>& context) = 0;
 
     protected:
       // Hybrid Setup

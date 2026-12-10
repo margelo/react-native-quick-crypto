@@ -8,7 +8,9 @@
 #include <openssl/ec.h>
 #include <openssl/ecdsa.h>
 #include <openssl/evp.h>
+#include <openssl/params.h>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "../utils/QuickCryptoUtils.hpp"
@@ -29,6 +31,59 @@ inline std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> digestContextFor(
     throw std::runtime_error("Failed to digest data");
   }
   return ctx;
+}
+
+inline std::vector<uint8_t> contextBytes(const std::optional<std::shared_ptr<ArrayBuffer>>& context) {
+  if (!context.has_value() || !*context) {
+    return {};
+  }
+  return std::vector<uint8_t>((*context)->data(), (*context)->data() + (*context)->size());
+}
+
+constexpr size_t kMaxSignatureContextLength = 255;
+
+// Matched by name: provider-only keys such as ML-DSA do not report their legacy NID through EVP_PKEY_id.
+inline bool supportsContextString(EVP_PKEY* pkey) {
+  if (EVP_PKEY_is_a(pkey, "ED25519") || EVP_PKEY_is_a(pkey, "ED448")) {
+    return true;
+  }
+  const char* name = EVP_PKEY_get0_type_name(pkey);
+  if (name == nullptr) {
+    return false;
+  }
+  std::string_view type(name);
+  return type.starts_with("ML-DSA-") || type.starts_with("SLH-DSA-");
+}
+
+// Initializes a sign/verify context, passing a non-empty context string to OpenSSL as Node.js does.
+// An empty context is equivalent to none.
+inline void initDigestSignVerify(EVP_MD_CTX* ctx, EVP_PKEY* pkey, bool isSign, const std::vector<uint8_t>& context) {
+  const char* failure = isSign ? "Failed to initialize one-shot signing" : "Failed to initialize one-shot verification";
+  EVP_PKEY_CTX* pkey_ctx_raw = nullptr;
+  if (context.empty()) {
+    int ok = isSign ? EVP_DigestSignInit(ctx, &pkey_ctx_raw, nullptr, nullptr, pkey)
+                    : EVP_DigestVerifyInit(ctx, &pkey_ctx_raw, nullptr, nullptr, pkey);
+    if (ok <= 0) {
+      throw std::runtime_error(failure);
+    }
+    return;
+  }
+  if (!supportsContextString(pkey)) {
+    throw std::runtime_error("Context parameter is unsupported");
+  }
+  OSSL_PARAM params[3];
+  size_t n = 0;
+  params[n++] =
+      OSSL_PARAM_construct_octet_string(OSSL_SIGNATURE_PARAM_CONTEXT_STRING, const_cast<uint8_t*>(context.data()), context.size());
+  if (EVP_PKEY_is_a(pkey, "ED25519")) {
+    params[n++] = OSSL_PARAM_construct_utf8_string(OSSL_SIGNATURE_PARAM_INSTANCE, const_cast<char*>("Ed25519ctx"), 0);
+  }
+  params[n] = OSSL_PARAM_construct_end();
+  int ok = isSign ? EVP_DigestSignInit_ex(ctx, &pkey_ctx_raw, nullptr, nullptr, nullptr, pkey, params)
+                  : EVP_DigestVerifyInit_ex(ctx, &pkey_ctx_raw, nullptr, nullptr, nullptr, pkey, params);
+  if (ok <= 0) {
+    throw std::runtime_error(failure);
+  }
 }
 
 inline unsigned int getBytesOfRS(EVP_PKEY* pkey) {

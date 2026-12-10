@@ -56,7 +56,7 @@ import { getRandomValues } from './random';
 import { createHmac } from './hmac';
 import type { Kmac } from './specs/kmac.nitro';
 import { timingSafeEqual } from './utils/timingSafeEqual';
-import { createSign, createVerify } from './keys/signVerify';
+import { createSign, createVerify, sign, verify } from './keys/signVerify';
 import {
   ed_generateKeyPairWebCrypto,
   x_generateKeyPairWebCrypto,
@@ -363,8 +363,8 @@ for (const v of SLH_DSA_VARIANTS) {
     generateKey: null,
     exportKey: null,
     importKey: null,
-    sign: null,
-    verify: null,
+    sign: 'ContextParams',
+    verify: 'ContextParams',
   };
 }
 
@@ -2958,10 +2958,48 @@ function rsaSignVerify(
   );
 }
 
+function signatureContext(algorithm: SubtleAlgorithm): Uint8Array | undefined {
+  if (algorithm.context === undefined) return undefined;
+  const context = new Uint8Array(bufferLikeToArrayBuffer(algorithm.context));
+  if (context.byteLength > 255) {
+    throw lazyDOMException('context string must be at most 255 bytes', {
+      name: 'OperationError',
+      cause: Object.assign(
+        new RangeError('context string must be at most 255 bytes'),
+        {
+          code: 'ERR_OUT_OF_RANGE',
+        },
+      ),
+    });
+  }
+  return context.byteLength > 0 ? context : undefined;
+}
+
+function contextSignVerify(
+  key: CryptoKey,
+  data: BufferLike,
+  context: Uint8Array,
+  signature?: BufferLike,
+): ArrayBuffer | boolean {
+  const input = new Uint8Array(bufferLikeToArrayBuffer(data));
+  if (signature === undefined) {
+    return bufferLikeToArrayBuffer(
+      sign(null, input, { key: key.keyObject, context }),
+    );
+  }
+  return verify(
+    null,
+    input,
+    { key: key.keyObject, context },
+    new Uint8Array(bufferLikeToArrayBuffer(signature)),
+  );
+}
+
 function edSignVerify(
   key: CryptoKey,
   data: BufferLike,
   signature?: BufferLike,
+  context?: Uint8Array,
 ): ArrayBuffer | boolean {
   const isSign = signature === undefined;
   const expectedKeyType = isSign ? 'private' : 'public';
@@ -2972,6 +3010,8 @@ function edSignVerify(
       'InvalidAccessError',
     );
   }
+
+  if (context) return contextSignVerify(key, data, context, signature);
 
   // Get curve type from algorithm name (Ed25519 or Ed448)
   const algorithmName = key.algorithm.name;
@@ -2999,6 +3039,7 @@ function mldsaSignVerify(
   key: CryptoKey,
   data: BufferLike,
   signature?: BufferLike,
+  context?: Uint8Array,
 ): ArrayBuffer | boolean {
   const isSign = signature === undefined;
   const expectedKeyType = isSign ? 'private' : 'public';
@@ -3009,6 +3050,8 @@ function mldsaSignVerify(
       'InvalidAccessError',
     );
   }
+
+  if (context) return contextSignVerify(key, data, context, signature);
 
   const dataBuffer = bufferLikeToArrayBuffer(data);
 
@@ -3055,8 +3098,9 @@ const signVerify = (
     case 'RSA-PSS':
       return rsaSignVerify(key, data, 'pss', signature, algorithm.saltLength);
     case 'Ed25519':
-    case 'Ed448':
       return edSignVerify(key, data, signature);
+    case 'Ed448':
+      return edSignVerify(key, data, signature, signatureContext(algorithm));
     case 'ML-DSA-44':
     case 'ML-DSA-65':
     case 'ML-DSA-87':
@@ -3072,7 +3116,7 @@ const signVerify = (
     case 'SLH-DSA-SHAKE-192f':
     case 'SLH-DSA-SHAKE-256s':
     case 'SLH-DSA-SHAKE-256f':
-      return mldsaSignVerify(key, data, signature);
+      return mldsaSignVerify(key, data, signature, signatureContext(algorithm));
     case 'KMAC128':
     case 'KMAC256':
       return kmacSignVerify(key, data, algorithm, signature);
