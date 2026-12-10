@@ -1,0 +1,38 @@
+# 1125 + 1126: bundle the published package on bare hosts
+
+Base: `next` (RNQC 2.0). One PR closes #1125 and #1126 (merges into `next` don't auto-close; close by hand).
+
+## Problem
+
+- #1125: bob writes `lib/commonjs/package.json` (`{"type":"commonjs"}`), which starts a new package scope, so the root `imports` map (`#nitro/*`) does not apply to the 28 `lib/commonjs/specs/*.nitro.js` files. `exports["."].default` points there, so the published package does not bundle on bare hosts (Bun, Rolldown) and Node can't resolve it either.
+- #1126: `hash.ts`, `hmac.ts`, `cipher.ts` import `readable-stream`, whose `main` requires `stream` and whose internals require `process/` (`module.exports = global.process`). Bundlers that ignore the `browser` field (Nitro UI: Rolldown, `mainFields: ['module','main']`) fail on `stream`, and the bundle throws on bare Hermes without `global`.
+
+## Outcome
+
+A Nitro UI app (or any bare host) bundles the published package, including `createHash()` as a stream, without its own `stream` alias or `global` polyfill. The bare-host guide says what is still required.
+
+## Live tracker
+
+- [ ] Phase 1 (#1125): stop shipping `lib/commonjs/package.json`.
+- [ ] Phase 2 (#1126): import `readable-stream/lib/ours/browser.js` directly; RNQC sets `globalThis.global ??= globalThis` in a module evaluated before readable-stream; drop the now-unneeded `stream` alias/`global` line from `example-nitro`; update the bare-host guide (incl. #1127's removal of RNQC's own `global` read).
+- [ ] Phase 3: packed-artifact regression check (pack, install, Node `#nitro/*` resolution, Rolldown neutral bundle with `mainFields: ['module','main']`), wired into CI.
+- [ ] Qualification: tsc/lint/format, regression check, example app hash/hmac/cipher streams on iOS, example-nitro if feasible.
+- [ ] Independent review.
+- [ ] Move plan to `plans/done/`, `/pr`.
+
+## Decisions
+
+- One PR for #1125 and #1126 (user, 2026-12-09).
+- #1126 fix is in-package: direct `browser.js` import + RNQC-owned `global` alias. Rejected: shipping a nitro-ui bundler plugin (ties RNQC to alpha plugin API), docs-only (Nitro UI aliases need a patched bundler) (user, 2026-12-09).
+- #1125 fix: delete the nested file at build (recon reproduced: Node resolves, `bun build` bundles). Rejected: pointing `default` at ESM (bob's non-esm module output breaks Node), nested `imports` map (targets can't leave scope), `nitro-ui` condition (deferred; not needed).
+
+## Assumptions
+
+- Metro already resolves `readable-stream` to `lib/ours/browser.js` via the `browser` field, so the RN path is unchanged.
+
+## Evidence
+
+## Unverified
+
+- Rolldown/Nitro UI bundling of the packed artifact: settled by the Phase 3 check.
+- Runtime of the RN path after the import change: settled by example-app hash/cipher stream tests.
