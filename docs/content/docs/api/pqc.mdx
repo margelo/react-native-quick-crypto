@@ -160,6 +160,15 @@ const isValid = verify(null, message, publicKey, signature);
 console.log('Valid:', isValid); // true
 ```
 
+Signing with an `s` parameter set can take hundreds of milliseconds. Pass a callback to `sign()` or `verify()` to compute on a background thread and keep the JS thread free. See [sign()](/docs/api/signing#signalgorithm-data-key-callback).
+
+```ts
+sign(null, message, privateKey, (err, signature) => {
+  if (err) throw err;
+  // use signature
+});
+```
+
 ---
 
 ## WebCrypto API

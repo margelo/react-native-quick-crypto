@@ -29,6 +29,15 @@ export declare class SignHandle extends HybridObject {
     saltLength?: number,
     dsaEncoding?: number,
   ): ArrayBuffer;
+
+  signOneShot(
+    algorithm: string,
+    data: ArrayBuffer,
+    keyHandle: KeyObjectHandle,
+    padding?: number,
+    saltLength?: number,
+    dsaEncoding?: number,
+  ): Promise<ArrayBuffer>;
 }
 
 @Apple({
@@ -58,4 +67,14 @@ export declare class VerifyHandle extends HybridObject {
     saltLength?: number,
     dsaEncoding?: number,
   ): boolean;
+
+  verifyOneShot(
+    algorithm: string,
+    data: ArrayBuffer,
+    keyHandle: KeyObjectHandle,
+    signature: ArrayBuffer,
+    padding?: number,
+    saltLength?: number,
+    dsaEncoding?: number,
+  ): Promise<boolean>;
 }

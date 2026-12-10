@@ -3,6 +3,7 @@ import {
   sign,
   verify,
   generateKeyPair,
+  generateKeyPairSync,
   createPrivateKey,
   createPublicKey,
   constants,
@@ -453,3 +454,185 @@ test(SUITE, 'verify callback receives error for invalid key', async () => {
     );
   });
 });
+
+const slowSigningKeyType = 'slh-dsa-sha2-128s';
+
+type SignKey = Parameters<typeof sign>[2];
+type SignData = Parameters<typeof sign>[1];
+
+function signWithCallback(
+  algorithm: string | null,
+  data: SignData,
+  key: SignKey,
+): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    sign(algorithm, data, key, (err, signature) => {
+      if (err) reject(err);
+      else resolve(signature!);
+    });
+  });
+}
+
+function verifyWithCallback(
+  algorithm: string | null,
+  data: SignData,
+  key: SignKey,
+  signature: SignData,
+): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    verify(algorithm, data, key, signature, (err, result) => {
+      if (err) reject(err);
+      else resolve(result!);
+    });
+  });
+}
+
+function arrayBufferOf(bytes: Buffer): ArrayBuffer {
+  return Uint8Array.from(bytes).buffer;
+}
+
+test(SUITE, 'callback results match the synchronous form', async () => {
+  const ed = generateKeyPairSync('ed25519');
+  const deterministicSchemes: [string | null, SignKey, SignKey][] = [
+    ['SHA256', rsaPrivateKeyPem, rsaPublicKeyPem],
+    [null, ed.privateKey, ed.publicKey],
+  ];
+  for (const [algorithm, privateKey, publicKey] of deterministicSchemes) {
+    const expected = sign(algorithm, testDataBuffer, privateKey);
+    const signature = await signWithCallback(
+      algorithm,
+      testDataBuffer,
+      privateKey,
+    );
+    expect(signature.toString('hex')).to.equal(expected.toString('hex'));
+    expect(
+      await verifyWithCallback(algorithm, testDataBuffer, publicKey, signature),
+    ).to.equal(true);
+    expect(
+      await verifyWithCallback(algorithm, 'Wrong data', publicKey, signature),
+    ).to.equal(false);
+  }
+});
+
+test(
+  SUITE,
+  'callback form applies padding, saltLength and dsaEncoding',
+  async () => {
+    const pss = { padding: constants.RSA_PKCS1_PSS_PADDING, saltLength: 32 };
+    const pssSignature = await signWithCallback('SHA256', testData, {
+      key: rsaPrivateKeyPem,
+      ...pss,
+    });
+    const pssKey = { key: rsaPublicKeyPem, ...pss };
+    expect(verify('SHA256', testData, pssKey, pssSignature)).to.equal(true);
+    expect(
+      await verifyWithCallback('SHA256', testData, pssKey, pssSignature),
+    ).to.equal(true);
+    expect(
+      await verifyWithCallback(
+        'SHA256',
+        testData,
+        rsaPublicKeyPem,
+        pssSignature,
+      ),
+    ).to.equal(false);
+
+    const ec = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    const p1363Signature = await signWithCallback('SHA256', testData, {
+      key: ec.privateKey,
+      dsaEncoding: 'ieee-p1363',
+    });
+    const p1363Key = { key: ec.publicKey, dsaEncoding: 'ieee-p1363' as const };
+    expect(p1363Signature.length).to.equal(64);
+    expect(verify('SHA256', testData, p1363Key, p1363Signature)).to.equal(true);
+    expect(
+      await verifyWithCallback('SHA256', testData, p1363Key, p1363Signature),
+    ).to.equal(true);
+  },
+);
+
+test(
+  SUITE,
+  'callback form delivers native errors to the callback',
+  async () => {
+    const delivered: (Error | null)[] = [];
+    const pending = new Promise<void>(resolve => {
+      sign('not-a-digest', testData, rsaPrivateKeyPem, err => {
+        delivered.push(err);
+        resolve();
+      });
+    });
+    const deliveredBeforeReturn = delivered.length;
+    await pending;
+    expect(deliveredBeforeReturn).to.equal(0);
+    expect(delivered[0]).to.be.instanceOf(Error);
+    expect(delivered[0]?.message).to.include('Unsupported hash algorithm');
+  },
+);
+
+test(SUITE, 'callback form snapshots data and signature', async () => {
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+  const expected = sign(null, testDataBuffer, privateKey);
+
+  const data = arrayBufferOf(testDataBuffer);
+  const signing = signWithCallback(null, data, privateKey);
+  new Uint8Array(data).fill(0);
+  const signature = await signing;
+  expect(signature.toString('hex')).to.equal(expected.toString('hex'));
+
+  const verifiedData = arrayBufferOf(testDataBuffer);
+  const verifiedSignature = arrayBufferOf(signature);
+  const verifying = verifyWithCallback(
+    null,
+    verifiedData,
+    publicKey,
+    verifiedSignature,
+  );
+  new Uint8Array(verifiedData).fill(0);
+  new Uint8Array(verifiedSignature).fill(0);
+  expect(await verifying).to.equal(true);
+});
+
+test(
+  SUITE,
+  'callback form finishes after the key object is disposed',
+  async () => {
+    const { privateKey, publicKey } = generateKeyPairSync(slowSigningKeyType);
+    const verifyKey = createPublicKey(
+      publicKey.export({ type: 'spki', format: 'pem' }),
+    );
+    const signing = signWithCallback(null, testDataBuffer, privateKey);
+    privateKey.handle.dispose();
+    const signature = await signing;
+
+    const verifying = verifyWithCallback(
+      null,
+      testDataBuffer,
+      publicKey,
+      signature,
+    );
+    publicKey.handle.dispose();
+    expect(await verifying).to.equal(true);
+    expect(verify(null, testDataBuffer, verifyKey, signature)).to.equal(true);
+  },
+);
+
+test(
+  SUITE,
+  'callback form returns before SLH-DSA signing finishes',
+  async () => {
+    const { privateKey, publicKey } = generateKeyPairSync(slowSigningKeyType);
+    let started = Date.now();
+    sign(null, testDataBuffer, privateKey);
+    const blockedFor = Date.now() - started;
+
+    started = Date.now();
+    const signing = signWithCallback(null, testDataBuffer, privateKey);
+    const returnedAfter = Date.now() - started;
+
+    expect(returnedAfter).to.be.lessThan(blockedFor / 2);
+    expect(verify(null, testDataBuffer, publicKey, await signing)).to.equal(
+      true,
+    );
+  },
+);

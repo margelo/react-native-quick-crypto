@@ -392,6 +392,17 @@ const signature = sign('sha256', Buffer.from('data'), privateKey);
 const isValid = verify('sha256', Buffer.from('data'), publicKey, signature);
 ```
 
+With a `callback`, the signature is computed on a background thread and the JS thread stays free. `sign()` copies `data` and takes its own reference to the key before it returns, so later changes to `data`, or disposing the key, do not affect the result. Errors are passed to the callback and never thrown from the call.
+
+```ts
+// Slow keys, such as the SLH-DSA `s` parameter sets, without blocking the UI.
+// `privateKey` is an SLH-DSA-SHA2-128s key object.
+sign(null, Buffer.from('data'), privateKey, (err, signature) => {
+  if (err) throw err;
+  console.log(signature.length); // 7856
+});
+```
+
 ### verify(algorithm, data, key, signature[, callback])
 
 One-shot verification function. Pairs with `sign()`.
@@ -406,7 +417,9 @@ One-shot verification function. Pairs with `sign()`.
 | `signature` | `Buffer \| TypedArray \| DataView` | Signature to verify |
 | `callback` | `Function` | Optional `(err, result)` callback |
 
-**Returns:** `boolean`
+**Returns:** `boolean` (sync) or `void` (with callback)
+
+With a `callback`, verification runs on a background thread under the same rules as `sign()`. `data` and `signature` are both copied before the call returns.
 
 ---
 
@@ -1123,19 +1136,18 @@ const sig2 = sign2.sign(key2);
 1. **Verification is 10× faster than signing** - batch verify when possible
 2. **Use ECDSA for better performance** - 10-100× faster than RSA
 3. **Consider Ed25519 for maximum speed** - fastest option available
-4. **Run signing on background thread** for large files to avoid UI freezes
+4. **Pass a callback to `sign()` and `verify()`** to compute on a background thread and avoid UI freezes. The forms without a callback, and the `Sign` and `Verify` classes, run on the JS thread.
 
 ```ts
 // Example: Background signing
-import { createSign } from 'react-native-quick-crypto';
+import { sign } from 'react-native-quick-crypto';
 
-async function signInBackground(data: string, key: any): Promise<string> {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      const sign = createSign('SHA256');
-      sign.update(data);
-      resolve(sign.sign(key, 'hex'));
-    }, 0);
+function signInBackground(data: string, key: any): Promise<string> {
+  return new Promise((resolve, reject) => {
+    sign('SHA256', Buffer.from(data), key, (err, signature) => {
+      if (err) reject(err);
+      else resolve(signature.toString('hex'));
+    });
   });
 }
 ```

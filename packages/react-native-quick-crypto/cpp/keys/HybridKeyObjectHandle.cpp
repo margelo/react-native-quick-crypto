@@ -148,7 +148,6 @@ const std::shared_ptr<const HybridClass>& HybridKeyObjectHandle::Class::get() {
   return hybridClass;
 }
 
-// All current operations on a key handle run synchronously on the JS thread.
 // EVP contexts and KeyObjectData copies retain their own references; dropping
 // this handle's reference must not invalidate those independent owners.
 void HybridKeyObjectHandle::dispose() {

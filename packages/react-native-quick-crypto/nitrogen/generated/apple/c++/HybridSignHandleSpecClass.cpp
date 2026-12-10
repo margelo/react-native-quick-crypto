@@ -11,6 +11,7 @@
 #include <memory>
 #include <QuickCrypto/HybridKeyObjectHandleSpec.hpp>
 #include <optional>
+#include <NitroModules/Promise.hpp>
 #include <utility>
 #include "HybridSignHandle.hpp"
 #include <memory>
@@ -33,6 +34,7 @@ namespace margelo::nitro::crypto {
       clazz.registerHybridMethod("init", &HybridSignHandleSpec::init);
       clazz.registerHybridMethod("update", &HybridSignHandleSpec::update);
       clazz.registerHybridMethod("sign", &HybridSignHandleSpec::sign);
+      clazz.registerHybridMethod("signOneShot", &HybridSignHandleSpec::signOneShot);
       clazz.registerHybridConstructor(&HybridSignHandleSpecBindings::constructor);
     });
     return hybridClass;
