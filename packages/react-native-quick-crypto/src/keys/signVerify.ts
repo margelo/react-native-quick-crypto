@@ -24,12 +24,37 @@ interface KeyInputObject {
   padding?: number;
   saltLength?: number;
   dsaEncoding?: 'der' | 'ieee-p1363';
+  context?: ArrayBufferView;
 }
 
 interface SignOptions {
   padding?: number;
   saltLength?: number;
   dsaEncoding?: 'der' | 'ieee-p1363';
+  context?: ArrayBuffer;
+}
+
+const MAX_CONTEXT_LENGTH = 255;
+
+function contextToArrayBuffer(context: unknown): ArrayBuffer | undefined {
+  if (context === undefined) return undefined;
+  if (!ArrayBuffer.isView(context)) {
+    throw Object.assign(
+      new TypeError(
+        'The "options.context" property must be an instance of Buffer, TypedArray, or DataView.',
+      ),
+      { code: 'ERR_INVALID_ARG_TYPE' },
+    );
+  }
+  if (context.byteLength > MAX_CONTEXT_LENGTH) {
+    throw Object.assign(
+      new RangeError(
+        `context string must be at most ${MAX_CONTEXT_LENGTH} bytes`,
+      ),
+      { code: 'ERR_OUT_OF_RANGE' },
+    );
+  }
+  return toAB(context);
 }
 
 interface PreparedKey {
@@ -78,13 +103,20 @@ function prepareKey(key: KeyInput, isPublic: boolean): PreparedKey {
       padding,
       saltLength,
       dsaEncoding,
+      context,
     } = keyObj;
+    const options: SignOptions = {
+      padding,
+      saltLength,
+      dsaEncoding,
+      context: contextToArrayBuffer(context),
+    };
 
     // Nested KeyObject
     if (data instanceof KeyObject) {
       return {
         keyObject: data,
-        options: { padding, saltLength, dsaEncoding },
+        options,
       };
     }
 
@@ -92,7 +124,7 @@ function prepareKey(key: KeyInput, isPublic: boolean): PreparedKey {
     if (isCryptoKey(data)) {
       return {
         keyObject: (data as CryptoKey).keyObject,
-        options: { padding, saltLength, dsaEncoding },
+        options,
       };
     }
 
@@ -129,7 +161,7 @@ function prepareKey(key: KeyInput, isPublic: boolean): PreparedKey {
 
     return {
       keyObject,
-      options: { padding, saltLength, dsaEncoding },
+      options,
     };
   }
 
@@ -159,6 +191,7 @@ type NativeKeyArgs = [
   padding: number | undefined,
   saltLength: number | undefined,
   dsaEncoding: number | undefined,
+  context: ArrayBuffer | undefined,
 ];
 
 function nativeKeyArgs(key: KeyInput, isPublic: boolean): NativeKeyArgs {
@@ -168,6 +201,7 @@ function nativeKeyArgs(key: KeyInput, isPublic: boolean): NativeKeyArgs {
     options?.padding,
     getSaltLength(options),
     dsaEncodingToNumber(options?.dsaEncoding),
+    options?.context,
   ];
 }
 
@@ -226,7 +260,6 @@ export class Verify {
 
     const [keyHandle, ...options] = nativeKeyArgs(publicKey, true);
 
-    // Convert signature to ArrayBuffer
     let sigBuffer: ArrayBuffer;
     if (signatureEncoding && typeof signature === 'string') {
       sigBuffer = toAB(Buffer.from(signature, signatureEncoding));

@@ -23,10 +23,12 @@ class HybridSignHandle : public HybridSignHandleSpec {
   void init(const std::string& algorithm) override;
   void update(const ArrayBuffer& data) override;
   ArrayBuffer sign(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const std::optional<double>& padding,
-                   const std::optional<double>& saltLength, const std::optional<double>& dsaEncoding) override;
+                   const std::optional<double>& saltLength, const std::optional<double>& dsaEncoding,
+                   const std::optional<ArrayBuffer>& context) override;
   Promise<ArrayBuffer> signOneShot(const std::string& algorithm, const ArrayBuffer& data,
                                    const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle, const std::optional<double>& padding,
-                                   const std::optional<double>& saltLength, const std::optional<double>& dsaEncoding) override;
+                                   const std::optional<double>& saltLength, const std::optional<double>& dsaEncoding,
+                                   const std::optional<ArrayBuffer>& context) override;
 
  private:
   EVP_MD_CTX* md_ctx = nullptr;

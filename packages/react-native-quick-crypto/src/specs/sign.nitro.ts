@@ -28,6 +28,7 @@ export declare class SignHandle extends HybridObject {
     padding?: number,
     saltLength?: number,
     dsaEncoding?: number,
+    context?: ArrayBuffer,
   ): ArrayBuffer;
 
   signOneShot(
@@ -37,6 +38,7 @@ export declare class SignHandle extends HybridObject {
     padding?: number,
     saltLength?: number,
     dsaEncoding?: number,
+    context?: ArrayBuffer,
   ): Promise<ArrayBuffer>;
 }
 
@@ -66,6 +68,7 @@ export declare class VerifyHandle extends HybridObject {
     padding?: number,
     saltLength?: number,
     dsaEncoding?: number,
+    context?: ArrayBuffer,
   ): boolean;
 
   verifyOneShot(
@@ -76,5 +79,6 @@ export declare class VerifyHandle extends HybridObject {
     padding?: number,
     saltLength?: number,
     dsaEncoding?: number,
+    context?: ArrayBuffer,
   ): Promise<boolean>;
 }
