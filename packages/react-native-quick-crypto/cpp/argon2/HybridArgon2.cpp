@@ -27,6 +27,7 @@ static std::shared_ptr<ArrayBuffer> hashImpl(const std::string& algorithm, const
                                              const std::shared_ptr<ArrayBuffer>& nonce, double parallelism, double tagLength, double memory,
                                              double passes, double version, const std::optional<std::shared_ptr<ArrayBuffer>>& secret,
                                              const std::optional<std::shared_ptr<ArrayBuffer>>& associatedData) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
 
   auto type = parseAlgorithm(algorithm);
 

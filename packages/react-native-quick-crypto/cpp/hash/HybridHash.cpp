@@ -24,8 +24,7 @@ HybridHash::~HybridHash() {
 }
 
 void HybridHash::createHash(const std::string& hashAlgorithmArg, const std::optional<double> outputLengthArg) {
-  // Clear any previous OpenSSL errors to prevent pollution
-  clearOpenSSLErrors();
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
 
   // Clean up existing resources before creating new ones
   if (ctx) {
