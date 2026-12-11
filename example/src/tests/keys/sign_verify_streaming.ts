@@ -302,7 +302,7 @@ test(SUITE, 'Verify fails with tampered signature', () => {
 
 // --- Ed25519 Tests ---
 
-test(SUITE, 'Ed25519 sign and verify', async () => {
+test(SUITE, 'Ed25519 rejects a digest, as Node.js does', async () => {
   const { privateKey, publicKey } = await new Promise<{
     privateKey: string;
     publicKey: string;
@@ -324,15 +324,12 @@ test(SUITE, 'Ed25519 sign and verify', async () => {
     );
   });
 
-  const sign = createSign('SHA512');
-  sign.update(testData);
-  const signature = sign.sign(privateKey);
-
-  const verify = createVerify('SHA512');
-  verify.update(testData);
-  const isValid = verify.verify(publicKey, signature);
-
-  expect(isValid).to.equal(true);
+  expect(() => createSign('SHA512').update(testData).sign(privateKey)).to.throw(
+    'Unsupported crypto operation',
+  );
+  expect(() =>
+    createVerify('SHA512').update(testData).verify(publicKey, Buffer.alloc(64)),
+  ).to.throw('Unsupported crypto operation');
 });
 
 // --- ECDSA Tests ---
