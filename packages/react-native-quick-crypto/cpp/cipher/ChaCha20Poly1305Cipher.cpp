@@ -1,5 +1,6 @@
 #include "ChaCha20Poly1305Cipher.hpp"
 #include "QuickCryptoUtils.hpp"
+#include <ncrypto.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
 #include <stdexcept>
@@ -7,6 +8,7 @@
 namespace margelo::nitro::crypto {
 
 void ChaCha20Poly1305Cipher::init(const std::shared_ptr<ArrayBuffer> cipher_key, const std::shared_ptr<ArrayBuffer> iv) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   // Resetting the unique_ptr frees any previous context.
   ctx.reset();
 
@@ -60,6 +62,7 @@ void ChaCha20Poly1305Cipher::init(const std::shared_ptr<ArrayBuffer> cipher_key,
 }
 
 std::shared_ptr<ArrayBuffer> ChaCha20Poly1305Cipher::update(const std::shared_ptr<ArrayBuffer>& data) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   checkCtx();
   checkNotFinalized();
   has_update_called = true;
@@ -86,6 +89,7 @@ std::shared_ptr<ArrayBuffer> ChaCha20Poly1305Cipher::update(const std::shared_pt
 }
 
 std::shared_ptr<ArrayBuffer> ChaCha20Poly1305Cipher::final() {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   checkCtx();
   checkNotFinalized();
 
@@ -115,6 +119,7 @@ std::shared_ptr<ArrayBuffer> ChaCha20Poly1305Cipher::final() {
 }
 
 bool ChaCha20Poly1305Cipher::setAAD(const std::shared_ptr<ArrayBuffer>& data, std::optional<double> plaintextLength) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   checkCtx();
   checkAADBeforeUpdate();
   size_t aad_len = data->size();
@@ -131,6 +136,7 @@ bool ChaCha20Poly1305Cipher::setAAD(const std::shared_ptr<ArrayBuffer>& data, st
 }
 
 std::shared_ptr<ArrayBuffer> ChaCha20Poly1305Cipher::getAuthTag() {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   checkCtx();
   if (!is_cipher) {
     throw std::runtime_error("getAuthTag can only be called during encryption");
@@ -153,6 +159,7 @@ std::shared_ptr<ArrayBuffer> ChaCha20Poly1305Cipher::getAuthTag() {
 }
 
 bool ChaCha20Poly1305Cipher::setAuthTag(const std::shared_ptr<ArrayBuffer>& tag) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   checkCtx();
   if (is_cipher) {
     throw std::runtime_error("setAuthTag can only be called during decryption");

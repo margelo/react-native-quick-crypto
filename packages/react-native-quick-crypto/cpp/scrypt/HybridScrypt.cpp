@@ -7,6 +7,7 @@
 
 #include "HybridScrypt.hpp"
 #include "QuickCryptoUtils.hpp"
+#include <ncrypto.h>
 
 namespace margelo::nitro::crypto {
 
@@ -25,6 +26,7 @@ std::shared_ptr<Promise<std::shared_ptr<ArrayBuffer>>> HybridScrypt::deriveKey(c
 std::shared_ptr<ArrayBuffer> HybridScrypt::deriveKeySync(const std::shared_ptr<ArrayBuffer>& password,
                                                          const std::shared_ptr<ArrayBuffer>& salt, double N, double r, double p,
                                                          double maxmem, double keylen) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   // Use EVP_PBE_scrypt to match Node.js implementation exactly
   // All parameters are uint64_t for this API (unlike EVP_KDF which uses uint32_t for r/p)
   uint64_t n_val = static_cast<uint64_t>(N);
