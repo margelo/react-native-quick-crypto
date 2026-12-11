@@ -71,7 +71,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - QuickCrypto (1.1.10):
+  - QuickCrypto (1.1.11):
     - boost
     - DoubleConversion
     - fast_float
@@ -3314,7 +3314,7 @@ SPEC CHECKSUMS:
   MMKVCore: 3d16ce9f7d411e135020915fde98a056859a1efa
   NitroMmkv: a623a409cb3716ec838b04c39bbc6fb59fe83a02
   NitroModules: d5e56b00e1baa7b910a1f75f6c709870e89fe189
-  QuickCrypto: ddf6d590fea7010127d2a69b104efe2a4f71e68d
+  QuickCrypto: d67a9217c998eaf4b491b4779d9fc9a98dda0a9a
   RCT-Folly: 36c4f904fb6cd0219dcb76b94e9502d2a72fab0b
   RCTDeprecation: 19889c4f12a004b88950b45f535dcbb3a499f81a
   RCTRequired: d9e2cbd5fa2b8a0908c2a2f8df8fd6eb6c092298
