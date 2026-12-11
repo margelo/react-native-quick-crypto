@@ -853,11 +853,17 @@ AsymmetricKeyType HybridKeyObjectHandle::getAsymmetricKeyType() {
   }
 
 #if OPENSSL_VERSION_NUMBER >= 0x30500000L
-  // EVP_PKEY_id returns -1 for provider-only key types (e.g. ML-KEM, SLH-DSA)
+  // EVP_PKEY_id returns -1 for provider-only key types (e.g. ML-DSA, ML-KEM, SLH-DSA)
   // Fall back to string-based type name comparison
   const char* typeName = EVP_PKEY_get0_type_name(pkey.get());
   if (typeName != nullptr) {
     std::string name(typeName);
+    if (name == "ML-DSA-44")
+      return AsymmetricKeyType::ML_DSA_44;
+    if (name == "ML-DSA-65")
+      return AsymmetricKeyType::ML_DSA_65;
+    if (name == "ML-DSA-87")
+      return AsymmetricKeyType::ML_DSA_87;
     if (name == "ML-KEM-512")
       return AsymmetricKeyType::ML_KEM_512;
     if (name == "ML-KEM-768")

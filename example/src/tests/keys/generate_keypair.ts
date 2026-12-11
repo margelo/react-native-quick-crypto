@@ -4,7 +4,14 @@ import {
   createSign,
   createVerify,
   createPrivateKey,
+  createPublicKey,
+  sign,
+  verify,
+  Buffer,
+  PrivateKeyObject,
+  PublicKeyObject,
 } from 'react-native-quick-crypto';
+import type { JWK } from 'react-native-quick-crypto';
 import { expect } from 'chai';
 import { test, assertThrowsAsync } from '../util';
 
@@ -868,4 +875,185 @@ test(SUITE, 'generateKeyPairSync DH with DER encoding', () => {
   expect(publicKey instanceof ArrayBuffer).to.equal(true);
   expect((privateKey as ArrayBuffer).byteLength).to.be.greaterThan(0);
   expect((publicKey as ArrayBuffer).byteLength).to.be.greaterThan(0);
+});
+
+// --- ML-DSA Key Generation Tests ---
+
+const ML_DSA_SIZES = [
+  { type: 'ml-dsa-44', publicKey: 1312 },
+  { type: 'ml-dsa-65', publicKey: 1952 },
+  { type: 'ml-dsa-87', publicKey: 2592 },
+] as const;
+
+for (const { type, publicKey: publicKeySize } of ML_DSA_SIZES) {
+  test(SUITE, `generateKeyPairSync ${type} returns KeyObjects`, () => {
+    const { publicKey, privateKey } = generateKeyPairSync(type);
+
+    expect(publicKey).to.be.instanceOf(PublicKeyObject);
+    expect(privateKey).to.be.instanceOf(PrivateKeyObject);
+    expect(publicKey.asymmetricKeyType).to.equal(type);
+    expect(privateKey.asymmetricKeyType).to.equal(type);
+    expect(publicKey.export({ format: 'raw-public' }).length).to.equal(
+      publicKeySize,
+    );
+    expect(privateKey.export({ format: 'raw-seed' }).length).to.equal(32);
+
+    const data = Buffer.from('ml-dsa generateKeyPairSync');
+    const signature = sign(null, data, privateKey);
+    expect(verify(null, data, publicKey, signature)).to.equal(true);
+  });
+
+  test(SUITE, `generateKeyPair ${type} with PEM encoding`, async () => {
+    const { publicKey, privateKey } = await new Promise<{
+      publicKey: string;
+      privateKey: string;
+    }>((resolve, reject) => {
+      generateKeyPair(
+        type,
+        {
+          publicKeyEncoding: { type: 'spki', format: 'pem' },
+          privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+        },
+        (err, pubKey, privKey) => {
+          if (err) reject(err);
+          else
+            resolve({
+              publicKey: pubKey as string,
+              privateKey: privKey as string,
+            });
+        },
+      );
+    });
+
+    expect(publicKey).to.match(/^-----BEGIN PUBLIC KEY-----/);
+    expect(privateKey).to.match(/^-----BEGIN PRIVATE KEY-----/);
+
+    const data = Buffer.from('ml-dsa generateKeyPair');
+    const signature = sign(null, data, privateKey);
+    expect(verify(null, data, publicKey, signature)).to.equal(true);
+  });
+}
+
+test(SUITE, 'generateKeyPairSync ml-dsa-65 with DER encoding', () => {
+  const { publicKey, privateKey } = generateKeyPairSync('ml-dsa-65', {
+    publicKeyEncoding: { type: 'spki', format: 'der' },
+    privateKeyEncoding: { type: 'pkcs8', format: 'der' },
+  });
+
+  const pub = createPublicKey({
+    key: Buffer.from(publicKey as ArrayBuffer),
+    format: 'der',
+    type: 'spki',
+  });
+  const priv = createPrivateKey({
+    key: Buffer.from(privateKey as ArrayBuffer),
+    format: 'der',
+    type: 'pkcs8',
+  });
+  expect(pub.asymmetricKeyType).to.equal('ml-dsa-65');
+  expect(priv.asymmetricKeyType).to.equal('ml-dsa-65');
+});
+
+test(SUITE, 'generateKeyPairSync ml-dsa-44 with raw encodings', () => {
+  const { publicKey, privateKey } = generateKeyPairSync('ml-dsa-44', {
+    publicKeyEncoding: { format: 'raw-public' },
+    privateKeyEncoding: { format: 'raw-seed' },
+  });
+
+  expect((publicKey as Buffer).length).to.equal(1312);
+  expect((privateKey as Buffer).length).to.equal(32);
+
+  const priv = createPrivateKey({
+    key: privateKey as Buffer,
+    format: 'raw-seed',
+    asymmetricKeyType: 'ml-dsa-44',
+  });
+  const pub = createPublicKey(priv);
+  const reExported = pub.export({ format: 'raw-public' });
+  expect(Buffer.compare(reExported, publicKey as Buffer)).to.equal(0);
+});
+
+test(SUITE, 'generateKeyPairSync ml-dsa-87 with JWK encoding', () => {
+  const { publicKey, privateKey } = generateKeyPairSync('ml-dsa-87', {
+    publicKeyEncoding: { format: 'jwk' },
+    privateKeyEncoding: { format: 'jwk' },
+  });
+  const pubJwk = publicKey as JWK;
+  const privJwk = privateKey as JWK;
+
+  expect(pubJwk.kty).to.equal('AKP');
+  expect(pubJwk.alg).to.equal('ML-DSA-87');
+  expect(pubJwk.priv).to.equal(undefined);
+  expect(privJwk.kty).to.equal('AKP');
+  expect(privJwk.pub).to.equal(pubJwk.pub);
+  expect(Buffer.from(privJwk.priv!, 'base64url').length).to.equal(32);
+});
+
+test(SUITE, 'generateKeyPairSync ml-dsa-44 PKCS#8 PEM with passphrase', () => {
+  const { privateKey } = generateKeyPairSync('ml-dsa-44', {
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: {
+      type: 'pkcs8',
+      format: 'pem',
+      cipher: 'aes-256-cbc',
+      passphrase: 'top secret',
+    },
+  });
+
+  expect(privateKey).to.match(/^-----BEGIN ENCRYPTED PRIVATE KEY-----/);
+  const priv = createPrivateKey({
+    key: privateKey as string,
+    format: 'pem',
+    passphrase: 'top secret',
+  });
+  expect(priv.asymmetricKeyType).to.equal('ml-dsa-44');
+});
+
+test(SUITE, 'generateKeyPairSync ml-dsa-44 rejects raw-private', () => {
+  expect(() =>
+    generateKeyPairSync('ml-dsa-44', {
+      privateKeyEncoding: { format: 'raw-private' },
+    }),
+  ).to.throw(/raw-private is not supported for ML-DSA-44 keys/);
+});
+
+test(SUITE, 'generateKeyPairSync ml-dsa-44 rejects encrypted JWK', () => {
+  expect(() =>
+    generateKeyPairSync('ml-dsa-44', {
+      publicKeyEncoding: { format: 'jwk' },
+      privateKeyEncoding: {
+        format: 'jwk',
+        cipher: 'aes-256-cbc',
+        passphrase: 'top secret',
+      },
+    }),
+  ).to.throw(/jwk does not support encryption/);
+});
+
+test(SUITE, 'generateKeyPairSync slh-dsa-sha2-128f public JWK', () => {
+  const { publicKey } = generateKeyPairSync('slh-dsa-sha2-128f', {
+    publicKeyEncoding: { format: 'jwk' },
+  });
+  const pubJwk = publicKey as JWK;
+
+  expect(pubJwk.kty).to.equal('AKP');
+  expect(pubJwk.alg).to.equal('SLH-DSA-SHA2-128f');
+  expect(pubJwk.priv).to.equal(undefined);
+});
+
+test(SUITE, 'generateKeyPairSync slh-dsa-sha2-128f rejects private JWK', () => {
+  expect(() =>
+    generateKeyPairSync('slh-dsa-sha2-128f', {
+      privateKeyEncoding: { format: 'jwk' },
+    }),
+  ).to.throw(/SLH-DSA private keys do not support JWK export/);
+});
+
+test(SUITE, 'generateKeyPairSync ml-dsa-44 rejects pkcs1 encoding', () => {
+  expect(() =>
+    generateKeyPairSync('ml-dsa-44', {
+      publicKeyEncoding: { type: 'pkcs1', format: 'pem' },
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    }),
+  ).to.throw(/pkcs1 can only be used for RSA keys/);
 });

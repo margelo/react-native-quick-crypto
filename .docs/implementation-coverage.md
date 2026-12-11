@@ -202,6 +202,9 @@ These algorithms provide quantum-resistant cryptography.
 | `x25519`             |   ✅   |
 | `x448`               |   ✅   |
 | `dh`                 |   ✅   |
+| `ml-dsa-44`          |   ✅   |
+| `ml-dsa-65`          |   ✅   |
+| `ml-dsa-87`          |   ✅   |
 | `slh-dsa-sha2-128s`  |   ✅   |
 | `slh-dsa-sha2-128f`  |   ✅   |
 | `slh-dsa-sha2-192s`  |   ✅   |
@@ -228,6 +231,9 @@ These algorithms provide quantum-resistant cryptography.
 | `x25519`             |   ✅   |
 | `x448`               |   ✅   |
 | `dh`                 |   ✅   |
+| `ml-dsa-44`          |   ✅   |
+| `ml-dsa-65`          |   ✅   |
+| `ml-dsa-87`          |   ✅   |
 | `slh-dsa-sha2-128s`  |   ✅   |
 | `slh-dsa-sha2-128f`  |   ✅   |
 | `slh-dsa-sha2-192s`  |   ✅   |
