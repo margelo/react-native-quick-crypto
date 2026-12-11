@@ -7,11 +7,13 @@
 #include <vector>
 
 #include "HybridKmac.hpp"
+#include <ncrypto.h>
 
 namespace margelo::nitro::crypto {
 
 void HybridKmac::createKmac(const std::string& algorithm, const std::shared_ptr<ArrayBuffer>& key, double outputLength,
                             const std::optional<std::shared_ptr<ArrayBuffer>>& customization) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   outputLen = static_cast<size_t>(outputLength);
   if (outputLen == 0) {
     throw std::runtime_error("KMAC output length must be greater than 0");
@@ -54,6 +56,7 @@ void HybridKmac::createKmac(const std::string& algorithm, const std::shared_ptr<
 }
 
 void HybridKmac::update(const std::shared_ptr<ArrayBuffer>& data) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   if (!ctx) {
     throw std::runtime_error("KMAC context not initialized");
   }
@@ -64,6 +67,7 @@ void HybridKmac::update(const std::shared_ptr<ArrayBuffer>& data) {
 }
 
 std::shared_ptr<ArrayBuffer> HybridKmac::digest() {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   if (!ctx) {
     throw std::runtime_error("KMAC context not initialized");
   }

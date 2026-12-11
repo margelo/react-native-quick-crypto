@@ -8,6 +8,7 @@
 
 #include "HybridHash.hpp"
 #include "QuickCryptoUtils.hpp"
+#include <ncrypto.h>
 
 namespace margelo::nitro::crypto {
 
@@ -69,6 +70,7 @@ void HybridHash::createHash(const std::string& hashAlgorithmArg, const std::opti
 }
 
 void HybridHash::update(const std::variant<std::shared_ptr<ArrayBuffer>, std::string>& data) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   if (!ctx) {
     throw std::runtime_error("Hash context not initialized");
   }
@@ -87,6 +89,7 @@ void HybridHash::update(const std::variant<std::shared_ptr<ArrayBuffer>, std::st
 }
 
 std::shared_ptr<ArrayBuffer> HybridHash::digest(const std::optional<std::string>& encoding) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   if (!ctx) {
     throw std::runtime_error("Hash context not initialized");
   }
@@ -120,6 +123,7 @@ std::shared_ptr<ArrayBuffer> HybridHash::digest(const std::optional<std::string>
 }
 
 std::shared_ptr<margelo::nitro::crypto::HybridHashSpec> HybridHash::copy(const std::optional<double> outputLengthArg) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   if (!ctx) {
     throw std::runtime_error("Hash context not initialized");
   }
