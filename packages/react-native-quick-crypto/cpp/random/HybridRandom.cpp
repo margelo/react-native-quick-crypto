@@ -3,6 +3,7 @@
 
 #include "HybridRandom.hpp"
 #include "QuickCryptoUtils.hpp"
+#include <ncrypto.h>
 
 namespace margelo::nitro::crypto {
 
@@ -29,6 +30,7 @@ Promise<ArrayBuffer> HybridRandom::randomFill(const ArrayBuffer& buffer, double 
 }
 
 ArrayBuffer HybridRandom::randomFillSync(const ArrayBuffer& buffer, double dOffset, double dSize) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   size_t size = checkSize(dSize);
   size_t offset = checkOffset(dOffset);
   if (offset + size > buffer.size()) {

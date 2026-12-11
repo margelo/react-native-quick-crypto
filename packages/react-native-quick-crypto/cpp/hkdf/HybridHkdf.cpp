@@ -9,6 +9,7 @@
 
 #include "HybridHkdf.hpp"
 #include "QuickCryptoUtils.hpp"
+#include <ncrypto.h>
 
 namespace margelo::nitro::crypto {
 
@@ -26,6 +27,7 @@ Promise<ArrayBuffer> HybridHkdf::deriveKey(const std::string& algorithm, const A
 
 ArrayBuffer HybridHkdf::deriveKeySync(const std::string& algorithm, const ArrayBuffer& baseKey, const ArrayBuffer& salt,
                                       const ArrayBuffer& info, double length, HkdfMode mode) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   EVP_KDF* kdf = EVP_KDF_fetch(nullptr, "HKDF", nullptr);
   if (kdf == nullptr) {
     throw std::runtime_error("Failed to fetch HKDF implementation: " + std::to_string(ERR_get_error()));

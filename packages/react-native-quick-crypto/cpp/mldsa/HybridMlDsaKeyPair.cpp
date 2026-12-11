@@ -6,6 +6,7 @@
 #include <openssl/pem.h>
 
 #include "QuickCryptoUtils.hpp"
+#include <ncrypto.h>
 
 #if OPENSSL_VERSION_NUMBER >= 0x30500000L
 #define RNQC_HAS_ML_DSA 1
@@ -82,6 +83,7 @@ void HybridMlDsaKeyPair::generateKeyPairSync(double publicFormat, double publicT
 }
 
 ArrayBuffer HybridMlDsaKeyPair::getPublicKey() {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
 #if !RNQC_HAS_ML_DSA
   throw std::runtime_error("ML-DSA requires OpenSSL 3.5+");
 #else
@@ -119,6 +121,7 @@ ArrayBuffer HybridMlDsaKeyPair::getPublicKey() {
 }
 
 ArrayBuffer HybridMlDsaKeyPair::getPrivateKey() {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
 #if !RNQC_HAS_ML_DSA
   throw std::runtime_error("ML-DSA requires OpenSSL 3.5+");
 #else

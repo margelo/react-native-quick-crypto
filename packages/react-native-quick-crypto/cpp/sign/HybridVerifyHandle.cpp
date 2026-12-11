@@ -5,15 +5,10 @@
 #include "SignUtils.hpp"
 
 #include <cstring>
+#include <ncrypto.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
 #include <openssl/rsa.h>
-
-#if OPENSSL_VERSION_NUMBER >= 0x30500000L
-#define RNQC_HAS_ML_DSA 1
-#else
-#define RNQC_HAS_ML_DSA 0
-#endif
 
 namespace margelo::nitro::crypto {
 
@@ -52,6 +47,7 @@ void HybridVerifyHandle::init(const std::string& algorithm) {
 }
 
 void HybridVerifyHandle::update(const ArrayBuffer& data) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   if (!md_ctx) {
     throw std::runtime_error("Verify not initialized");
   }
@@ -69,37 +65,6 @@ void HybridVerifyHandle::update(const ArrayBuffer& data) {
       throw std::runtime_error("Failed to update digest: " + std::string(err_buf));
     }
   }
-}
-
-// Check if key type requires one-shot verification (Ed25519, Ed448, ML-DSA, SLH-DSA)
-static bool isOneShotVariant(EVP_PKEY* pkey) {
-  int type = EVP_PKEY_id(pkey);
-#if RNQC_HAS_ML_DSA
-  switch (type) {
-    case EVP_PKEY_ED25519:
-    case EVP_PKEY_ED448:
-    case EVP_PKEY_ML_DSA_44:
-    case EVP_PKEY_ML_DSA_65:
-    case EVP_PKEY_ML_DSA_87:
-    case EVP_PKEY_SLH_DSA_SHA2_128S:
-    case EVP_PKEY_SLH_DSA_SHA2_128F:
-    case EVP_PKEY_SLH_DSA_SHA2_192S:
-    case EVP_PKEY_SLH_DSA_SHA2_192F:
-    case EVP_PKEY_SLH_DSA_SHA2_256S:
-    case EVP_PKEY_SLH_DSA_SHA2_256F:
-    case EVP_PKEY_SLH_DSA_SHAKE_128S:
-    case EVP_PKEY_SLH_DSA_SHAKE_128F:
-    case EVP_PKEY_SLH_DSA_SHAKE_192S:
-    case EVP_PKEY_SLH_DSA_SHAKE_192F:
-    case EVP_PKEY_SLH_DSA_SHAKE_256S:
-    case EVP_PKEY_SLH_DSA_SHAKE_256F:
-      return true;
-    default:
-      return false;
-  }
-#else
-  return type == EVP_PKEY_ED25519 || type == EVP_PKEY_ED448;
-#endif
 }
 
 // RAII owners for short-lived OpenSSL handles used in this method. EVP_MD_CTX
@@ -125,6 +90,7 @@ static bool verifyData(EVP_PKEY* pkey, const EVP_MD* md, EVP_MD_CTX* md_ctx, con
                        const unsigned char* sig_data, size_t sig_len, const std::optional<double>& padding,
                        const std::optional<double>& saltLength, const std::optional<double>& dsaEncoding,
                        const std::vector<uint8_t>& context) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   if (!pkey) {
     throw std::runtime_error("Invalid public key for verification");
   }
@@ -132,9 +98,7 @@ static bool verifyData(EVP_PKEY* pkey, const EVP_MD* md, EVP_MD_CTX* md_ctx, con
     throw std::runtime_error("context string must be at most 255 bytes");
   }
 
-  // Ed25519/Ed448/ML-DSA require one-shot verification with EVP_DigestVerify
-  // Also use one-shot path if no digest was specified (md == nullptr)
-  if (isOneShotVariant(pkey) || md == nullptr) {
+  if (useOneShot(pkey, md)) {
     EvpMdCtxPtr verify_ctx{EVP_MD_CTX_new(), EVP_MD_CTX_free};
     if (!verify_ctx) {
       throw std::runtime_error("Failed to create verification context");

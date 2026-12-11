@@ -1,5 +1,6 @@
 #include "GCMCipher.hpp"
 #include "QuickCryptoUtils.hpp"
+#include <ncrypto.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
 #include <stdexcept>
@@ -7,6 +8,7 @@
 namespace margelo::nitro::crypto {
 
 void GCMCipher::init(const ArrayBuffer& cipher_key, const ArrayBuffer& iv) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   // Resetting the unique_ptr frees any previous context.
   ctx.reset();
   is_finalized = false;

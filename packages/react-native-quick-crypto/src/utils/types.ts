@@ -473,6 +473,7 @@ export type KeyPairKey =
   | string
   | KeyObject
   | KeyObjectHandle
+  | JWK
   | CryptoKey
   | undefined;
 

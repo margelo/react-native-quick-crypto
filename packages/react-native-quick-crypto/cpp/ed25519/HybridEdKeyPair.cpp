@@ -6,10 +6,12 @@
 #include <string>
 
 #include "HybridEdKeyPair.hpp"
+#include <ncrypto.h>
 
 namespace margelo::nitro::crypto {
 
 ArrayBuffer HybridEdKeyPair::diffieHellman(const ArrayBuffer& privateKey, const ArrayBuffer& publicKey) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   using EVP_PKEY_CTX_ptr = std::unique_ptr<EVP_PKEY_CTX, decltype(&EVP_PKEY_CTX_free)>;
 
   // Determine key type from curve name
@@ -205,6 +207,7 @@ bool HybridEdKeyPair::verifySync(const ArrayBuffer& signature, const ArrayBuffer
 }
 
 ArrayBuffer HybridEdKeyPair::getPublicKey() {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   this->checkKeyPair();
 
   // If format is DER (0) or PEM (1), export in SPKI format
@@ -249,6 +252,7 @@ ArrayBuffer HybridEdKeyPair::getPublicKey() {
 }
 
 ArrayBuffer HybridEdKeyPair::getPrivateKey() {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   this->checkKeyPair();
 
   // If format is DER (0) or PEM (1), export in PKCS8 format

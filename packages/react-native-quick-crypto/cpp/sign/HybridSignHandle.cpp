@@ -5,15 +5,10 @@
 #include "SignUtils.hpp"
 
 #include <cstring>
+#include <ncrypto.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
 #include <openssl/rsa.h>
-
-#if OPENSSL_VERSION_NUMBER >= 0x30500000L
-#define RNQC_HAS_ML_DSA 1
-#else
-#define RNQC_HAS_ML_DSA 0
-#endif
 
 namespace margelo::nitro::crypto {
 
@@ -52,6 +47,7 @@ void HybridSignHandle::init(const std::string& algorithm) {
 }
 
 void HybridSignHandle::update(const ArrayBuffer& data) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   if (!md_ctx) {
     throw std::runtime_error("Sign not initialized");
   }
@@ -69,37 +65,6 @@ void HybridSignHandle::update(const ArrayBuffer& data) {
       throw std::runtime_error("Failed to update digest: " + std::string(err_buf));
     }
   }
-}
-
-// Check if key type requires one-shot signing (Ed25519, Ed448, ML-DSA, SLH-DSA)
-static bool isOneShotVariant(EVP_PKEY* pkey) {
-  int type = EVP_PKEY_id(pkey);
-#if RNQC_HAS_ML_DSA
-  switch (type) {
-    case EVP_PKEY_ED25519:
-    case EVP_PKEY_ED448:
-    case EVP_PKEY_ML_DSA_44:
-    case EVP_PKEY_ML_DSA_65:
-    case EVP_PKEY_ML_DSA_87:
-    case EVP_PKEY_SLH_DSA_SHA2_128S:
-    case EVP_PKEY_SLH_DSA_SHA2_128F:
-    case EVP_PKEY_SLH_DSA_SHA2_192S:
-    case EVP_PKEY_SLH_DSA_SHA2_192F:
-    case EVP_PKEY_SLH_DSA_SHA2_256S:
-    case EVP_PKEY_SLH_DSA_SHA2_256F:
-    case EVP_PKEY_SLH_DSA_SHAKE_128S:
-    case EVP_PKEY_SLH_DSA_SHAKE_128F:
-    case EVP_PKEY_SLH_DSA_SHAKE_192S:
-    case EVP_PKEY_SLH_DSA_SHAKE_192F:
-    case EVP_PKEY_SLH_DSA_SHAKE_256S:
-    case EVP_PKEY_SLH_DSA_SHAKE_256F:
-      return true;
-    default:
-      return false;
-  }
-#else
-  return type == EVP_PKEY_ED25519 || type == EVP_PKEY_ED448;
-#endif
 }
 
 // RAII owners for short-lived OpenSSL handles used in this method. EVP_MD_CTX
@@ -123,6 +88,7 @@ struct SignJob {
 static ArrayBuffer signData(EVP_PKEY* pkey, const EVP_MD* md, EVP_MD_CTX* md_ctx, const std::vector<uint8_t>& data_buffer,
                             const std::optional<double>& padding, const std::optional<double>& saltLength,
                             const std::optional<double>& dsaEncoding, const std::vector<uint8_t>& context) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   if (!pkey) {
     throw std::runtime_error("Invalid private key for signing");
   }
@@ -133,12 +99,7 @@ static ArrayBuffer signData(EVP_PKEY* pkey, const EVP_MD* md, EVP_MD_CTX* md_ctx
   size_t sig_len = 0;
   std::unique_ptr<uint8_t[]> sig_buf;
 
-  int pkey_type = EVP_PKEY_id(pkey);
-  bool is_one_shot = isOneShotVariant(pkey);
-
-  // Ed25519/Ed448/ML-DSA require one-shot signing with EVP_DigestSign
-  // Also use one-shot path if no digest was specified (md == nullptr)
-  if (is_one_shot || md == nullptr) {
+  if (useOneShot(pkey, md)) {
     EvpMdCtxPtr sign_ctx{EVP_MD_CTX_new(), EVP_MD_CTX_free};
     if (!sign_ctx) {
       throw std::runtime_error("Failed to create signing context");
@@ -188,10 +149,7 @@ static ArrayBuffer signData(EVP_PKEY* pkey, const EVP_MD* md, EVP_MD_CTX* md_ctx
     }
 
     if (EVP_PKEY_sign_init(pkey_ctx.get()) <= 0) {
-      char err_buf[512];
-      snprintf(err_buf, sizeof(err_buf), "Failed to initialize signing for key type %d (expected one-shot: %s, RNQC_HAS_ML_DSA=%d)",
-               pkey_type, is_one_shot ? "true" : "false", RNQC_HAS_ML_DSA);
-      throw std::runtime_error(std::string(err_buf) + ": " + getOpenSSLError());
+      throw std::runtime_error("Failed to initialize signing: " + getOpenSSLError());
     }
 
     if (padding.has_value()) {

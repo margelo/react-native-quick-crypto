@@ -52,6 +52,7 @@ bool HybridCipher::maybePassAuthTagToOpenSSL() {
 }
 
 void HybridCipher::init(const ArrayBuffer& cipher_key, const ArrayBuffer& iv) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   // Resetting the unique_ptr frees any previous context.
   ctx.reset();
   is_finalized = false;
@@ -104,6 +105,7 @@ void HybridCipher::init(const ArrayBuffer& cipher_key, const ArrayBuffer& iv) {
 }
 
 ArrayBuffer HybridCipher::update(const ArrayBuffer& data) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   checkCtx();
   checkNotFinalized();
   has_update_called = true;
@@ -131,6 +133,7 @@ ArrayBuffer HybridCipher::update(const ArrayBuffer& data) {
 }
 
 ArrayBuffer HybridCipher::final() {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   checkCtx();
   checkNotFinalized();
   // Block size is max output size for final, unless EVP_CIPH_NO_PADDING is set
@@ -162,6 +165,7 @@ ArrayBuffer HybridCipher::final() {
 }
 
 bool HybridCipher::setAAD(const ArrayBuffer& data, const std::optional<double>& plaintextLength) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   checkCtx();
   checkAADBeforeUpdate();
   // Set the AAD
@@ -180,6 +184,7 @@ bool HybridCipher::setAutoPadding(bool autoPad) {
 }
 
 bool HybridCipher::setAuthTag(const ArrayBuffer& tag) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   checkCtx();
 
   if (is_cipher) {
@@ -229,6 +234,7 @@ bool HybridCipher::setAuthTag(const ArrayBuffer& tag) {
 }
 
 ArrayBuffer HybridCipher::getAuthTag() {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   checkCtx();
 
   int mode = EVP_CIPHER_CTX_mode(ctx.get());

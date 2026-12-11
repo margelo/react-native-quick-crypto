@@ -8,6 +8,7 @@
 
 #include "HybridHmac.hpp"
 #include "QuickCryptoUtils.hpp"
+#include <ncrypto.h>
 
 namespace margelo::nitro::crypto {
 
@@ -19,6 +20,7 @@ HybridHmac::~HybridHmac() {
 }
 
 void HybridHmac::createHmac(const std::string& hmacAlgorithm, const ArrayBuffer& secretKey) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   algorithm = hmacAlgorithm;
 
   // Create and use EVP_MAC locally
@@ -62,6 +64,7 @@ void HybridHmac::createHmac(const std::string& hmacAlgorithm, const ArrayBuffer&
 }
 
 void HybridHmac::update(const std::variant<ArrayBuffer, std::string>& data) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   if (!ctx) {
     throw std::runtime_error("HMAC context not initialized");
   }
@@ -82,6 +85,7 @@ void HybridHmac::update(const std::variant<ArrayBuffer, std::string>& data) {
 }
 
 ArrayBuffer HybridHmac::digest() {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   if (!ctx) {
     throw std::runtime_error("HMAC context not initialized");
   }

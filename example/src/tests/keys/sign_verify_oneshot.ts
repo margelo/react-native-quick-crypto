@@ -14,7 +14,7 @@ import {
 } from 'react-native-quick-crypto';
 import type { KeyObject } from 'react-native-quick-crypto';
 import { expect } from 'chai';
-import { test } from '../util';
+import { test, assertThrowsAsync } from '../util';
 import { rsaPrivateKeyPem, rsaPublicKeyPem } from './fixtures';
 import {
   contextVectors,
@@ -696,7 +696,6 @@ for (const v of contextVectors) {
   });
 }
 
-// RNQC's generateKeyPairSync has no ML-DSA support; generate through WebCrypto.
 async function mlDsa44KeyPair(): Promise<{
   privateKey: KeyObject;
   publicKey: KeyObject;
@@ -877,5 +876,39 @@ test(
       rejected = err;
     }
     expect(rejected).to.be.instanceOf(Error);
+  },
+);
+
+test(
+  SUITE,
+  'pure signature keys reject a digest, as Node.js does',
+  async () => {
+    const keyPairs = [
+      generateKeyPairSync('ed25519'),
+      generateKeyPairSync('slh-dsa-sha2-128f'),
+      await mlDsa44KeyPair(),
+    ];
+    const unsupported = 'Unsupported crypto operation';
+    for (const { privateKey, publicKey } of keyPairs) {
+      const signature = sign(null, testDataBuffer, privateKey);
+      expect(() => sign('SHA256', testDataBuffer, privateKey)).to.throw(
+        unsupported,
+      );
+      expect(() =>
+        verify('SHA256', testDataBuffer, publicKey, signature),
+      ).to.throw(unsupported);
+      expect(() =>
+        createSign('SHA256').update(testData).sign(privateKey),
+      ).to.throw(unsupported);
+      await assertThrowsAsync(
+        () => signWithCallback('SHA256', testDataBuffer, privateKey),
+        unsupported,
+      );
+      await assertThrowsAsync(
+        () =>
+          verifyWithCallback('SHA256', testDataBuffer, publicKey, signature),
+        unsupported,
+      );
+    }
   },
 );

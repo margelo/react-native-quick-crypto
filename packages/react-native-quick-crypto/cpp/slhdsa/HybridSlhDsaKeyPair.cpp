@@ -10,6 +10,7 @@
 
 #include "QuickCryptoUtils.hpp"
 #include "SlhDsaRawPrivateKeyValidation.hpp"
+#include <ncrypto.h>
 
 #if OPENSSL_VERSION_NUMBER >= 0x30500000L
 #define RNQC_HAS_SLH_DSA 1
@@ -81,6 +82,7 @@ void HybridSlhDsaKeyPair::generateKeyPairSync(double publicFormat, double public
 }
 
 ArrayBuffer HybridSlhDsaKeyPair::getPublicKey() {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
 #if !RNQC_HAS_SLH_DSA
   throw std::runtime_error("SLH-DSA requires OpenSSL 3.5+");
 #else
@@ -118,6 +120,7 @@ ArrayBuffer HybridSlhDsaKeyPair::getPublicKey() {
 }
 
 ArrayBuffer HybridSlhDsaKeyPair::getPrivateKey() {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
 #if !RNQC_HAS_SLH_DSA
   throw std::runtime_error("SLH-DSA requires OpenSSL 3.5+");
 #else
