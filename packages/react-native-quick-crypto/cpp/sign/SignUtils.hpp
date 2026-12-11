@@ -43,8 +43,9 @@ inline std::vector<uint8_t> contextBytes(const std::optional<ArrayBuffer>& conte
 
 constexpr size_t kMaxSignatureContextLength = 255;
 
+// Pure signature schemes: they sign the whole message in one shot, take no digest and accept a context.
 // Matched by name: provider-only keys such as ML-DSA do not report their legacy NID through EVP_PKEY_id.
-inline bool supportsContextString(EVP_PKEY* pkey) {
+inline bool isOneShotVariant(EVP_PKEY* pkey) {
   if (EVP_PKEY_is_a(pkey, "ED25519") || EVP_PKEY_is_a(pkey, "ED448")) {
     return true;
   }
@@ -54,6 +55,17 @@ inline bool supportsContextString(EVP_PKEY* pkey) {
   }
   std::string_view type(name);
   return type.starts_with("ML-DSA-") || type.starts_with("SLH-DSA-");
+}
+
+// Whether to sign or verify in one shot. Like Node.js, a digest is rejected for a pure signature scheme.
+inline bool useOneShot(EVP_PKEY* pkey, const EVP_MD* md) {
+  if (!isOneShotVariant(pkey)) {
+    return md == nullptr;
+  }
+  if (md != nullptr) {
+    throw std::runtime_error("Unsupported crypto operation");
+  }
+  return true;
 }
 
 // Initializes a sign/verify context, passing a non-empty context string to OpenSSL as Node.js does.
@@ -69,7 +81,7 @@ inline void initDigestSignVerify(EVP_MD_CTX* ctx, EVP_PKEY* pkey, bool isSign, c
     }
     return;
   }
-  if (!supportsContextString(pkey)) {
+  if (!isOneShotVariant(pkey)) {
     throw std::runtime_error("Context parameter is unsupported");
   }
   OSSL_PARAM params[3];
