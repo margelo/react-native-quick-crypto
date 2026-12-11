@@ -26,6 +26,7 @@ static ncrypto::Argon2Type parseAlgorithm(const std::string& algo) {
 static ArrayBuffer hashImpl(const std::string& algorithm, const ArrayBuffer& message, const ArrayBuffer& nonce, double parallelism,
                             double tagLength, double memory, double passes, double version, const std::optional<ArrayBuffer>& secret,
                             const std::optional<ArrayBuffer>& associatedData) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
 
   auto type = parseAlgorithm(algorithm);
 

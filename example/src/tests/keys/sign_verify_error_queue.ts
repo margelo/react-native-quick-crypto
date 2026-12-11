@@ -14,9 +14,12 @@ import {
   createHash,
   createHmac,
   pbkdf2Sync,
+  publicEncrypt,
   randomBytes,
+  constants,
   createCipheriv,
   createDecipheriv,
+  createSign,
   generateKeyPairSync,
 } from 'react-native-quick-crypto';
 import { expect } from 'chai';
@@ -118,4 +121,22 @@ test(SUITE, 'ECDSA sign after mixed crypto operations', () => {
     const valid = verify('SHA256', testData, publicKey as string, sig);
     expect(valid).to.equal(true, `iteration ${i} failed`);
   }
+});
+
+// #1142: a failed operation must not leave an error that a later RSA
+// cipher call reports as its own.
+test(SUITE, 'RSA-OAEP long plaintext error after a failed sign', () => {
+  expect(() =>
+    createSign('SHA256').update(testData).sign({
+      key: rsaPrivateKeyPem,
+      padding: constants.RSA_PKCS1_OAEP_PADDING,
+    }),
+  ).to.throw();
+
+  expect(() =>
+    publicEncrypt(
+      { key: rsaPublicKeyPem, padding: constants.RSA_PKCS1_OAEP_PADDING },
+      Buffer.alloc(512, 0x61),
+    ),
+  ).to.throw(/data too large for key size/);
 });

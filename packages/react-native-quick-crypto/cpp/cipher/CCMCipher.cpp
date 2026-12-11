@@ -1,5 +1,6 @@
 #include "CCMCipher.hpp"
 #include "QuickCryptoUtils.hpp"
+#include <ncrypto.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
 #include <stdexcept>
@@ -7,6 +8,7 @@
 namespace margelo::nitro::crypto {
 
 void CCMCipher::init(const ArrayBuffer& cipher_key, const ArrayBuffer& iv) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   // 1. Call the base class initializer first
   try {
     HybridCipher::init(cipher_key, iv);
@@ -51,6 +53,7 @@ void CCMCipher::init(const ArrayBuffer& cipher_key, const ArrayBuffer& iv) {
 }
 
 ArrayBuffer CCMCipher::update(const ArrayBuffer& data) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   checkCtx();
   checkNotFinalized();
   has_update_called = true;
@@ -106,6 +109,7 @@ ArrayBuffer CCMCipher::update(const ArrayBuffer& data) {
 }
 
 ArrayBuffer CCMCipher::final() {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   checkCtx();
   checkNotFinalized();
 
@@ -154,6 +158,7 @@ ArrayBuffer CCMCipher::final() {
 }
 
 bool CCMCipher::setAAD(const ArrayBuffer& data, const std::optional<double>& plaintextLength) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   checkCtx();
   checkAADBeforeUpdate();
   if (!plaintextLength.has_value()) {

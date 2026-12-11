@@ -6,6 +6,7 @@
 #include <openssl/pem.h>
 
 #include "QuickCryptoUtils.hpp"
+#include <ncrypto.h>
 
 #if OPENSSL_VERSION_NUMBER >= 0x30500000L
 #define RNQC_HAS_ML_KEM 1
@@ -70,6 +71,7 @@ void HybridMlKemKeyPair::generateKeyPairSync(double publicFormat, double publicT
 }
 
 ArrayBuffer HybridMlKemKeyPair::getPublicKey() {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
 #if !RNQC_HAS_ML_KEM
   throw std::runtime_error("ML-KEM requires OpenSSL 3.5+");
 #else
@@ -107,6 +109,7 @@ ArrayBuffer HybridMlKemKeyPair::getPublicKey() {
 }
 
 ArrayBuffer HybridMlKemKeyPair::getPrivateKey() {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
 #if !RNQC_HAS_ML_KEM
   throw std::runtime_error("ML-KEM requires OpenSSL 3.5+");
 #else

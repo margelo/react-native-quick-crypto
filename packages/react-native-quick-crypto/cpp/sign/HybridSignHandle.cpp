@@ -5,6 +5,7 @@
 #include "SignUtils.hpp"
 
 #include <cstring>
+#include <ncrypto.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
 #include <openssl/rsa.h>
@@ -46,6 +47,7 @@ void HybridSignHandle::init(const std::string& algorithm) {
 }
 
 void HybridSignHandle::update(const ArrayBuffer& data) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   if (!md_ctx) {
     throw std::runtime_error("Sign not initialized");
   }
@@ -86,6 +88,7 @@ struct SignJob {
 static ArrayBuffer signData(EVP_PKEY* pkey, const EVP_MD* md, EVP_MD_CTX* md_ctx, const std::vector<uint8_t>& data_buffer,
                             const std::optional<double>& padding, const std::optional<double>& saltLength,
                             const std::optional<double>& dsaEncoding, const std::vector<uint8_t>& context) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   if (!pkey) {
     throw std::runtime_error("Invalid private key for signing");
   }

@@ -1,5 +1,6 @@
 #include "ChaCha20Cipher.hpp"
 #include "QuickCryptoUtils.hpp"
+#include <ncrypto.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
 #include <stdexcept>
@@ -7,6 +8,7 @@
 namespace margelo::nitro::crypto {
 
 void ChaCha20Cipher::init(const ArrayBuffer& cipher_key, const ArrayBuffer& iv) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   // Resetting the unique_ptr frees any previous context.
   ctx.reset();
 
@@ -55,6 +57,7 @@ void ChaCha20Cipher::init(const ArrayBuffer& cipher_key, const ArrayBuffer& iv) 
 }
 
 ArrayBuffer ChaCha20Cipher::update(const ArrayBuffer& data) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   checkCtx();
   checkNotFinalized();
   size_t in_len = data.size();
@@ -80,6 +83,7 @@ ArrayBuffer ChaCha20Cipher::update(const ArrayBuffer& data) {
 }
 
 ArrayBuffer ChaCha20Cipher::final() {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   checkCtx();
   checkNotFinalized();
   is_finalized = true;
