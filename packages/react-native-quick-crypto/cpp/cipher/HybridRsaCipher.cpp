@@ -1,6 +1,7 @@
 #include "HybridRsaCipher.hpp"
 #include "../keys/HybridKeyObjectHandle.hpp"
 #include "QuickCryptoUtils.hpp"
+#include <ncrypto.h>
 
 #include <cstring>
 #include <openssl/err.h>
@@ -61,6 +62,7 @@ std::shared_ptr<ArrayBuffer> HybridRsaCipher::encrypt(const std::shared_ptr<Hybr
                                                       const std::shared_ptr<ArrayBuffer>& data, double padding,
                                                       const std::string& hashAlgorithm,
                                                       const std::optional<std::shared_ptr<ArrayBuffer>>& label) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   auto keyHandleImpl = std::static_pointer_cast<HybridKeyObjectHandle>(keyHandle);
   EVP_PKEY* pkey = keyHandleImpl->getKeyObjectData().GetAsymmetricKey().get();
 
@@ -149,6 +151,7 @@ std::shared_ptr<ArrayBuffer> HybridRsaCipher::decrypt(const std::shared_ptr<Hybr
                                                       const std::shared_ptr<ArrayBuffer>& data, double padding,
                                                       const std::string& hashAlgorithm,
                                                       const std::optional<std::shared_ptr<ArrayBuffer>>& label) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   auto keyHandleImpl = std::static_pointer_cast<HybridKeyObjectHandle>(keyHandle);
   EVP_PKEY* pkey = keyHandleImpl->getKeyObjectData().GetAsymmetricKey().get();
 
@@ -237,6 +240,7 @@ std::shared_ptr<ArrayBuffer> HybridRsaCipher::decrypt(const std::shared_ptr<Hybr
 
 std::shared_ptr<ArrayBuffer> HybridRsaCipher::publicDecrypt(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle,
                                                             const std::shared_ptr<ArrayBuffer>& data, double padding) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   auto keyHandleImpl = std::static_pointer_cast<HybridKeyObjectHandle>(keyHandle);
   EVP_PKEY* pkey = keyHandleImpl->getKeyObjectData().GetAsymmetricKey().get();
 
@@ -318,6 +322,7 @@ std::shared_ptr<ArrayBuffer> HybridRsaCipher::publicDecrypt(const std::shared_pt
 
 std::shared_ptr<ArrayBuffer> HybridRsaCipher::privateEncrypt(const std::shared_ptr<HybridKeyObjectHandleSpec>& keyHandle,
                                                              const std::shared_ptr<ArrayBuffer>& data, double padding) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   auto keyHandleImpl = std::static_pointer_cast<HybridKeyObjectHandle>(keyHandle);
   EVP_PKEY* pkey = keyHandleImpl->getKeyObjectData().GetAsymmetricKey().get();
 
@@ -378,6 +383,7 @@ std::shared_ptr<ArrayBuffer> HybridRsaCipher::privateDecrypt(const std::shared_p
                                                              const std::shared_ptr<ArrayBuffer>& data, double padding,
                                                              const std::string& hashAlgorithm,
                                                              const std::optional<std::shared_ptr<ArrayBuffer>>& label) {
+  ncrypto::ClearErrorOnReturn clearErrorOnReturn;
   auto keyHandleImpl = std::static_pointer_cast<HybridKeyObjectHandle>(keyHandle);
   EVP_PKEY* pkey = keyHandleImpl->getKeyObjectData().GetAsymmetricKey().get();
 
