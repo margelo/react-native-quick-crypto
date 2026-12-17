@@ -323,12 +323,13 @@ function internalGenerateKeyPair(
       if (isPqcSigType(type)) {
         break;
       }
-      const err = new Error(`
-        Invalid Argument options: '${type}' scheme not supported for
-        generateKeyPair(). Currently not all encryption methods are supported in
-        this library.  Check docs/implementation_coverage.md for status.
-      `);
-      return [err, undefined, undefined];
+      // Like Node, throw before any work is scheduled, for both the sync and callback forms.
+      throw Object.assign(
+        new TypeError(
+          `The argument 'type' must be a supported key type. Received '${type}'`,
+        ),
+        { code: 'ERR_INVALID_ARG_VALUE' },
+      );
     }
   }
 
