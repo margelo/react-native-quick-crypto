@@ -1,0 +1,17 @@
+cmake_minimum_required(VERSION 3.20)
+project(QuickCryptoHash LANGUAGES CXX)
+
+find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto)
+add_library(QuickCryptoHash STATIC Sha256.cpp)
+target_compile_features(QuickCryptoHash PUBLIC cxx_std_20)
+target_include_directories(QuickCryptoHash PUBLIC include)
+target_link_libraries(QuickCryptoHash PRIVATE OpenSSL::Crypto)
+
+if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
+  include(CTest)
+  if(BUILD_TESTING)
+    add_executable(sha256_test ../test/native/sha256.cpp)
+    target_link_libraries(sha256_test PRIVATE QuickCryptoHash)
+    add_test(NAME sha256 COMMAND sha256_test)
+  endif()
+endif()
