@@ -5,7 +5,7 @@ export PATH="$HOME/.bun/bin:$PATH"
 bun lint-staged
 
 # Check C++ formatting
-find packages/react-native-quick-crypto/cpp -name "*.cpp" -o -name "*.hpp" | xargs clang-format --dry-run --Werror --style=file
+find packages/react-native-quick-crypto/cpp packages/react-native-quick-crypto/native packages/react-native-quick-crypto/test/native -name "*.cpp" -o -name "*.hpp" | xargs clang-format --dry-run --Werror --style=file
 
 # Check Typescript
 bun tsc

@@ -13,7 +13,9 @@ else()
 endif()
 list(TRANSFORM QC_BLAKE3 PREPEND "${QC_DEPS}/blake3/c/")
 
+target_include_directories(QuickCrypto PUBLIC "${QC_ROOT}/native/include")
 target_sources(QuickCrypto PRIVATE
+  "${QC_ROOT}/native/Sha256.cpp"
   ${QC_BLAKE3}
   "${QC_DEPS}/fastpbkdf2/fastpbkdf2.c"
   "${QC_DEPS}/ncrypto/src/aead.cpp"

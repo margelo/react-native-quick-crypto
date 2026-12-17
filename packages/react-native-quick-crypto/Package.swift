@@ -51,13 +51,27 @@ let defines: [(String, String?)] = [
 let package = Package(
   name: "QuickCrypto",
   platforms: [.iOS(.v16), .macOS(.v13), .tvOS(.v16), .visionOS(.v1)],
-  products: [.library(name: "QuickCrypto", targets: ["QuickCrypto"])],
+  products: [
+    .library(name: "QuickCrypto", targets: ["QuickCrypto"]),
+    .library(name: "QuickCryptoHash", targets: ["QuickCryptoHash"]),
+  ],
   dependencies: nitroPackage.map { [.package(path: "../\($0)")] } ?? [],
   targets: [
     .binaryTarget(
       name: "QuickCryptoOpenSSL",
       url: "https://github.com/margelo/react-native-quick-crypto/releases/download/openssl-apple-3.6.2/QuickCryptoOpenSSL-3.6.2.zip",
       checksum: "a50e3c8473b0526b159ad8d105e97a90d1153a4a230388cc731ee23a7d0ad3a4"
+    ),
+    .target(
+      name: "QuickCryptoHash",
+      dependencies: ["QuickCryptoOpenSSL"],
+      path: "native",
+      sources: ["Sha256.cpp"],
+      cxxSettings: [
+        .headerSearchPath("../ios/openssl/include"),
+        .headerSearchPath("../ios/openssl"),
+        .unsafeFlags(forceIncludePrefix),
+      ]
     ),
     .target(
       name: "QuickCrypto",

@@ -57,6 +57,7 @@
     "ios/openssl/include",
     "ios/openssl/quickcrypto_openssl_prefix.h",
     "cpp",
+    "native",
     "deps/blake3/c",
     "deps/blake3/LICENSE_A2",
     "deps/blake3/LICENSE_A2LLVM",

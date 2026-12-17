@@ -185,6 +185,23 @@ const hashed = QuickCrypto.createHash('sha256')
 
 More details can be found on the [documentation](https://margelo.github.io/react-native-quick-crypto/).
 
+### Streaming SHA-256 from C++20
+
+Native callers can hash chunks in place without creating a JavaScript runtime. Link the `QuickCryptoHash` SwiftPM product on Apple platforms or the `QuickCrypto` CMake target in a Nitro UI Android build. For host tools with OpenSSL installed, add the package's `native` directory with `add_subdirectory` and link `QuickCryptoHash`.
+
+```cpp
+#include <QuickCrypto/Sha256.hpp>
+
+margelo::nitro::crypto::Sha256 hash;
+hash.update(firstChunk);
+hash.update(secondChunk);
+auto bytes = hash.digest();
+```
+
+Each update consumes a `std::span<const std::uint8_t>` before it returns. The digest is a 32-byte array. Start a new instance for the next stream. Reusing a finalized stream throws `std::logic_error`. A provider failure throws `std::runtime_error` and closes the stream.
+
+This C++ API is available in Nitro UI builds only, not React Native Android, and may change before 2.0 is final.
+
 ## Limitations
 
 Not all cryptographic algorithms are supported yet. See the [implementation coverage](./.docs/implementation-coverage.md) document for more details. If you need a specific algorithm, please open a `feature request` issue and we'll see what we can do.

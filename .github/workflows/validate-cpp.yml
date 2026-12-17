@@ -9,6 +9,8 @@ on:
       - '.gitmodules'
       - 'packages/react-native-quick-crypto/android/src/reactnative/cpp/**'
       - 'packages/react-native-quick-crypto/cpp/**'
+      - 'packages/react-native-quick-crypto/native/**'
+      - 'packages/react-native-quick-crypto/test/native/sha256.cpp'
       - 'packages/react-native-quick-crypto/deps/ncrypto'
       - 'packages/react-native-quick-crypto/deps/ncrypto/**'
       - 'packages/react-native-quick-crypto/nitrogen/generated/shared/**'
@@ -19,6 +21,8 @@ on:
       - '.gitmodules'
       - 'packages/react-native-quick-crypto/android/src/reactnative/cpp/**'
       - 'packages/react-native-quick-crypto/cpp/**'
+      - 'packages/react-native-quick-crypto/native/**'
+      - 'packages/react-native-quick-crypto/test/native/sha256.cpp'
       - 'packages/react-native-quick-crypto/deps/ncrypto'
       - 'packages/react-native-quick-crypto/deps/ncrypto/**'
       - 'packages/react-native-quick-crypto/nitrogen/generated/shared/**'
@@ -67,10 +71,17 @@ jobs:
           make --jobs="$(nproc)"
           make install_sw
           echo "OPENSSL_ROOT_DIR=$RUNNER_TEMP/openssl" >> "$GITHUB_ENV"
+      - name: Test native SHA-256
+        run: |
+          cmake -S packages/react-native-quick-crypto/native -B "$RUNNER_TEMP/hash" -DOPENSSL_ROOT_DIR="$OPENSSL_ROOT_DIR" -DOPENSSL_USE_STATIC_LIBS=TRUE
+          cmake --build "$RUNNER_TEMP/hash"
+          ctest --test-dir "$RUNNER_TEMP/hash" --output-on-failure
       - name: Run clang-format check
         run: |
           find packages/react-native-quick-crypto/cpp \
           packages/react-native-quick-crypto/android/src/reactnative/cpp \
+          packages/react-native-quick-crypto/native \
+          packages/react-native-quick-crypto/test/native \
           packages/react-native-quick-crypto/deps/ncrypto/include \
           packages/react-native-quick-crypto/deps/ncrypto/src \
           -regex '.*\.\(cpp\|hpp\|cc\|cxx\|h\)' \
@@ -82,7 +93,7 @@ jobs:
           github_token: ${{ secrets.github_token }}
           reporter: github-pr-review
           flags: --linelength=140
-          targets: --recursive packages/react-native-quick-crypto/cpp packages/react-native-quick-crypto/android/src/reactnative/cpp
+          targets: --recursive packages/react-native-quick-crypto/cpp packages/react-native-quick-crypto/android/src/reactnative/cpp packages/react-native-quick-crypto/native packages/react-native-quick-crypto/test/native
           filter: "-legal/copyright\
             ,-readability/todo\
             ,-build/namespaces\
