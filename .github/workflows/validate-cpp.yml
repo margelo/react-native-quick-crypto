@@ -80,6 +80,8 @@ jobs:
         run: |
           find packages/react-native-quick-crypto/cpp \
           packages/react-native-quick-crypto/android/src/reactnative/cpp \
+          packages/react-native-quick-crypto/native \
+          packages/react-native-quick-crypto/test/native \
           packages/react-native-quick-crypto/deps/ncrypto/include \
           packages/react-native-quick-crypto/deps/ncrypto/src \
           -regex '.*\.\(cpp\|hpp\|cc\|cxx\|h\)' \
@@ -91,7 +93,7 @@ jobs:
           github_token: ${{ secrets.github_token }}
           reporter: github-pr-review
           flags: --linelength=140
-          targets: --recursive packages/react-native-quick-crypto/cpp packages/react-native-quick-crypto/android/src/reactnative/cpp
+          targets: --recursive packages/react-native-quick-crypto/cpp packages/react-native-quick-crypto/android/src/reactnative/cpp packages/react-native-quick-crypto/native packages/react-native-quick-crypto/test/native
           filter: "-legal/copyright\
             ,-readability/todo\
             ,-build/namespaces\

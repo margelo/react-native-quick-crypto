@@ -200,6 +200,8 @@ auto bytes = hash.digest();
 
 Each update consumes a `std::span<const std::uint8_t>` before it returns. The digest is a 32-byte array. Start a new instance for the next stream. Reusing a finalized stream throws `std::logic_error`. A provider failure throws `std::runtime_error` and closes the stream.
 
+This C++ API is available in Nitro UI builds only, not React Native Android, and may change before 2.0 is final.
+
 ## Limitations
 
 Not all cryptographic algorithms are supported yet. See the [implementation coverage](./.docs/implementation-coverage.md) document for more details. If you need a specific algorithm, please open a `feature request` issue and we'll see what we can do.
