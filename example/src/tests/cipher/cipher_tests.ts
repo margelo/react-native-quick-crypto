@@ -1134,3 +1134,30 @@ for (const cfg of LIBSODIUM_AEAD) {
     );
   });
 }
+
+test(SUITE, 'ECB accepts a null iv', () => {
+  // FIPS 197, appendix C.1
+  const key = Buffer.from('000102030405060708090a0b0c0d0e0f', 'hex');
+  const block = '00112233445566778899aabbccddeeff';
+  const expected = '69c4e0d86a7b0430d8cdb78070b4c55a';
+
+  const cipher = createCipheriv('aes-128-ecb', key, null);
+  cipher.setAutoPadding(false);
+  expect(cipher.update(block, 'hex', 'hex')).to.equal(expected);
+  const decipher = createDecipheriv('aes-128-ecb', key, null);
+  decipher.setAutoPadding(false);
+  expect(decipher.update(expected, 'hex', 'hex')).to.equal(block);
+
+  expect(() => createCipheriv('aes-128-cbc', key, null)).to.throw(
+    'requires an iv',
+  );
+});
+
+test(SUITE, 'update treats strings without an encoding as UTF-8', () => {
+  const text = 'grüße 🔐';
+  const encrypt = (data: string | Buffer) => {
+    const cipher = createCipheriv('aes-256-gcm', key32, iv12);
+    return Buffer.concat([cipher.update(data), cipher.final()]).toString('hex');
+  };
+  expect(encrypt(text)).to.equal(encrypt(Buffer.from(text, 'utf8')));
+});
