@@ -17,6 +17,7 @@ import type {
 } from './specs/cipher.nitro';
 import { binaryLikeToArrayBuffer } from './utils';
 import {
+  decodeInput,
   getDefaultEncoding,
   getUIntOption,
   normalizeEncoding,
@@ -315,9 +316,10 @@ class CipherCommon extends Stream.Transform {
   }
 
   public setAAD(
-    buffer: Buffer,
+    buffer: Buffer | string,
     options?: {
-      plaintextLength: number;
+      plaintextLength?: number;
+      encoding?: Encoding;
     },
   ): this {
     // Check if native parts are initialized
@@ -329,7 +331,7 @@ class CipherCommon extends Stream.Transform {
     // raw backing ArrayBuffer authenticates the wrong data and silently
     // breaks the AEAD integrity guarantee.
     const res = this.native.setAAD(
-      binaryLikeToArrayBuffer(buffer),
+      decodeInput(buffer, options?.encoding),
       options?.plaintextLength,
     );
     if (!res) {
@@ -342,8 +344,8 @@ class CipherCommon extends Stream.Transform {
     return Buffer.from(this.native.getAuthTag());
   }
 
-  public setAuthTag(tag: Buffer): this {
-    const res = this.native.setAuthTag(binaryLikeToArrayBuffer(tag));
+  public setAuthTag(tag: Buffer | string, encoding?: Encoding): this {
+    const res = this.native.setAuthTag(decodeInput(tag, encoding));
     if (!res) {
       throw new Error('setAuthTag failed');
     }
