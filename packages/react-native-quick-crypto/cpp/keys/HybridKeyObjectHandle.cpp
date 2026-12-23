@@ -1093,6 +1093,9 @@ std::optional<KeyType> HybridKeyObjectHandle::initJwk(const JWK& keyData, std::o
     } else if (crv == "P-521") {
       group_name = "secp521r1";
       field_size = 66;
+    } else if (crv == "secp256k1") {
+      group_name = "secp256k1";
+      field_size = 32;
     } else {
       throw std::runtime_error("Unsupported EC curve: " + crv);
     }
