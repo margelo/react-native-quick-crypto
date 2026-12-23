@@ -6,13 +6,14 @@ import type {
 } from '../specs/sign.nitro';
 import { KeyObject, CryptoKey } from './classes';
 import { isCryptoKey } from './utils';
-import type { BinaryLike, KeyObjectHandle } from '../utils';
+import type { BinaryLike, Encoding, KeyObjectHandle } from '../utils';
 import {
   binaryLikeToArrayBuffer as toAB,
   isStringOrBuffer,
   KFormatType,
   KeyEncoding,
 } from '../utils';
+import { decodeInput } from '../utils/cipher';
 import { constants } from '../constants';
 
 type KeyInput = BinaryLike | KeyObject | CryptoKey | KeyInputObject;
@@ -214,8 +215,8 @@ export class Sign {
     this.handle.init(algorithm);
   }
 
-  update(data: BinaryLike): this {
-    const dataBuffer = toAB(data);
+  update(data: BinaryLike, inputEncoding?: Encoding): this {
+    const dataBuffer = decodeInput(data, inputEncoding);
     this.handle.update(dataBuffer);
     return this;
   }
@@ -245,8 +246,8 @@ export class Verify {
     this.handle.init(algorithm);
   }
 
-  update(data: BinaryLike): this {
-    const dataBuffer = toAB(data);
+  update(data: BinaryLike, inputEncoding?: Encoding): this {
+    const dataBuffer = decodeInput(data, inputEncoding);
     this.handle.update(dataBuffer);
     return this;
   }
