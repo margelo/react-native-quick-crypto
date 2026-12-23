@@ -6,6 +6,7 @@ import {
   createDecipheriv,
   randomFillSync,
 } from 'react-native-quick-crypto';
+import type { Cipher } from 'react-native-quick-crypto';
 import { expect } from 'chai';
 import { test } from '../util';
 import { roundTrip, roundTripAuth } from './roundTrip';
@@ -1134,3 +1135,33 @@ for (const cfg of LIBSODIUM_AEAD) {
     );
   });
 }
+
+test(SUITE, 'setAAD honors the encoding of strings', () => {
+  const getTag = (setAAD: (cipher: Cipher) => void) => {
+    const cipher = createCipheriv('aes-256-gcm', key32, iv12);
+    setAAD(cipher);
+    cipher.update(plaintextBuffer);
+    cipher.final();
+    return cipher.getAuthTag().toString('hex');
+  };
+
+  const expected = getTag(cipher => cipher.setAAD(aad));
+  expect(
+    getTag(cipher => cipher.setAAD(aad.toString('hex'), { encoding: 'hex' })),
+  ).to.equal(expected);
+  expect(getTag(cipher => cipher.setAAD(aad.toString('utf8')))).to.equal(
+    expected,
+  );
+});
+
+test(SUITE, 'setAuthTag honors the encoding of strings', () => {
+  const cipher = createCipheriv('aes-256-gcm', key32, iv12);
+  const encrypted = cipher.update(plaintextBuffer);
+  cipher.final();
+  const tag = cipher.getAuthTag().toString('hex');
+
+  const decipher = createDecipheriv('aes-256-gcm', key32, iv12);
+  decipher.setAuthTag(tag, 'hex');
+  expect(decipher.update(encrypted).toString()).to.equal(plaintext);
+  decipher.final();
+});
