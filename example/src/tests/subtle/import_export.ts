@@ -3980,3 +3980,39 @@ for (const variant of ['ECDSA', 'ECDH'] as const) {
     expect((reimported as CryptoKey).algorithm.name).to.equal(variant);
   });
 }
+
+test(SUITE, 'HMAC default key length is the hash block size', async () => {
+  for (const [hash, length] of [
+    ['SHA-1', 512],
+    ['SHA-256', 512],
+    ['SHA-384', 1024],
+    ['SHA-512', 1024],
+  ] as const) {
+    const key = (await subtle.generateKey({ name: 'HMAC', hash }, true, [
+      'sign',
+      'verify',
+    ])) as CryptoKey;
+    expect(key.algorithm.length).to.equal(length);
+    const raw = (await subtle.exportKey('raw', key)) as ArrayBuffer;
+    expect(raw.byteLength * 8).to.equal(length);
+  }
+});
+
+test(SUITE, 'HMAC raw import checks and reports the key length', async () => {
+  const importRaw = (size: number, length?: number) =>
+    subtle.importKey(
+      'raw',
+      new Uint8Array(size),
+      { name: 'HMAC', hash: 'SHA-256', length },
+      true,
+      ['sign'],
+    );
+
+  expect((await importRaw(20)).algorithm.length).to.equal(160);
+  expect((await importRaw(20, 160)).algorithm.length).to.equal(160);
+  await assertThrowsAsync(async () => importRaw(20, 256), 'Invalid key length');
+  await assertThrowsAsync(
+    async () => importRaw(0),
+    'Zero-length key is not supported',
+  );
+});
