@@ -862,3 +862,30 @@ test(SUITE, 'randomUUIDv7 values are unique', () => {
   for (let i = 0; i < 100; i++) ids.add(crypto.randomUUIDv7());
   expect(ids.size).to.equal(100);
 });
+
+test(SUITE, 'randomFill (async) - passes the given buffer to callback', () => {
+  const backing = new ArrayBuffer(32);
+  const inputs = [
+    Buffer.alloc(16),
+    new Uint32Array(4),
+    new Uint8Array(backing, 8, 16),
+    new DataView(backing, 8, 16),
+    new ArrayBuffer(16),
+  ];
+  return Promise.all(
+    inputs.map(
+      input =>
+        new Promise<void>((resolve, reject) => {
+          crypto.randomFill(input, (err: Error | null, res: typeof input) => {
+            try {
+              expect(err).to.be.null;
+              expect(res === input).to.equal(true);
+              resolve();
+            } catch (e) {
+              reject(e);
+            }
+          });
+        }),
+    ),
+  ).then(() => {});
+});
