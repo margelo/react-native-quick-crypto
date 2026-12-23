@@ -159,7 +159,7 @@ interface CipherArgs {
   isCipher: boolean;
   cipherType: string;
   cipherKey: BinaryLikeNode;
-  iv: BinaryLike;
+  iv: BinaryLike | null;
   options?: CipherOptions;
 }
 
@@ -205,7 +205,8 @@ class CipherCommon extends Stream.Transform {
     );
 
     const cipherKeyAB = binaryLikeToArrayBuffer(cipherKey);
-    const ivAB = binaryLikeToArrayBuffer(iv);
+    // ciphers without an iv, such as ECB, are created with `null`
+    const ivAB = iv === null ? new ArrayBuffer(0) : binaryLikeToArrayBuffer(iv);
     validateCipherParams(cipherType, cipherKeyAB.byteLength, ivAB.byteLength);
 
     this.native = CipherFactory.createCipher({
@@ -245,6 +246,8 @@ class CipherCommon extends Stream.Transform {
     outputEncoding = outputEncoding ?? defaultEncoding;
 
     if (typeof data === 'string') {
+      // strings without an encoding are UTF-8, as in Node.js
+      if (inputEncoding === 'buffer') inputEncoding = 'utf8';
       validateEncoding(data, inputEncoding);
     } else if (!ArrayBuffer.isView(data)) {
       throw new Error('Invalid data argument');
@@ -354,14 +357,14 @@ class Cipheriv extends CipherCommon {
   constructor(
     cipherType: string,
     cipherKey: BinaryLikeNode,
-    iv: BinaryLike,
+    iv: BinaryLike | null,
     options?: CipherOptions,
   ) {
     super({
       isCipher: true,
       cipherType,
       cipherKey: binaryLikeToArrayBuffer(cipherKey),
-      iv: binaryLikeToArrayBuffer(iv),
+      iv,
       options,
     });
   }
@@ -373,14 +376,14 @@ class Decipheriv extends CipherCommon {
   constructor(
     cipherType: string,
     cipherKey: BinaryLikeNode,
-    iv: BinaryLike,
+    iv: BinaryLike | null,
     options?: CipherOptions,
   ) {
     super({
       isCipher: false,
       cipherType,
       cipherKey: binaryLikeToArrayBuffer(cipherKey),
-      iv: binaryLikeToArrayBuffer(iv),
+      iv,
       options,
     });
   }
@@ -409,13 +412,13 @@ export function createDecipheriv(
 export function createDecipheriv(
   algorithm: string,
   key: BinaryLikeNode,
-  iv: BinaryLike,
+  iv: BinaryLike | null,
   options?: TransformOptions,
 ): Decipher;
 export function createDecipheriv(
   algorithm: string,
   key: BinaryLikeNode,
-  iv: BinaryLike,
+  iv: BinaryLike | null,
   options?: CipherOptions,
 ): Decipher {
   return new Decipheriv(algorithm, key, iv, options);
@@ -442,13 +445,13 @@ export function createCipheriv(
 export function createCipheriv(
   algorithm: string,
   key: BinaryLikeNode,
-  iv: BinaryLike,
+  iv: BinaryLike | null,
   options?: TransformOptions,
 ): Cipher;
 export function createCipheriv(
   algorithm: string,
   key: BinaryLikeNode,
-  iv: BinaryLike,
+  iv: BinaryLike | null,
   options?: CipherOptions,
 ): Cipher {
   return new Cipheriv(algorithm, key, iv, options);
