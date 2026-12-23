@@ -1023,6 +1023,8 @@ async function aesCipher(
   }
 }
 
+const kAesBlockLength = 16;
+
 async function aesCtrCipher(
   mode: CipherOrWrapMode,
   key: CryptoKey,
@@ -1047,25 +1049,61 @@ async function aesCtrCipher(
   // Get cipher type based on key length
   const keyLength = (key.algorithm as { length: number }).length;
   const cipherType = `aes-${keyLength}-ctr`;
+  const cipherKey = bufferLikeToArrayBuffer(key.keyObject.export());
 
-  // Create cipher
-  const factory =
-    NitroModules.createHybridObject<CipherFactory>('CipherFactory');
-  const cipher = factory.createCipher({
-    isCipher: mode === CipherOrWrapMode.kWebCryptoCipherEncrypt,
-    cipherType,
-    cipherKey: bufferLikeToArrayBuffer(key.keyObject.export()),
-    iv: bufferLikeToArrayBuffer(algorithm.counter),
-  });
+  const run = (iv: ArrayBuffer, input: ArrayBuffer): Uint8Array => {
+    const factory =
+      NitroModules.createHybridObject<CipherFactory>('CipherFactory');
+    const cipher = factory.createCipher({
+      isCipher: mode === CipherOrWrapMode.kWebCryptoCipherEncrypt,
+      cipherType,
+      cipherKey,
+      iv,
+    });
+    const updated = cipher.update(input);
+    const final = cipher.final();
+    const output = new Uint8Array(updated.byteLength + final.byteLength);
+    output.set(new Uint8Array(updated), 0);
+    output.set(new Uint8Array(final), updated.byteLength);
+    return output;
+  };
 
-  // Process data
-  const updated = cipher.update(data);
-  const final = cipher.final();
+  // Only the rightmost `length` bits of the block are the counter. OpenSSL
+  // increments all 128 bits, so data that wraps the counter is processed in
+  // two parts, the second one starting with a counter of zero.
+  const iv = new Uint8Array(bufferLikeToArrayBuffer(algorithm.counter));
+  const counterBits = BigInt(algorithm.length);
+  let block = 0n;
+  for (const byte of iv) {
+    block = (block << 8n) | BigInt(byte);
+  }
+  const counterSize = 1n << counterBits;
+  const counter = block & (counterSize - 1n);
+  const blockCount = BigInt(Math.ceil(data.byteLength / kAesBlockLength));
 
-  // Concatenate results
-  const result = new Uint8Array(updated.byteLength + final.byteLength);
-  result.set(new Uint8Array(updated), 0);
-  result.set(new Uint8Array(final), updated.byteLength);
+  if (blockCount > counterSize) {
+    throw lazyDOMException(
+      'AES-CTR data is too long for the counter length',
+      'OperationError',
+    );
+  }
+
+  const blocksBeforeWrap = counterSize - counter;
+  if (blockCount <= blocksBeforeWrap) {
+    return run(iv.buffer, data).buffer as ArrayBuffer;
+  }
+
+  const splitAt = Number(blocksBeforeWrap) * kAesBlockLength;
+  const wrappedIv = new Uint8Array(iv.length);
+  let prefix = block - counter;
+  for (let i = wrappedIv.length - 1; i >= 0; i--) {
+    wrappedIv[i] = Number(prefix & 0xffn);
+    prefix >>= 8n;
+  }
+
+  const result = new Uint8Array(data.byteLength);
+  result.set(run(iv.buffer, data.slice(0, splitAt)), 0);
+  result.set(run(wrappedIv.buffer, data.slice(splitAt)), splitAt);
 
   return result.buffer;
 }
