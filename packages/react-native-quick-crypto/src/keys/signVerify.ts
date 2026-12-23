@@ -5,7 +5,7 @@ import type {
   VerifyHandle as VerifyHandleSpec,
 } from '../specs/sign.nitro';
 import { KeyObject, CryptoKey } from './classes';
-import { isCryptoKey } from './utils';
+import { isCryptoKey, isPemData } from './utils';
 import type { BinaryLike, Encoding, KeyObjectHandle } from '../utils';
 import {
   binaryLikeToArrayBuffer as toAB,
@@ -87,8 +87,7 @@ function prepareKey(key: KeyInput, isPublic: boolean): PreparedKey {
 
   // Raw string or buffer - create KeyObject
   if (isStringOrBuffer(key)) {
-    const isPem = typeof key === 'string' && key.includes('-----BEGIN');
-    const format = isPem ? KFormatType.PEM : undefined;
+    const format = isPemData(key) ? KFormatType.PEM : undefined;
     const type = isPublic ? 'public' : 'private';
     const keyData = toAB(key);
     const keyObject = KeyObject.createKeyObject(type, keyData, format);
@@ -102,6 +101,7 @@ function prepareKey(key: KeyInput, isPublic: boolean): PreparedKey {
       key: data,
       format,
       type,
+      passphrase,
       padding,
       saltLength,
       dsaEncoding,
@@ -135,9 +135,7 @@ function prepareKey(key: KeyInput, isPublic: boolean): PreparedKey {
     }
 
     // Determine format
-    const isPem =
-      format === 'pem' ||
-      (typeof data === 'string' && data.includes('-----BEGIN'));
+    const isPem = format === 'pem' || isPemData(data);
     const kFormat = isPem
       ? KFormatType.PEM
       : format === 'der'
@@ -159,6 +157,7 @@ function prepareKey(key: KeyInput, isPublic: boolean): PreparedKey {
       keyData,
       kFormat,
       kType,
+      passphrase !== undefined ? toAB(passphrase) : undefined,
     );
 
     return {

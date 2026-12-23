@@ -23,6 +23,7 @@ import {
 } from './publicCipher';
 import {
   isCryptoKey,
+  isPemData,
   parseKeyEncoding,
   parsePrivateKeyEncoding,
   parsePublicKeyEncoding,
@@ -203,8 +204,7 @@ function prepareAsymmetricKey(
 
   if (isStringOrBuffer(key)) {
     // Detect PEM format from string content
-    const isPem = typeof key === 'string' && key.includes('-----BEGIN');
-    return { data: toAB(key), format: isPem ? 'pem' : undefined };
+    return { data: toAB(key), format: isPemData(key) ? 'pem' : undefined };
   }
 
   if (typeof key === 'object' && 'key' in key) {
@@ -225,12 +225,7 @@ function prepareAsymmetricKey(
       throw new Error('Invalid key data type');
     }
 
-    // For PEM format with string data, convert to ArrayBuffer
-    if (
-      (format === 'pem' ||
-        (typeof data === 'string' && data.includes('-----BEGIN'))) &&
-      typeof data === 'string'
-    ) {
+    if (format === 'pem' || isPemData(data)) {
       return {
         data: toAB(data),
         format: 'pem',
@@ -239,10 +234,8 @@ function prepareAsymmetricKey(
       };
     }
 
-    // Filter to only 'pem' or 'der' — JWK and raw formats are handled
-    // separately via dedicated paths.
-    const filteredFormat: 'pem' | 'der' | undefined =
-      format === 'pem' || format === 'der' ? format : undefined;
+    // JWK and raw formats are handled separately via dedicated paths.
+    const filteredFormat = format === 'der' ? format : undefined;
     return {
       data: toAB(data),
       format: filteredFormat,
