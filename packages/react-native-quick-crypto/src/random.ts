@@ -69,7 +69,7 @@ export function randomFill(buffer: ABV, ...rest: unknown[]): void {
 
   const callback = rest[rest.length - 1] as unknown as (
     err: Error | null,
-    buf?: ArrayBuffer,
+    buf?: ABV,
   ) => void;
 
   const [offset, size] = rest.slice(0, -1) as [number?, number?];
@@ -88,7 +88,7 @@ export function randomFill(buffer: ABV, ...rest: unknown[]): void {
           new Uint8Array(res, start, length),
         );
       }
-      callback(null, res);
+      callback(null, buffer);
     },
     (e: Error) => {
       callback(e);
@@ -127,11 +127,12 @@ export function randomBytes(
     return buf;
   }
 
-  randomFill(buf.buffer, 0, size, (error: Error | null, res: ArrayBuffer) => {
+  randomFill(buf.buffer, 0, size, (error: Error | null) => {
     if (error) {
       callback(error);
+      return;
     }
-    callback(null, Buffer.from(res));
+    callback(null, buf);
   });
 }
 
