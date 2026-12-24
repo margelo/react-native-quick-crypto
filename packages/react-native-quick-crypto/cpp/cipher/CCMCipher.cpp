@@ -77,7 +77,10 @@ std::shared_ptr<ArrayBuffer> CCMCipher::update(const std::shared_ptr<ArrayBuffer
   }
 
   auto out_buf = std::make_unique<unsigned char[]>(out_len);
-  const uint8_t* in = reinterpret_cast<const uint8_t*>(data->data());
+  // OpenSSL treats a null input as "finalize", which skips tag verification.
+  // Empty buffers may have a null data pointer, so never pass that on.
+  static constexpr uint8_t kEmptyInput = 0;
+  const uint8_t* in = in_len > 0 ? reinterpret_cast<const uint8_t*>(data->data()) : &kEmptyInput;
 
   int actual_out_len = 0;
   int ret = EVP_CipherUpdate(ctx.get(), out_buf.get(), &actual_out_len, in, in_len);
@@ -118,6 +121,10 @@ std::shared_ptr<ArrayBuffer> CCMCipher::final() {
   // surface — both "setAuthTag was never called" and "the tag we did set
   // didn't match the ciphertext" land here.
   if (!is_cipher) {
+    // Without an update() (empty ciphertext) nothing has checked the tag yet.
+    if (!has_update_called) {
+      update(std::make_shared<NativeArrayBuffer>(nullptr, 0, nullptr));
+    }
     is_finalized = true;
     if (auth_tag_state == kAuthTagUnknown || pending_auth_failed) {
       throw std::runtime_error("Unsupported state or unable to authenticate data");
@@ -127,7 +134,11 @@ std::shared_ptr<ArrayBuffer> CCMCipher::final() {
     return std::make_shared<NativeArrayBuffer>(empty_output.release(), 0, [raw_ptr]() { delete[] raw_ptr; });
   }
 
-  // Proceed only for encryption
+  // Proceed only for encryption. An empty message without an update() still
+  // needs its tag computed, which OpenSSL only does in the update step.
+  if (!has_update_called) {
+    update(std::make_shared<NativeArrayBuffer>(nullptr, 0, nullptr));
+  }
   int block_size = EVP_CIPHER_CTX_block_size(ctx.get());
   if (block_size <= 0) {
     throw std::runtime_error("Invalid block size");

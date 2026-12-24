@@ -10,6 +10,7 @@ import type {
   SubtleAlgorithm,
 } from '../utils';
 import { KeyType, KFormatType, KeyEncoding, getSortedUsages } from '../utils';
+import { lazyDOMException } from '../utils/errors';
 import { parsePrivateKeyEncoding, parsePublicKeyEncoding } from './utils';
 
 export class CryptoKey {
@@ -70,6 +71,37 @@ export class CryptoKey {
 
   get usages() {
     return this.keyUsages;
+  }
+}
+
+function getExpectedKeyType(algorithm: string): string | undefined {
+  switch (algorithm) {
+    case 'RSASSA-PKCS1-v1_5':
+    case 'RSA-PSS':
+    case 'RSA-OAEP':
+      return 'rsa';
+    case 'ECDSA':
+    case 'ECDH':
+      return 'ec';
+    default:
+      return /^(Ed|X|ML-DSA-|ML-KEM-)\d+$|^SLH-DSA-/.test(algorithm)
+        ? algorithm.toLowerCase()
+        : undefined;
+  }
+}
+
+/**
+ * The type of an asymmetric key comes from the key itself and may not be the
+ * one that the algorithm asks for.
+ */
+export function requireKeyType(keyObject: KeyObject, algorithm: string): void {
+  const expected = getExpectedKeyType(algorithm);
+  if (
+    expected !== undefined &&
+    (!(keyObject instanceof AsymmetricKeyObject) ||
+      keyObject.asymmetricKeyType !== expected)
+  ) {
+    throw lazyDOMException('Invalid key type', 'DataError');
   }
 }
 
@@ -142,6 +174,7 @@ export class KeyObject {
     extractable: boolean,
     keyUsages: KeyUsage[],
   ): CryptoKey {
+    requireKeyType(this, algorithm.name);
     return new CryptoKey(this, algorithm, keyUsages, extractable);
   }
 

@@ -36,6 +36,12 @@ void HybridCipher::checkAADBeforeUpdate() const {
   }
 }
 
+void HybridCipher::checkAuthTagLength(size_t tag_len) const {
+  if (has_explicit_auth_tag_len && tag_len != auth_tag_len) {
+    throw std::runtime_error("Invalid authentication tag length: " + std::to_string(tag_len));
+  }
+}
+
 bool HybridCipher::maybePassAuthTagToOpenSSL() {
   if (auth_tag_state == kAuthTagKnown) {
     OSSL_PARAM params[] = {OSSL_PARAM_construct_octet_string(OSSL_CIPHER_PARAM_AEAD_TAG, auth_tag, auth_tag_len),
@@ -194,13 +200,14 @@ bool HybridCipher::setAuthTag(const std::shared_ptr<ArrayBuffer>& tag) {
 
   size_t tag_len = tag->size();
   uint8_t* tag_ptr = tag->data();
+  checkAuthTagLength(tag_len);
 
   int mode = EVP_CIPHER_CTX_mode(ctx.get());
 
   if (mode == EVP_CIPH_GCM_MODE || mode == EVP_CIPH_OCB_MODE) {
     // Use EVP_CTRL_AEAD_SET_TAG for GCM/OCB decryption
-    if (tag_len < 1 || tag_len > 16) { // Check tag length bounds for GCM/OCB
-      throw std::runtime_error("Invalid auth tag length for GCM/OCB. Must be between 1 and 16 bytes.");
+    if (mode == EVP_CIPH_GCM_MODE ? !isValidGCMTagLength(tag_len) : (tag_len < 1 || tag_len > 16)) {
+      throw std::runtime_error("Invalid authentication tag length: " + std::to_string(tag_len));
     }
     // Add check for valid cipher in context before setting tag
     // Use the correct OpenSSL 3 function: EVP_CIPHER_CTX_cipher
@@ -218,12 +225,12 @@ bool HybridCipher::setAuthTag(const std::shared_ptr<ArrayBuffer>& tag) {
     return true;
 
   } else if (mode == EVP_CIPH_CCM_MODE) {
-    // Store tag internally for CCM decryption (used in CCMCipher::final)
-    if (tag_len < 4 || tag_len > 16) { // Check tag length bounds for CCM
-      throw std::runtime_error("Invalid auth tag length for CCM. Must be between 4 and 16 bytes.");
+    // The tag length is fixed when the cipher is created (16 bytes unless
+    // authTagLength says otherwise); a shorter tag must not be accepted.
+    if (tag_len != auth_tag_len) {
+      throw std::runtime_error("Invalid authentication tag length: " + std::to_string(tag_len));
     }
-    auth_tag_state = kAuthTagKnown; // Correct state enum value
-    auth_tag_len = tag_len;
+    auth_tag_state = kAuthTagKnown;
     // Copy directly into the member buffer (assuming uint8_t auth_tag[16])
     std::memcpy(auth_tag, tag_ptr, tag_len);
     return true;
@@ -298,6 +305,7 @@ void HybridCipher::setArgs(const CipherArgs& args) {
   std::memset(auth_tag, 0, EVP_GCM_TLS_TAG_LEN);
 
   // Set auth tag length from args or use default
+  has_explicit_auth_tag_len = args.authTagLen.has_value();
   if (args.authTagLen.has_value()) {
     if (!CheckIsUint32(args.authTagLen.value())) {
       throw std::runtime_error("authTagLen must be uint32");

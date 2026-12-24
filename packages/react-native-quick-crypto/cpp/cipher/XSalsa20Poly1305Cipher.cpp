@@ -33,6 +33,7 @@ void XSalsa20Poly1305Cipher::init(const std::shared_ptr<ArrayBuffer> cipher_key,
 
   data_buffer_.clear();
   is_finalized = false;
+  auth_tag_state = kAuthTagUnknown;
 }
 
 std::shared_ptr<ArrayBuffer> XSalsa20Poly1305Cipher::update(const std::shared_ptr<ArrayBuffer>& data) {
@@ -70,9 +71,9 @@ std::shared_ptr<ArrayBuffer> XSalsa20Poly1305Cipher::final() {
     uint8_t* raw_ptr = ciphertext.get();
     return std::make_shared<NativeArrayBuffer>(ciphertext.release(), ct_len, [raw_ptr]() { delete[] raw_ptr; });
   } else {
-    if (data_buffer_.empty()) {
-      is_finalized = true;
-      return std::make_shared<NativeArrayBuffer>(nullptr, 0, nullptr);
+    // An empty message still carries a tag, so it has to be verified like any other.
+    if (auth_tag_state != kAuthTagKnown) {
+      throw std::runtime_error("Unsupported state or unable to authenticate data");
     }
 
     auto plaintext = std::make_unique<uint8_t[]>(data_buffer_.size());
@@ -127,6 +128,7 @@ bool XSalsa20Poly1305Cipher::setAuthTag(const std::shared_ptr<ArrayBuffer>& tag)
   }
 
   std::memcpy(auth_tag_, tag->data(), kTagSize);
+  auth_tag_state = kAuthTagKnown;
   return true;
 #endif
 }

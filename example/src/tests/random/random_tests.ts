@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unused-expressions */
 import { test, assertThrowsAsync } from '../util';
-import { expect } from 'chai';
+import { assert, expect } from 'chai';
 
 import crypto, {
   ab2str,
@@ -861,4 +861,58 @@ test(SUITE, 'randomUUIDv7 values are unique', () => {
   const ids = new Set<string>();
   for (let i = 0; i < 100; i++) ids.add(crypto.randomUUIDv7());
   expect(ids.size).to.equal(100);
+});
+
+// offset and size count elements, not bytes. 16 elements of >= 2 bytes make a
+// false "still zero" failure about as likely as guessing a 32-byte block.
+const isZero = (view: ArrayBufferView): boolean =>
+  new Uint8Array(view.buffer, view.byteOffset, view.byteLength).every(
+    byte => byte === 0,
+  );
+
+test(SUITE, 'randomFillSync - offset and size count elements', () => {
+  const words = new Uint32Array(32);
+  crypto.randomFillSync(words, 8, 16);
+  assert.isTrue(isZero(words.subarray(0, 8)), 'before offset');
+  assert.isFalse(isZero(words.subarray(8, 16)), 'first half of range');
+  assert.isFalse(isZero(words.subarray(16, 24)), 'second half of range');
+  assert.isTrue(isZero(words.subarray(24)), 'after offset + size');
+
+  crypto.randomFillSync(words, 24);
+  assert.isFalse(isZero(words.subarray(24)), 'offset without size');
+});
+
+test(SUITE, 'randomFill - offset and size count elements', () => {
+  return new Promise<void>((resolve, reject) => {
+    const words = new Uint32Array(32);
+    crypto.randomFill(words, 8, 16, (err: Error | null) => {
+      try {
+        assert.isNull(err);
+        assert.isTrue(isZero(words.subarray(0, 8)), 'before offset');
+        assert.isFalse(isZero(words.subarray(8, 16)), 'first half of range');
+        assert.isFalse(isZero(words.subarray(16, 24)), 'second half of range');
+        assert.isTrue(isZero(words.subarray(24)), 'after offset + size');
+        resolve();
+      } catch (e) {
+        reject(e);
+      }
+    });
+  });
+});
+
+test(SUITE, 'randomFill - rejects ranges outside of the view', () => {
+  const backing = new Uint8Array(64);
+  const view = backing.subarray(16, 32);
+  for (const [offset, size] of [
+    [-8, 8],
+    [17, undefined],
+    [0, 17],
+    [8, 9],
+    [0, -1],
+    [NaN, 1],
+  ] as [number, number | undefined][]) {
+    assert.throws(() => crypto.randomFillSync(view, offset, size), RangeError);
+  }
+  assert.throws(() => crypto.randomFill(view, 8, 9, () => {}), RangeError);
+  assert.isTrue(isZero(backing));
 });

@@ -40,6 +40,7 @@ import {
 } from './utils/validation';
 import { asyncDigest } from './hash';
 import { createSecretKey, createPublicKey } from './keys';
+import { requireKeyType } from './keys/classes';
 import { NitroModules } from 'react-native-nitro-modules';
 import type { KeyObjectHandle } from './specs/keyObjectHandle.nitro';
 import type { RsaCipher } from './specs/rsaCipher.nitro';
@@ -1797,6 +1798,8 @@ function rsaImportKey(
     );
   }
 
+  requireKeyType(keyObject, name);
+
   // Get the modulus length from the key and add it to the algorithm
   const keyDetails = (keyObject as PublicKeyObject | PrivateKeyObject)
     .asymmetricKeyDetails;
@@ -2053,7 +2056,15 @@ function edImportKey(
     const keyData = bufferLikeToArrayBuffer(data as BufferLike);
     const handle =
       NitroModules.createHybridObject<KeyObjectHandle>('KeyObjectHandle');
-    handle.init(1, keyData);
+    // Ed25519 and X25519 keys have the same length, so the type has to be given.
+    try {
+      handle.initRawPublic(name.toLowerCase(), keyData);
+    } catch (err) {
+      throw lazyDOMException('Invalid keyData', {
+        name: 'DataError',
+        cause: err,
+      });
+    }
     keyObject = new PublicKeyObject(handle);
   } else if (format === 'jwk') {
     const jwkData = data as JWK;
@@ -2108,6 +2119,8 @@ function edImportKey(
       'NotSupportedError',
     );
   }
+
+  requireKeyType(keyObject, name);
 
   return new CryptoKey(keyObject, { name }, keyUsages, extractable);
 }
@@ -2322,6 +2335,7 @@ function mldsaImportKey(
     );
   }
   const { keyObject } = pqcImportKeyObject(format, data, name);
+  requireKeyType(keyObject, name);
   return new CryptoKey(keyObject, { name }, keyUsages, extractable);
 }
 
@@ -2358,6 +2372,7 @@ function mlkemImportKey(
     );
   }
   const { keyObject } = pqcImportKeyObject(format, data, name);
+  requireKeyType(keyObject, name);
   return new CryptoKey(keyObject, { name }, keyUsages, extractable);
 }
 
