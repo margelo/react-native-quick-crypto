@@ -26,6 +26,12 @@ using EvpCipherCtxPtr = std::unique_ptr<EVP_CIPHER_CTX, decltype(&EVP_CIPHER_CTX
 // Default tag length for OCB, SIV, CCM, ChaCha20-Poly1305
 constexpr unsigned kDefaultAuthTagLength = 16;
 
+// Tag lengths permitted by NIST SP 800-38D. OpenSSL verifies any prefix of the
+// tag, so shorter ones have to be rejected here: a 1-byte tag is forgeable in 256 tries.
+constexpr bool isValidGCMTagLength(size_t tag_len) {
+  return tag_len == 4 || tag_len == 8 || (tag_len >= 12 && tag_len <= 16);
+}
+
 class HybridCipher : public HybridCipherSpec {
  public:
   HybridCipher() = default;
@@ -76,6 +82,8 @@ class HybridCipher : public HybridCipherSpec {
   uint8_t auth_tag[EVP_GCM_TLS_TAG_LEN];
   AuthTagState auth_tag_state;
   unsigned int auth_tag_len = 0;
+  // Whether the caller chose auth_tag_len. If so, setAuthTag() must not accept any other length.
+  bool has_explicit_auth_tag_len = false;
   int max_message_size;
 
  protected:
@@ -85,6 +93,7 @@ class HybridCipher : public HybridCipherSpec {
   void checkNotFinalized() const;
   void checkAADBeforeUpdate() const;
   bool maybePassAuthTagToOpenSSL();
+  void checkAuthTagLength(size_t tag_len) const;
 };
 
 } // namespace margelo::nitro::crypto

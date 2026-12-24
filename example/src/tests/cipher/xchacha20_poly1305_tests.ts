@@ -160,3 +160,18 @@ test(SUITE, 'xchacha20-poly1305 tag mismatch throws', () => {
     decipher.final();
   }).to.throw(/authentication tag mismatch/i);
 });
+
+test(SUITE, 'xchacha20-poly1305 authenticates every setAAD() call', () => {
+  const key = Buffer.alloc(32, 1);
+  const nonce = Buffer.alloc(24, 2);
+  const tagFor = (...parts: string[]): string => {
+    const cipher = createCipheriv('xchacha20-poly1305', key, nonce);
+    for (const part of parts) cipher.setAAD(Buffer.from(part));
+    cipher.update(Buffer.from('message'));
+    cipher.final();
+    return cipher.getAuthTag().toString('hex');
+  };
+
+  expect(tagFor('header', 'body')).to.equal(tagFor('headerbody'));
+  expect(tagFor('header', 'body')).to.not.equal(tagFor('forged', 'body'));
+});

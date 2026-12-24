@@ -7,6 +7,8 @@ import type {
   JWK,
   KeyUsage,
   NamedCurve,
+  PrivateKeyObject,
+  PublicKeyObject,
   RandomTypedArrays,
   RSAKeyPairAlgorithm,
   // SubtleAlgorithm, // TODO: for 'bad usages' test
@@ -16,6 +18,8 @@ import {
   binaryLikeToArrayBuffer,
   Buffer,
   bufferToString,
+  createSecretKey,
+  generateKeyPairSync,
   // createPublicKey, // TODO: for 'bad usages' test
   // createPrivateKey, // TODO: for 'bad usages' test
   getRandomValues,
@@ -3972,3 +3976,91 @@ for (const variant of ['ECDSA', 'ECDH'] as const) {
     expect((reimported as CryptoKey).algorithm.name).to.equal(variant);
   });
 }
+
+// Ed25519 and X25519 raw keys are both 32 bytes, so the imported key must take
+// its type from the algorithm.
+for (const name of ['Ed25519', 'Ed448', 'X25519', 'X448'] as const) {
+  test(SUITE, `${name} raw import keeps the key type`, async () => {
+    const isX = name.startsWith('X');
+    const { publicKey } = (await subtle.generateKey(
+      { name },
+      true,
+      isX ? ['deriveBits'] : ['sign', 'verify'],
+    )) as CryptoKeyPair;
+    const raw = (await subtle.exportKey(
+      'raw',
+      publicKey as CryptoKey,
+    )) as ArrayBuffer;
+    const imported = await subtle.importKey(
+      'raw',
+      raw,
+      { name },
+      true,
+      isX ? [] : ['verify'],
+    );
+
+    const jwk = (await subtle.exportKey('jwk', imported)) as JWK;
+    expect(jwk.crv).to.equal(name);
+    const spki = await subtle.exportKey('spki', imported);
+    const expected = await subtle.exportKey('spki', publicKey as CryptoKey);
+    expect(ab2str(spki as ArrayBuffer)).to.equal(
+      ab2str(expected as ArrayBuffer),
+    );
+
+    await assertThrowsAsync(
+      async () => subtle.importKey('raw', raw.slice(1), { name }, true, []),
+      'DataError',
+    );
+  });
+}
+
+test(SUITE, 'importKey rejects spki/pkcs8 of another key type', async () => {
+  const { publicKey, privateKey } = (await subtle.generateKey(
+    { name: 'X25519' },
+    true,
+    ['deriveBits'],
+  )) as CryptoKeyPair;
+  const spki = (await subtle.exportKey(
+    'spki',
+    publicKey as CryptoKey,
+  )) as ArrayBuffer;
+  const pkcs8 = (await subtle.exportKey(
+    'pkcs8',
+    privateKey as CryptoKey,
+  )) as ArrayBuffer;
+
+  for (const algorithm of [
+    { name: 'Ed25519' },
+    { name: 'RSA-PSS', hash: 'SHA-256' },
+    { name: 'ML-DSA-44' },
+  ] as const) {
+    await assertThrowsAsync(
+      async () => subtle.importKey('spki', spki, algorithm, true, ['verify']),
+      'DataError',
+    );
+    await assertThrowsAsync(
+      async () => subtle.importKey('pkcs8', pkcs8, algorithm, true, ['sign']),
+      'DataError',
+    );
+  }
+});
+
+test(SUITE, 'toCryptoKey rejects a key of another type', () => {
+  const { publicKey, privateKey } = generateKeyPairSync('x25519') as {
+    publicKey: PublicKeyObject;
+    privateKey: PrivateKeyObject;
+  };
+  for (const name of ['Ed25519', 'ECDSA', 'RSA-PSS', 'ML-DSA-44'] as const) {
+    expect(() => publicKey.toCryptoKey({ name }, true, ['verify'])).to.throw(
+      'Invalid key type',
+    );
+    expect(() => privateKey.toCryptoKey({ name }, true, ['sign'])).to.throw(
+      'Invalid key type',
+    );
+    expect(() =>
+      createSecretKey(Buffer.alloc(32)).toCryptoKey({ name }, true, ['sign']),
+    ).to.throw('Invalid key type');
+  }
+  const key = privateKey.toCryptoKey({ name: 'X25519' }, true, ['deriveBits']);
+  expect(key.algorithm.name).to.equal('X25519');
+});

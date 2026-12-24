@@ -118,6 +118,10 @@ ArrayBuffer CCMCipher::final() {
   // surface — both "setAuthTag was never called" and "the tag we did set
   // didn't match the ciphertext" land here.
   if (!is_cipher) {
+    // Without an update() (empty ciphertext) nothing has checked the tag yet.
+    if (!has_update_called) {
+      update(ArrayBuffer::empty());
+    }
     is_finalized = true;
     if (auth_tag_state == kAuthTagUnknown || pending_auth_failed) {
       throw std::runtime_error("Unsupported state or unable to authenticate data");
@@ -125,7 +129,11 @@ ArrayBuffer CCMCipher::final() {
     return ArrayBuffer::empty();
   }
 
-  // Proceed only for encryption
+  // Proceed only for encryption. An empty message without an update() still
+  // needs its tag computed, which OpenSSL only does in the update step.
+  if (!has_update_called) {
+    update(ArrayBuffer::empty());
+  }
   int block_size = EVP_CIPHER_CTX_block_size(ctx.get());
   if (block_size <= 0) {
     throw std::runtime_error("Invalid block size");

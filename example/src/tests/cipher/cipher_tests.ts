@@ -1134,3 +1134,104 @@ for (const cfg of LIBSODIUM_AEAD) {
     );
   });
 }
+
+// --- Authentication tag verification ---
+const nonce24 = Buffer.alloc(24, 2);
+
+interface EmptyMessageCfg {
+  cipher: string;
+  nonce: Buffer;
+  options?: object;
+}
+
+const EMPTY_MESSAGE_CIPHERS: EmptyMessageCfg[] = [
+  { cipher: 'aes-256-gcm', nonce: nonce24.subarray(0, 12) },
+  {
+    cipher: 'aes-256-ccm',
+    nonce: nonce24.subarray(0, 12),
+    options: { authTagLength: 16 },
+  },
+  {
+    cipher: 'aes-256-ocb',
+    nonce: nonce24.subarray(0, 12),
+    options: { authTagLength: 16 },
+  },
+  { cipher: 'chacha20-poly1305', nonce: nonce24.subarray(0, 12) },
+  { cipher: 'xchacha20-poly1305', nonce: nonce24 },
+  { cipher: 'xsalsa20-poly1305', nonce: nonce24 },
+];
+
+for (const { cipher, nonce, options } of EMPTY_MESSAGE_CIPHERS) {
+  // update() is optional for an empty message, e.g. when used as a stream.
+  for (const callUpdate of [true, false]) {
+    const name = `${cipher} empty message ${callUpdate ? 'with' : 'without'} update()`;
+    const decryptEmpty = (tag?: Buffer): Buffer => {
+      const decipher = createDecipheriv(cipher, key32, nonce, options);
+      if (tag) decipher.setAuthTag(tag);
+      if (callUpdate) decipher.update(Buffer.alloc(0));
+      return decipher.final();
+    };
+
+    test(SUITE, `${name} verifies the auth tag`, () => {
+      const encryptor = createCipheriv(cipher, key32, nonce, options);
+      if (callUpdate) encryptor.update(Buffer.alloc(0));
+      encryptor.final();
+      const tag = encryptor.getAuthTag();
+
+      expect(decryptEmpty(tag).length).to.equal(0);
+
+      const forged = Buffer.from(tag);
+      forged[0]! ^= 1;
+      expect(() => decryptEmpty(forged)).to.throw();
+      expect(() => decryptEmpty()).to.throw();
+    });
+  }
+}
+
+for (const cipher of ['aes-256-gcm', 'aes-256-ccm', 'aes-256-ocb']) {
+  test(SUITE, `${cipher} only accepts tags of the given authTagLength`, () => {
+    for (const length of [1, 4, 8, 12, 15]) {
+      const options: object = { authTagLength: 16 };
+      const decipher = createDecipheriv(cipher, key32, iv12, options);
+      expect(() => decipher.setAuthTag(Buffer.alloc(length))).to.throw(/tag/i);
+    }
+  });
+}
+
+test(
+  SUITE,
+  'aes-256-ccm without authTagLength only accepts 16-byte tags',
+  () => {
+    for (const length of [4, 8, 12, 15]) {
+      const decipher = createDecipheriv('aes-256-ccm', key32, iv12);
+      expect(() => decipher.setAuthTag(Buffer.alloc(length))).to.throw(
+        'Invalid authentication tag length',
+      );
+    }
+  },
+);
+
+test(SUITE, 'aes-256-gcm rejects tag lengths not allowed for GCM', () => {
+  const encryptor = createCipheriv('aes-256-gcm', key32, iv12);
+  const ciphertext = encryptor.update(plaintextBuffer);
+  encryptor.final();
+  const tag = encryptor.getAuthTag();
+
+  for (let length = 0; length <= 16; length++) {
+    const decipher = createDecipheriv('aes-256-gcm', key32, iv12);
+    const truncated = Buffer.from(tag.subarray(0, length));
+    if ([4, 8, 12, 13, 14, 15, 16].includes(length)) {
+      decipher.setAuthTag(truncated);
+      const decrypted = decipher.update(ciphertext);
+      decipher.final();
+      expect(decrypted.toString()).to.equal(plaintext);
+    } else {
+      expect(() => decipher.setAuthTag(truncated)).to.throw(
+        'Invalid authentication tag length',
+      );
+    }
+  }
+  expect(() =>
+    createCipheriv('aes-256-gcm', key32, iv12, { authTagLength: 1 }),
+  ).to.throw('Invalid authentication tag length');
+});

@@ -17,6 +17,10 @@ void GCMCipher::init(const ArrayBuffer& cipher_key, const ArrayBuffer& iv) {
   pending_auth_failed = false;
   auth_tag_state = kAuthTagUnknown;
 
+  if (!isValidGCMTagLength(auth_tag_len)) {
+    throw std::runtime_error("Invalid authentication tag length: " + std::to_string(auth_tag_len));
+  }
+
   // 1. Get cipher implementation by name
   const EVP_CIPHER* cipher = EVP_get_cipherbyname(cipher_type.c_str());
   if (!cipher) {

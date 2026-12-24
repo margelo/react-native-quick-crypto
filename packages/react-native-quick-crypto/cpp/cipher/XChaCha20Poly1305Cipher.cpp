@@ -43,6 +43,8 @@ void XChaCha20Poly1305Cipher::init(const ArrayBuffer& cipher_key, const ArrayBuf
   data_buffer_.clear();
   aad_.clear();
   is_finalized = false;
+  has_update_called = false;
+  auth_tag_state = kAuthTagUnknown;
 }
 
 ArrayBuffer XChaCha20Poly1305Cipher::update(const ArrayBuffer& data) {
@@ -50,6 +52,7 @@ ArrayBuffer XChaCha20Poly1305Cipher::update(const ArrayBuffer& data) {
 #ifndef BLSALLOC_SODIUM
   throw std::runtime_error("XChaCha20Poly1305Cipher: libsodium must be enabled (BLSALLOC_SODIUM)");
 #else
+  has_update_called = true;
   size_t data_len = data.size();
 
   size_t old_size = data_buffer_.size();
@@ -82,9 +85,9 @@ ArrayBuffer XChaCha20Poly1305Cipher::final() {
     uint8_t* raw_ptr = ciphertext.get();
     return ArrayBuffer::wrap(ciphertext.release(), ct_len, [raw_ptr]() { delete[] raw_ptr; });
   } else {
-    if (data_buffer_.empty()) {
-      is_finalized = true;
-      return ArrayBuffer::empty();
+    // An empty message still carries a tag, so it has to be verified like any other.
+    if (auth_tag_state != kAuthTagKnown) {
+      throw std::runtime_error("Unsupported state or unable to authenticate data");
     }
 
     auto plaintext = std::make_unique<uint8_t[]>(data_buffer_.size());
@@ -110,8 +113,10 @@ bool XChaCha20Poly1305Cipher::setAAD(const ArrayBuffer& data, const std::optiona
 #ifndef BLSALLOC_SODIUM
   throw std::runtime_error("XChaCha20Poly1305Cipher: libsodium must be enabled (BLSALLOC_SODIUM)");
 #else
-  aad_.resize(data.size());
-  std::memcpy(aad_.data(), dataOrEmpty(data), data.size());
+  checkNotFinalized();
+  checkAADBeforeUpdate();
+  // Like the OpenSSL AEAD modes, repeated calls extend the AAD.
+  aad_.insert(aad_.end(), dataOrEmpty(data), dataOrEmpty(data) + data.size());
   return true;
 #endif
 }
@@ -147,6 +152,7 @@ bool XChaCha20Poly1305Cipher::setAuthTag(const ArrayBuffer& tag) {
   }
 
   std::memcpy(auth_tag_, tag.data(), kTagSize);
+  auth_tag_state = kAuthTagKnown;
   return true;
 #endif
 }

@@ -8,6 +8,31 @@ import {
 } from './utils';
 import { Random } from './specs/random.nitro';
 
+// Like Node.js, `offset` and `size` count elements of a TypedArray, not bytes.
+function getFillRange(
+  buffer: ABV,
+  offset: number = 0,
+  size?: number,
+): { start: number; length: number } {
+  const elementSize =
+    (buffer as { BYTES_PER_ELEMENT?: number }).BYTES_PER_ELEMENT ?? 1;
+  const start = Math.trunc(offset) * elementSize;
+  if (!(start >= 0 && start <= buffer.byteLength)) {
+    throw new RangeError(
+      `The value of "offset" is out of range. It must be >= 0 && <= ${buffer.byteLength / elementSize}. Received ${offset}`,
+    );
+  }
+  const available = buffer.byteLength - start;
+  const length = size == null ? available : Math.trunc(size) * elementSize;
+  if (!(length >= 0 && length <= available)) {
+    throw new RangeError(
+      `The value of "size" is out of range. It must be >= 0 && <= ${available / elementSize}. Received ${size}`,
+    );
+  }
+  const viewOffset = ArrayBuffer.isView(buffer) ? buffer.byteOffset : 0;
+  return { start: viewOffset + start, length };
+}
+
 export function randomFill<T extends ABV>(
   buffer: T,
   callback: RandomCallback<T>,
@@ -36,32 +61,20 @@ export function randomFill(buffer: ABV, ...rest: unknown[]): void {
     buf?: ArrayBuffer,
   ) => void;
 
-  const viewOffset = ArrayBuffer.isView(buffer) ? buffer.byteOffset : 0;
-  const viewLength = buffer.byteLength;
-
-  let offset: number = 0;
-  let size: number = viewLength;
-
-  if (typeof rest[2] === 'function') {
-    offset = rest[0] as number;
-    size = rest[1] as number;
-  }
-
-  if (typeof rest[1] === 'function') {
-    offset = rest[0] as number;
-    size = viewLength - offset;
-  }
+  const [offset, size] = rest.slice(0, -1) as [number?, number?];
+  const { start, length } = getFillRange(buffer, offset, size);
 
   const ab = abvToArrayBuffer(buffer);
-  const start = viewOffset + offset;
-  Random.randomFill(ab, start, size).then(
+  Random.randomFill(ab, start, length).then(
     (res: ArrayBuffer) => {
       // The native async path operates on a copy of the underlying buffer to
       // avoid races with JS-owned memory on the worker thread, so the
       // randomized bytes live in `res`, not in the caller's buffer. Copy them
       // back to preserve Node's in-place randomFill semantics.
       if (res !== ab) {
-        new Uint8Array(ab, start, size).set(new Uint8Array(res, start, size));
+        new Uint8Array(ab, start, length).set(
+          new Uint8Array(res, start, length),
+        );
       }
       callback(null, res);
     },
@@ -77,15 +90,9 @@ export function randomFillSync<T extends ABV>(
   size?: number,
 ): T;
 
-export function randomFillSync(buffer: ABV, offset: number = 0, size?: number) {
-  const viewOffset = ArrayBuffer.isView(buffer) ? buffer.byteOffset : 0;
-  const viewLength = buffer.byteLength;
-  const arrayBuffer = abvToArrayBuffer(buffer);
-  Random.randomFillSync(
-    arrayBuffer,
-    viewOffset + offset,
-    size ?? viewLength - offset,
-  );
+export function randomFillSync(buffer: ABV, offset?: number, size?: number) {
+  const { start, length } = getFillRange(buffer, offset, size);
+  Random.randomFillSync(abvToArrayBuffer(buffer), start, length);
   return buffer;
 }
 

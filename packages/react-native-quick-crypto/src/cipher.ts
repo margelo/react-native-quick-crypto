@@ -196,12 +196,12 @@ class CipherCommon extends Stream.Transform {
     }
     super(streamOptions); // Pass filtered options
 
-    // defaults to 16 bytes for AEAD modes; non-AEAD callers ignore it.
-    const authTagLen =
-      getUIntOption(
-        options as Readonly<Record<string, unknown>> | undefined,
-        'authTagLength',
-      ) ?? 16;
+    // Left undefined when not given: native defaults to 16 bytes for AEAD
+    // modes, but only pins the length for setAuthTag() if it was requested.
+    const authTagLen = getUIntOption(
+      options as Readonly<Record<string, unknown>> | undefined,
+      'authTagLength',
+    );
 
     const cipherKeyAB = binaryLikeToArrayBuffer(cipherKey);
     const ivAB = binaryLikeToArrayBuffer(iv);
