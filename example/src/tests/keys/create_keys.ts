@@ -4,11 +4,17 @@ import {
   createPrivateKey,
   createPublicKey,
   generateKeyPair,
+  generateKeyPairSync,
   randomBytes,
   sign,
   verify,
 } from 'react-native-quick-crypto';
-import type { JWK, KeyObject } from 'react-native-quick-crypto';
+import type {
+  JWK,
+  KeyObject,
+  PrivateKeyObject,
+  PublicKeyObject,
+} from 'react-native-quick-crypto';
 import { expect } from 'chai';
 import { explicitOakleySpkiFixtures } from '../../fixtures/keys/ec_explicit_oakley';
 import { test, assertThrowsAsync, decodeHex } from '../util';
@@ -927,4 +933,24 @@ test(SUITE, 'symmetricKeySize - 32 byte key', () => {
 test(SUITE, 'symmetricKeySize - 64 byte key', () => {
   const key = createSecretKey(randomBytes(64));
   expect(key.symmetricKeySize).to.equal(64);
+});
+
+test(SUITE, 'secp256k1 JWK export/import round trip', () => {
+  const { publicKey, privateKey } = generateKeyPairSync('ec', {
+    namedCurve: 'secp256k1',
+  }) as { publicKey: PublicKeyObject; privateKey: PrivateKeyObject };
+  const data = Buffer.from('secp256k1');
+
+  const privateJwk = privateKey.export({ format: 'jwk' });
+  expect(privateJwk.crv).to.equal('secp256k1');
+  const importedPrivate = createPrivateKey({ key: privateJwk, format: 'jwk' });
+  const importedPublic = createPublicKey({
+    key: publicKey.export({ format: 'jwk' }),
+    format: 'jwk',
+  });
+
+  const signature = sign('SHA256', data, importedPrivate);
+  expect(verify('SHA256', data, publicKey, signature)).to.equal(true);
+  expect(verify('SHA256', data, importedPublic, signature)).to.equal(true);
+  expect(importedPrivate.export({ format: 'jwk' })).to.deep.equal(privateJwk);
 });
