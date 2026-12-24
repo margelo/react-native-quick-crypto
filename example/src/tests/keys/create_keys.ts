@@ -4,6 +4,10 @@ import {
   createPrivateKey,
   createPublicKey,
   generateKeyPair,
+  privateDecrypt,
+  privateEncrypt,
+  publicDecrypt,
+  publicEncrypt,
   randomBytes,
   sign,
   verify,
@@ -927,4 +931,81 @@ test(SUITE, 'symmetricKeySize - 32 byte key', () => {
 test(SUITE, 'symmetricKeySize - 64 byte key', () => {
   const key = createSecretKey(randomBytes(64));
   expect(key.symmetricKeySize).to.equal(64);
+});
+
+// Keys read from a file are Buffers, and may be encrypted
+test(SUITE, 'encrypted and Buffer PEM keys work without a KeyObject', () => {
+  const data = Buffer.from('test data');
+  const passphrase = 'user-test';
+  const encryptedPem = createPrivateKey(rsaPrivateKeyPem).export({
+    format: 'pem',
+    passphrase,
+    cipher: 'aes-256-cbc',
+    type: 'pkcs8',
+  }) as string;
+  const publicPem = Buffer.from(rsaPublicKeyPem);
+
+  expect(createPublicKey(publicPem).type).to.equal('public');
+
+  for (const key of [
+    { key: encryptedPem, passphrase },
+    { key: Buffer.from(encryptedPem), passphrase: Buffer.from(passphrase) },
+    { key: Buffer.from(rsaPrivateKeyPem) },
+    Buffer.from(rsaPrivateKeyPem),
+  ]) {
+    expect(createPrivateKey(key).type).to.equal('private');
+
+    const signature = sign('SHA256', data, key);
+    expect(verify('SHA256', data, publicPem, signature)).to.equal(true);
+
+    const encrypted = publicEncrypt(publicPem, data);
+    expect(privateDecrypt(key, encrypted).toString()).to.equal('test data');
+
+    const signed = privateEncrypt(key, data);
+    expect(publicDecrypt(publicPem, signed).toString()).to.equal('test data');
+    expect(publicDecrypt(key, signed).toString()).to.equal('test data');
+  }
+
+  expect(() =>
+    sign('SHA256', data, { key: encryptedPem, passphrase: 'wrong' }),
+  ).to.throw();
+  expect(() => sign('SHA256', data, encryptedPem)).to.throw(
+    'Passphrase required',
+  );
+});
+
+test(SUITE, 'encrypted DER keys work without a KeyObject', () => {
+  const data = Buffer.from('test data');
+  const passphrase = 'user-test';
+  const der = createPrivateKey(rsaPrivateKeyPem).export({
+    format: 'der',
+    passphrase,
+    cipher: 'aes-256-cbc',
+    type: 'pkcs8',
+  }) as Buffer;
+
+  const signature = sign('SHA256', data, {
+    key: der,
+    format: 'der',
+    type: 'pkcs8',
+    passphrase,
+  });
+  expect(verify('SHA256', data, rsaPublicKeyPem, signature)).to.equal(true);
+  const encrypted = publicEncrypt(rsaPublicKeyPem, data);
+  expect(
+    privateDecrypt({ key: der, passphrase }, encrypted).toString(),
+  ).to.equal('test data');
+});
+
+test(SUITE, 'DER keys that contain a PEM marker are read as DER', () => {
+  // PKCS#8 of an Ed25519 key with an attribute "-----BEGIN"
+  const der = Buffer.from(
+    '304b020100300506032b6570042204209d61b19deffd5a60ba844af492ec2cc44449' +
+      'c5697b326919703bac031cae7f60a01b301906092a864886f70d010914310c0c0a' +
+      '2d2d2d2d2d424547494e',
+    'hex',
+  );
+  expect(createPrivateKey({ key: der, format: 'der' }).type).to.equal(
+    'private',
+  );
 });

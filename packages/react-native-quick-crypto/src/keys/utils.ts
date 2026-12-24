@@ -1,15 +1,27 @@
+import { Buffer } from '@craftzdog/react-native-buffer';
 import {
   binaryLikeToArrayBuffer,
   isStringOrBuffer,
   KeyEncoding,
   KFormatType,
 } from '../utils';
-import type { CryptoKeyPair, EncodingOptions } from '../utils';
+import type { BinaryLike, CryptoKeyPair, EncodingOptions } from '../utils';
 import type { CryptoKey, PublicKeyObject, PrivateKeyObject } from './classes';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const isCryptoKey = (obj: any): boolean => {
   return obj !== null && obj?.keyObject !== undefined;
+};
+
+// Key data that was read from a file is a Buffer, so PEM has to be detected
+// there too, not only in strings. DER starts with a SEQUENCE tag, and may
+// contain the marker in a string.
+const kDerSequence = 0x30;
+
+export const isPemData = (data: BinaryLike): boolean => {
+  if (typeof data === 'string') return data.includes('-----BEGIN');
+  const bytes = Buffer.from(binaryLikeToArrayBuffer(data));
+  return bytes[0] !== kDerSequence && bytes.includes('-----BEGIN');
 };
 
 export function exportPublicKeyRaw(
