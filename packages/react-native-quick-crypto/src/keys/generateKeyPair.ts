@@ -9,6 +9,7 @@ import {
 } from '../dhKeyPair';
 import { SlhDsa, type SlhDsaVariant } from '../slhdsa';
 import { MlDsa, type MlDsaVariant } from '../mldsa';
+import { MlKem, type MlKemVariant } from '../mlkem';
 import {
   kEmptyObject,
   validateFunction,
@@ -51,8 +52,9 @@ const SLH_DSA_TYPE_TO_VARIANT: Readonly<
 };
 
 type MlDsaKeyPairType = Extract<PQCKeyPairType, `ml-dsa-${string}`>;
-type PqcSigKeyPairType = MlDsaKeyPairType | SlhDsaKeyPairType;
-type PqcSigKeyPairOutput = {
+type MlKemKeyPairType = Extract<PQCKeyPairType, `ml-kem-${string}`>;
+type PqcKeyPair = MlDsa | MlKem | SlhDsa;
+type PqcKeyPairOutput = {
   publicKey: PublicKeyObject | string | ArrayBuffer | Buffer | JWK;
   privateKey: PrivateKeyObject | string | ArrayBuffer | Buffer | JWK;
 };
@@ -64,6 +66,13 @@ const ML_DSA_TYPE_TO_VARIANT: Readonly<Record<MlDsaKeyPairType, MlDsaVariant>> =
     'ml-dsa-87': 'ML-DSA-87',
   };
 
+const ML_KEM_TYPE_TO_VARIANT: Readonly<Record<MlKemKeyPairType, MlKemVariant>> =
+  {
+    'ml-kem-512': 'ML-KEM-512',
+    'ml-kem-768': 'ML-KEM-768',
+    'ml-kem-1024': 'ML-KEM-1024',
+  };
+
 const hasOwn = (map: object, key: string): boolean =>
   Object.prototype.hasOwnProperty.call(map, key);
 
@@ -71,20 +80,28 @@ function isMlDsaType(type: string): type is MlDsaKeyPairType {
   return hasOwn(ML_DSA_TYPE_TO_VARIANT, type);
 }
 
-function isPqcSigType(type: string): type is PqcSigKeyPairType {
-  return isMlDsaType(type) || hasOwn(SLH_DSA_TYPE_TO_VARIANT, type);
+function isMlKemType(type: string): type is MlKemKeyPairType {
+  return hasOwn(ML_KEM_TYPE_TO_VARIANT, type);
 }
 
-function createPqcSigKeyPair(type: PqcSigKeyPairType): MlDsa | SlhDsa {
-  return isMlDsaType(type)
-    ? new MlDsa(ML_DSA_TYPE_TO_VARIANT[type])
-    : new SlhDsa(SLH_DSA_TYPE_TO_VARIANT[type]);
+function isPqcType(type: string): type is PQCKeyPairType {
+  return (
+    isMlDsaType(type) ||
+    isMlKemType(type) ||
+    hasOwn(SLH_DSA_TYPE_TO_VARIANT, type)
+  );
 }
 
-function pqcSigFormatKeyPairOutput(
-  keyPair: MlDsa | SlhDsa,
+function createPqcKeyPair(type: PQCKeyPairType): PqcKeyPair {
+  if (isMlDsaType(type)) return new MlDsa(ML_DSA_TYPE_TO_VARIANT[type]);
+  if (isMlKemType(type)) return new MlKem(ML_KEM_TYPE_TO_VARIANT[type]);
+  return new SlhDsa(SLH_DSA_TYPE_TO_VARIANT[type]);
+}
+
+function pqcFormatKeyPairOutput(
+  keyPair: PqcKeyPair,
   encoding: KeyPairGenConfig,
-): PqcSigKeyPairOutput {
+): PqcKeyPairOutput {
   const { publicFormat, privateFormat, cipher, passphrase } = encoding;
 
   const publicKey = KeyObject.createKeyObject(
@@ -100,8 +117,8 @@ function pqcSigFormatKeyPairOutput(
     KeyEncoding.PKCS8,
   ) as PrivateKeyObject;
 
-  let publicKeyOutput: PqcSigKeyPairOutput['publicKey'];
-  let privateKeyOutput: PqcSigKeyPairOutput['privateKey'];
+  let publicKeyOutput: PqcKeyPairOutput['publicKey'];
+  let privateKeyOutput: PqcKeyPairOutput['privateKey'];
 
   if (publicFormat === -1) {
     publicKeyOutput = publicKey;
@@ -123,8 +140,8 @@ function pqcSigFormatKeyPairOutput(
   if (privateFormat === -1) {
     privateKeyOutput = privateKey;
   } else if (privateFormat === 'raw-private') {
-    // Node allows raw-private for SLH-DSA but not ML-DSA (use raw-seed).
-    if (keyPair instanceof MlDsa) {
+    // Node allows raw-private for SLH-DSA but not ML-DSA or ML-KEM (use raw-seed).
+    if (!(keyPair instanceof SlhDsa)) {
       throw new Error(
         `Incompatible key options: raw-private is not supported for ${keyPair.variant} keys`,
       );
@@ -158,22 +175,22 @@ function pqcSigFormatKeyPairOutput(
   return { publicKey: publicKeyOutput, privateKey: privateKeyOutput };
 }
 
-function pqcSigGenerateKeyPairNodeSync(
-  type: PqcSigKeyPairType,
+function pqcGenerateKeyPairNodeSync(
+  type: PQCKeyPairType,
   encoding: KeyPairGenConfig,
-): PqcSigKeyPairOutput {
-  const keyPair = createPqcSigKeyPair(type);
+): PqcKeyPairOutput {
+  const keyPair = createPqcKeyPair(type);
   keyPair.generateKeyPairSync();
-  return pqcSigFormatKeyPairOutput(keyPair, encoding);
+  return pqcFormatKeyPairOutput(keyPair, encoding);
 }
 
-async function pqcSigGenerateKeyPairNode(
-  type: PqcSigKeyPairType,
+async function pqcGenerateKeyPairNode(
+  type: PQCKeyPairType,
   encoding: KeyPairGenConfig,
-): Promise<PqcSigKeyPairOutput> {
-  const keyPair = createPqcSigKeyPair(type);
+): Promise<PqcKeyPairOutput> {
+  const keyPair = createPqcKeyPair(type);
   await keyPair.generateKeyPair();
-  return pqcSigFormatKeyPairOutput(keyPair, encoding);
+  return pqcFormatKeyPairOutput(keyPair, encoding);
 }
 
 export const generateKeyPair = (
@@ -320,7 +337,7 @@ function internalGenerateKeyPair(
     case 'dh':
       break;
     default: {
-      if (isPqcSigType(type)) {
+      if (isPqcType(type)) {
         break;
       }
       const err = new Error(`
@@ -344,8 +361,8 @@ function internalGenerateKeyPair(
           result = await dsa_generateKeyPairNode(options, encoding);
         } else if (type === 'dh') {
           result = await dh_generateKeyPairNode(options, encoding);
-        } else if (isPqcSigType(type)) {
-          result = await pqcSigGenerateKeyPairNode(type, encoding);
+        } else if (isPqcType(type)) {
+          result = await pqcGenerateKeyPairNode(type, encoding);
         } else {
           throw new Error(`Unsupported key type: ${type}`);
         }
@@ -376,8 +393,8 @@ function internalGenerateKeyPair(
       result = dsa_generateKeyPairNodeSync(options, encoding);
     } else if (type === 'dh') {
       result = dh_generateKeyPairNodeSync(options, encoding);
-    } else if (isPqcSigType(type)) {
-      result = pqcSigGenerateKeyPairNodeSync(type, encoding);
+    } else if (isPqcType(type)) {
+      result = pqcGenerateKeyPairNodeSync(type, encoding);
     } else {
       throw new Error(`Unsupported key type: ${type}`);
     }

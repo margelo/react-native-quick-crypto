@@ -7,11 +7,13 @@ import {
   createPublicKey,
   sign,
   verify,
+  encapsulate,
+  decapsulate,
   Buffer,
   PrivateKeyObject,
   PublicKeyObject,
 } from 'react-native-quick-crypto';
-import type { JWK } from 'react-native-quick-crypto';
+import type { EncapsulateResult, JWK } from 'react-native-quick-crypto';
 import { expect } from 'chai';
 import { test, assertThrowsAsync } from '../util';
 
@@ -1056,4 +1058,169 @@ test(SUITE, 'generateKeyPairSync ml-dsa-44 rejects pkcs1 encoding', () => {
       privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
     }),
   ).to.throw(/pkcs1 can only be used for RSA keys/);
+});
+
+// --- ML-KEM Key Generation Tests ---
+
+const ML_KEM_SIZES = [
+  { type: 'ml-kem-512', publicKey: 800, ciphertext: 768 },
+  { type: 'ml-kem-768', publicKey: 1184, ciphertext: 1088 },
+  { type: 'ml-kem-1024', publicKey: 1568, ciphertext: 1568 },
+] as const;
+
+function expectSharedKeyRoundTrip(
+  publicKey: PublicKeyObject | string,
+  privateKey: PrivateKeyObject | string,
+  ciphertextSize: number,
+): void {
+  const { sharedKey, ciphertext } = encapsulate(publicKey) as EncapsulateResult;
+  expect(ciphertext.byteLength).to.equal(ciphertextSize);
+  expect(sharedKey.byteLength).to.equal(32);
+
+  const decapsulated = decapsulate(privateKey, ciphertext) as ArrayBuffer;
+  expect(Buffer.from(decapsulated).toString('hex')).to.equal(
+    Buffer.from(sharedKey).toString('hex'),
+  );
+}
+
+for (const { type, publicKey: publicKeySize, ciphertext } of ML_KEM_SIZES) {
+  test(SUITE, `generateKeyPairSync ${type} returns KeyObjects`, () => {
+    const { publicKey, privateKey } = generateKeyPairSync(type);
+
+    expect(publicKey).to.be.instanceOf(PublicKeyObject);
+    expect(privateKey).to.be.instanceOf(PrivateKeyObject);
+    expect(publicKey.asymmetricKeyType).to.equal(type);
+    expect(privateKey.asymmetricKeyType).to.equal(type);
+    expect(publicKey.export({ format: 'raw-public' }).length).to.equal(
+      publicKeySize,
+    );
+    expect(privateKey.export({ format: 'raw-seed' }).length).to.equal(64);
+
+    expectSharedKeyRoundTrip(publicKey, privateKey, ciphertext);
+  });
+
+  test(SUITE, `generateKeyPair ${type} with PEM encoding`, async () => {
+    const { publicKey, privateKey } = await new Promise<{
+      publicKey: string;
+      privateKey: string;
+    }>((resolve, reject) => {
+      generateKeyPair(
+        type,
+        {
+          publicKeyEncoding: { type: 'spki', format: 'pem' },
+          privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+        },
+        (err, pubKey, privKey) => {
+          if (err) reject(err);
+          else
+            resolve({
+              publicKey: pubKey as string,
+              privateKey: privKey as string,
+            });
+        },
+      );
+    });
+
+    expect(publicKey).to.match(/^-----BEGIN PUBLIC KEY-----/);
+    expect(privateKey).to.match(/^-----BEGIN PRIVATE KEY-----/);
+
+    expectSharedKeyRoundTrip(publicKey, privateKey, ciphertext);
+  });
+}
+
+test(SUITE, 'generateKeyPairSync ml-kem-768 with DER encoding', () => {
+  const { publicKey, privateKey } = generateKeyPairSync('ml-kem-768', {
+    publicKeyEncoding: { type: 'spki', format: 'der' },
+    privateKeyEncoding: { type: 'pkcs8', format: 'der' },
+  });
+
+  const pub = createPublicKey({
+    key: Buffer.from(publicKey as ArrayBuffer),
+    format: 'der',
+    type: 'spki',
+  });
+  const priv = createPrivateKey({
+    key: Buffer.from(privateKey as ArrayBuffer),
+    format: 'der',
+    type: 'pkcs8',
+  });
+  expect(pub.asymmetricKeyType).to.equal('ml-kem-768');
+  expect(priv.asymmetricKeyType).to.equal('ml-kem-768');
+  expectSharedKeyRoundTrip(pub, priv, 1088);
+});
+
+test(SUITE, 'generateKeyPairSync ml-kem-512 with raw encodings', () => {
+  const { publicKey, privateKey } = generateKeyPairSync('ml-kem-512', {
+    publicKeyEncoding: { format: 'raw-public' },
+    privateKeyEncoding: { format: 'raw-seed' },
+  });
+
+  expect((publicKey as Buffer).length).to.equal(800);
+  expect((privateKey as Buffer).length).to.equal(64);
+
+  const priv = createPrivateKey({
+    key: privateKey as Buffer,
+    format: 'raw-seed',
+    asymmetricKeyType: 'ml-kem-512',
+  });
+  const pub = createPublicKey(priv);
+  const reExported = pub.export({ format: 'raw-public' });
+  expect(Buffer.compare(reExported, publicKey as Buffer)).to.equal(0);
+});
+
+test(SUITE, 'generateKeyPairSync ml-kem-1024 with JWK encoding', () => {
+  const { publicKey, privateKey } = generateKeyPairSync('ml-kem-1024', {
+    publicKeyEncoding: { format: 'jwk' },
+    privateKeyEncoding: { format: 'jwk' },
+  });
+  const pubJwk = publicKey as JWK;
+  const privJwk = privateKey as JWK;
+
+  expect(pubJwk.kty).to.equal('AKP');
+  expect(pubJwk.alg).to.equal('ML-KEM-1024');
+  expect(pubJwk.priv).to.equal(undefined);
+  expect(privJwk.kty).to.equal('AKP');
+  expect(privJwk.pub).to.equal(pubJwk.pub);
+  expect(Buffer.from(privJwk.priv!, 'base64url').length).to.equal(64);
+});
+
+test(SUITE, 'generateKeyPairSync ml-kem-512 PKCS#8 PEM with passphrase', () => {
+  const { privateKey } = generateKeyPairSync('ml-kem-512', {
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: {
+      type: 'pkcs8',
+      format: 'pem',
+      cipher: 'aes-256-cbc',
+      passphrase: 'top secret',
+    },
+  });
+
+  expect(privateKey).to.match(/^-----BEGIN ENCRYPTED PRIVATE KEY-----/);
+  const priv = createPrivateKey({
+    key: privateKey as string,
+    format: 'pem',
+    passphrase: 'top secret',
+  });
+  expect(priv.asymmetricKeyType).to.equal('ml-kem-512');
+});
+
+test(SUITE, 'generateKeyPairSync ml-kem-512 rejects raw-private', () => {
+  expect(() =>
+    generateKeyPairSync('ml-kem-512', {
+      privateKeyEncoding: { format: 'raw-private' },
+    }),
+  ).to.throw(/raw-private is not supported for ML-KEM-512 keys/);
+});
+
+test(SUITE, 'generateKeyPairSync ml-kem-512 rejects encrypted JWK', () => {
+  expect(() =>
+    generateKeyPairSync('ml-kem-512', {
+      publicKeyEncoding: { format: 'jwk' },
+      privateKeyEncoding: {
+        format: 'jwk',
+        cipher: 'aes-256-cbc',
+        passphrase: 'top secret',
+      },
+    }),
+  ).to.throw(/jwk does not support encryption/);
 });
