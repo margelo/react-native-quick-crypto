@@ -120,21 +120,23 @@ ML-KEM uses **encapsulation** rather than key exchange. One party encapsulates a
 
 ```ts
 import {
+  Buffer,
   generateKeyPairSync,
   encapsulate,
   decapsulate,
+  type EncapsulateResult,
 } from 'react-native-quick-crypto';
 
 // Generate ML-KEM-768 key pair
 const { publicKey, privateKey } = generateKeyPairSync('ml-kem-768');
 
 // Encapsulate: produces shared secret + ciphertext
-const { sharedSecret, ciphertext } = encapsulate(publicKey);
+const { sharedKey, ciphertext } = encapsulate(publicKey) as EncapsulateResult;
 
 // Decapsulate: recovers the same shared secret
-const recovered = decapsulate(privateKey, ciphertext);
+const recovered = decapsulate(privateKey, ciphertext) as ArrayBuffer;
 
-console.log(sharedSecret.equals(recovered)); // true
+console.log(Buffer.from(sharedKey).equals(Buffer.from(recovered))); // true
 ```
 
 ---
@@ -215,7 +217,7 @@ const keyPair = await subtle.generateKey({ name: 'ML-KEM-768' }, true, [
 ]);
 
 // Encapsulate: get shared secret bits + ciphertext
-const { sharedSecret, ciphertext } = await subtle.encapsulateBits(
+const { sharedKey, ciphertext } = await subtle.encapsulateBits(
   { name: 'ML-KEM-768' },
   keyPair.publicKey,
 );
@@ -360,16 +362,19 @@ import {
   createDecipheriv,
   createHash,
   randomBytes,
+  type EncapsulateResult,
 } from 'react-native-quick-crypto';
 
 // Server publishes its ML-KEM public key
 const server = generateKeyPairSync('ml-kem-768');
 
 // Client encapsulates a shared secret
-const { sharedSecret, ciphertext } = encapsulate(server.publicKey);
+const { sharedKey, ciphertext } = encapsulate(
+  server.publicKey,
+) as EncapsulateResult;
 
 // Derive AES key from shared secret
-const aesKey = createHash('sha256').update(sharedSecret).digest();
+const aesKey = createHash('sha256').update(sharedKey).digest();
 const iv = randomBytes(12);
 
 // Encrypt with AES-GCM
@@ -379,7 +384,7 @@ encrypted += cipher.final('base64');
 const tag = cipher.getAuthTag();
 
 // Server decapsulates to get the same shared secret
-const serverSecret = decapsulate(server.privateKey, ciphertext);
+const serverSecret = decapsulate(server.privateKey, ciphertext) as ArrayBuffer;
 const serverKey = createHash('sha256').update(serverSecret).digest();
 
 // Server decrypts
