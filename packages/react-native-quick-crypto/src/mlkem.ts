@@ -5,8 +5,8 @@ import {
   KeyObject,
   PublicKeyObject,
   PrivateKeyObject,
-  isCryptoKey,
-} from './keys';
+} from './keys/classes';
+import { isCryptoKey } from './keys/utils';
 import type {
   CryptoKeyPair,
   KeyUsage,

@@ -205,6 +205,9 @@ These algorithms provide quantum-resistant cryptography.
 | `ml-dsa-44`          |   ✅   |
 | `ml-dsa-65`          |   ✅   |
 | `ml-dsa-87`          |   ✅   |
+| `ml-kem-512`         |   ✅   |
+| `ml-kem-768`         |   ✅   |
+| `ml-kem-1024`        |   ✅   |
 | `slh-dsa-sha2-128s`  |   ✅   |
 | `slh-dsa-sha2-128f`  |   ✅   |
 | `slh-dsa-sha2-192s`  |   ✅   |
@@ -234,6 +237,9 @@ These algorithms provide quantum-resistant cryptography.
 | `ml-dsa-44`          |   ✅   |
 | `ml-dsa-65`          |   ✅   |
 | `ml-dsa-87`          |   ✅   |
+| `ml-kem-512`         |   ✅   |
+| `ml-kem-768`         |   ✅   |
+| `ml-kem-1024`        |   ✅   |
 | `slh-dsa-sha2-128s`  |   ✅   |
 | `slh-dsa-sha2-128f`  |   ✅   |
 | `slh-dsa-sha2-192s`  |   ✅   |
