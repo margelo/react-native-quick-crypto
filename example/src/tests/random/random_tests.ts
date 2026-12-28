@@ -916,3 +916,30 @@ test(SUITE, 'randomFill - rejects ranges outside of the view', () => {
   assert.throws(() => crypto.randomFill(view, 8, 9, () => {}), RangeError);
   assert.isTrue(isZero(backing));
 });
+
+test(SUITE, 'randomFill (async) - passes the given buffer to callback', () => {
+  const backing = new ArrayBuffer(32);
+  const inputs = [
+    Buffer.alloc(16),
+    new Uint32Array(4),
+    new Uint8Array(backing, 8, 16),
+    new DataView(backing, 8, 16),
+    new ArrayBuffer(16),
+  ];
+  return Promise.all(
+    inputs.map(
+      input =>
+        new Promise<void>((resolve, reject) => {
+          crypto.randomFill(input, (err: Error | null, res: typeof input) => {
+            try {
+              expect(err).to.be.null;
+              expect(res === input).to.equal(true);
+              resolve();
+            } catch (e) {
+              reject(e);
+            }
+          });
+        }),
+    ),
+  ).then(() => {});
+});

@@ -1476,3 +1476,92 @@ test(SUITE, 'AES-OCB wrong AAD', async () => {
     'Cipher final failed',
   );
 });
+
+// Only the rightmost `length` bits of the counter block may be incremented.
+// Expected values were generated with the WebCrypto API of Node.js:
+// key 000102..0f, all-zero plaintext.
+const aesCtrWrapVectors: [string, number, number, string][] = [
+  [
+    'ffffffffffffffffffffffffffffffff',
+    8,
+    40,
+    '3c441f32ce07822364d7a2990e50bb1390dcf07a729615b8537aaafb90b8ec834be90bda27f92f1d',
+  ],
+  [
+    'ffffffffffffffffffffffffffffffff',
+    64,
+    40,
+    '3c441f32ce07822364d7a2990e50bb1325d4e948bd5e1296afc0bf87095a724826f577083a172c86',
+  ],
+  [
+    '0000000000000000000000000000000e',
+    4,
+    64,
+    '3215acd0e24cdfa7b4c3eb57e6283e64b972098e54cb97c2817be5807b64adbfc6a13b37878f5b826f4f8162a1c8d8797346139595c0b41e497bbde365f42d0a',
+  ],
+  [
+    'ffffffffffffffffffffffffffffffff',
+    12,
+    40,
+    '3c441f32ce07822364d7a2990e50bb135dc9dd0b4faee1da88cab46e980be5dc0f1478b7178d87a3',
+  ],
+  [
+    'ffffffffffffffffffffffffffffffff',
+    128,
+    40,
+    '3c441f32ce07822364d7a2990e50bb13c6a13b37878f5b826f4f8162a1c8d8797346139595c0b41e',
+  ],
+  [
+    'ffffffffffffffffffffffffffffffff',
+    1,
+    32,
+    '3c441f32ce07822364d7a2990e50bb13b6b5c2d82d8bd40fcf4ed8f4ae6e97ee',
+  ],
+];
+
+const importAesCtrKey = () =>
+  subtle.importKey(
+    'raw',
+    new Uint8Array(16).map((_, i) => i),
+    { name: 'AES-CTR' },
+    true,
+    ['encrypt', 'decrypt'],
+  );
+
+for (const [counterHex, length, size, expected] of aesCtrWrapVectors) {
+  test(
+    SUITE,
+    `AES-CTR wraps a ${length}-bit counter, ${size} bytes`,
+    async () => {
+      const key = await importAesCtrKey();
+      const algorithm = {
+        name: 'AES-CTR' as const,
+        counter: Buffer.from(counterHex, 'hex'),
+        length,
+      };
+      const ciphertext = await subtle.encrypt(
+        algorithm,
+        key,
+        new Uint8Array(size),
+      );
+      expect(Buffer.from(ciphertext).toString('hex')).to.equal(expected);
+      const plaintext = await subtle.decrypt(algorithm, key, ciphertext);
+      expect(Buffer.from(plaintext).toString('hex')).to.equal(
+        '00'.repeat(size),
+      );
+    },
+  );
+}
+
+test(SUITE, 'AES-CTR rejects data that would reuse a counter', async () => {
+  const key = await importAesCtrKey();
+  await assertThrowsAsync(
+    async () =>
+      subtle.encrypt(
+        { name: 'AES-CTR', counter: new Uint8Array(16), length: 1 },
+        key,
+        new Uint8Array(33),
+      ),
+    'OperationError',
+  );
+});
