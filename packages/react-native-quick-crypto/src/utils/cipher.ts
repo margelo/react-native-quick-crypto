@@ -1,4 +1,5 @@
-import type { Encoding } from './types';
+import { binaryLikeToArrayBuffer } from './conversion';
+import type { BinaryLike, Encoding } from './types';
 
 // Mimics node behavior for default global encoding
 let defaultEncoding: Encoding = 'buffer';
@@ -46,6 +47,17 @@ export function validateEncoding(data: string, encoding: string) {
   if (normalizedEncoding === 'hex' && length % 2 !== 0) {
     throw new Error(`Encoding ${encoding} not valid for data length ${length}`);
   }
+}
+
+/**
+ * Converts the data argument of `update(data, encoding)` and similar methods.
+ * The encoding applies to strings only and defaults to UTF-8.
+ */
+export function decodeInput(data: BinaryLike, encoding?: Encoding) {
+  if (typeof data !== 'string') return binaryLikeToArrayBuffer(data);
+  if (!encoding || encoding === 'buffer') encoding = 'utf8';
+  validateEncoding(data, encoding);
+  return binaryLikeToArrayBuffer(data, encoding);
 }
 
 /**

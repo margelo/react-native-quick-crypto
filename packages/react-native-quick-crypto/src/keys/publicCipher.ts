@@ -7,12 +7,13 @@ import {
   KFormatType,
   KeyEncoding,
 } from '../utils';
-import { isCryptoKey } from './utils';
+import { isCryptoKey, isPemData } from './utils';
 import { KeyObject, CryptoKey } from './classes';
 import { constants } from '../constants';
 
 interface PublicCipherOptions {
   key: BinaryLike | KeyObject | CryptoKey;
+  passphrase?: BinaryLike;
   padding?: number;
   oaepHash?: string;
   oaepLabel?: BinaryLike;
@@ -26,6 +27,7 @@ type PublicCipherInput =
 
 interface PrivateCipherOptions {
   key: BinaryLike | KeyObject | CryptoKey;
+  passphrase?: BinaryLike;
   padding?: number;
   oaepHash?: string;
   oaepLabel?: BinaryLike;
@@ -40,6 +42,7 @@ type PrivateCipherInput =
 function preparePublicCipherKey(
   key: PublicCipherInput,
   isEncrypt: boolean,
+  passphrase?: BinaryLike,
 ): {
   keyHandle: KeyObject;
   padding?: number;
@@ -63,28 +66,28 @@ function preparePublicCipherKey(
     keyObj = cryptoKey.keyObject;
   } else if (isStringOrBuffer(key)) {
     const data = toAB(key);
-    const isPem = typeof key === 'string' && key.includes('-----BEGIN');
-    const isPrivatePem =
-      typeof key === 'string' && key.includes('-----BEGIN PRIVATE');
     // publicDecrypt accepts both public and private keys (Node.js behavior)
-    if (!isEncrypt && isPrivatePem) {
-      keyObj = KeyObject.createKeyObject(
-        'private',
-        data,
-        KFormatType.PEM,
-        KeyEncoding.PKCS8,
-      );
-    } else {
-      keyObj = KeyObject.createKeyObject(
-        'public',
-        data,
-        isPem ? KFormatType.PEM : KFormatType.DER,
-        KeyEncoding.SPKI,
-      );
-    }
+    keyObj = isPemData(key)
+      ? KeyObject.createKeyObject(
+          'public',
+          data,
+          KFormatType.PEM,
+          isEncrypt ? KeyEncoding.SPKI : undefined,
+          passphrase !== undefined ? toAB(passphrase) : undefined,
+        )
+      : KeyObject.createKeyObject(
+          'public',
+          data,
+          KFormatType.DER,
+          KeyEncoding.SPKI,
+        );
   } else if (typeof key === 'object' && 'key' in key) {
     const options = key as PublicCipherOptions;
-    const result = preparePublicCipherKey(options.key, isEncrypt);
+    const result = preparePublicCipherKey(
+      options.key,
+      isEncrypt,
+      options.passphrase,
+    );
     keyObj = result.keyHandle;
     padding = options.padding;
     oaepHash = options.oaepHash;
@@ -154,6 +157,7 @@ export function publicDecrypt(
 function preparePrivateCipherKey(
   key: PrivateCipherInput,
   isEncrypt: boolean,
+  passphrase?: BinaryLike,
 ): {
   keyHandle: KeyObject;
   padding?: number;
@@ -178,16 +182,20 @@ function preparePrivateCipherKey(
     keyObj = cryptoKey.keyObject;
   } else if (isStringOrBuffer(key)) {
     const data = toAB(key);
-    const isPem = typeof key === 'string' && key.includes('-----BEGIN');
     keyObj = KeyObject.createKeyObject(
       'private',
       data,
-      isPem ? KFormatType.PEM : KFormatType.DER,
+      isPemData(key) ? KFormatType.PEM : KFormatType.DER,
       KeyEncoding.PKCS8,
+      passphrase !== undefined ? toAB(passphrase) : undefined,
     );
   } else if (typeof key === 'object' && 'key' in key) {
     const options = key as PrivateCipherOptions;
-    const result = preparePrivateCipherKey(options.key, isEncrypt);
+    const result = preparePrivateCipherKey(
+      options.key,
+      isEncrypt,
+      options.passphrase,
+    );
     keyObj = result.keyHandle;
     padding = options.padding;
     oaepHash = options.oaepHash;

@@ -486,3 +486,31 @@ test(SUITE, 'Sign/Verify with generateKeyPair RSA', async () => {
 
   expect(isValid).to.equal(true);
 });
+
+test(SUITE, 'update honors the input encoding of strings', () => {
+  const data = Buffer.from('00ff10deadbeef', 'hex');
+
+  for (const encoding of ['hex', 'base64'] as const) {
+    const sign = createSign('SHA256');
+    sign.update(data.toString(encoding), encoding);
+    const signature = sign.sign(rsaPrivateKeyPem);
+
+    const verifyBytes = createVerify('SHA256');
+    verifyBytes.update(data);
+    expect(verifyBytes.verify(rsaPublicKeyPem, signature)).to.equal(true);
+
+    const verifyString = createVerify('SHA256');
+    verifyString.update(data.toString(encoding), encoding);
+    expect(verifyString.verify(rsaPublicKeyPem, signature)).to.equal(true);
+  }
+
+  // Anything but a string ignores the encoding
+  const sign = createSign('SHA256');
+  sign.update(data, 'hex');
+  const verify = createVerify('SHA256');
+  verify.update(data);
+  expect(verify.verify(rsaPublicKeyPem, sign.sign(rsaPrivateKeyPem))).to.equal(
+    true,
+  );
+  expect(() => createSign('SHA256').update('abc', 'hex')).to.throw('hex');
+});

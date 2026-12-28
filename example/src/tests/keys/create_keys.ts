@@ -4,11 +4,21 @@ import {
   createPrivateKey,
   createPublicKey,
   generateKeyPair,
+  generateKeyPairSync,
+  privateDecrypt,
+  privateEncrypt,
+  publicDecrypt,
+  publicEncrypt,
   randomBytes,
   sign,
   verify,
 } from 'react-native-quick-crypto';
-import type { JWK, KeyObject } from 'react-native-quick-crypto';
+import type {
+  JWK,
+  KeyObject,
+  PrivateKeyObject,
+  PublicKeyObject,
+} from 'react-native-quick-crypto';
 import { expect } from 'chai';
 import { explicitOakleySpkiFixtures } from '../../fixtures/keys/ec_explicit_oakley';
 import { test, assertThrowsAsync, decodeHex } from '../util';
@@ -927,4 +937,101 @@ test(SUITE, 'symmetricKeySize - 32 byte key', () => {
 test(SUITE, 'symmetricKeySize - 64 byte key', () => {
   const key = createSecretKey(randomBytes(64));
   expect(key.symmetricKeySize).to.equal(64);
+});
+
+test(SUITE, 'secp256k1 JWK export/import round trip', () => {
+  const { publicKey, privateKey } = generateKeyPairSync('ec', {
+    namedCurve: 'secp256k1',
+  }) as { publicKey: PublicKeyObject; privateKey: PrivateKeyObject };
+  const data = Buffer.from('secp256k1');
+
+  const privateJwk = privateKey.export({ format: 'jwk' });
+  expect(privateJwk.crv).to.equal('secp256k1');
+  const importedPrivate = createPrivateKey({ key: privateJwk, format: 'jwk' });
+  const importedPublic = createPublicKey({
+    key: publicKey.export({ format: 'jwk' }),
+    format: 'jwk',
+  });
+
+  const signature = sign('SHA256', data, importedPrivate);
+  expect(verify('SHA256', data, publicKey, signature)).to.equal(true);
+  expect(verify('SHA256', data, importedPublic, signature)).to.equal(true);
+  expect(importedPrivate.export({ format: 'jwk' })).to.deep.equal(privateJwk);
+});
+
+// Keys read from a file are Buffers, and may be encrypted
+test(SUITE, 'encrypted and Buffer PEM keys work without a KeyObject', () => {
+  const data = Buffer.from('test data');
+  const passphrase = 'user-test';
+  const encryptedPem = createPrivateKey(rsaPrivateKeyPem).export({
+    format: 'pem',
+    passphrase,
+    cipher: 'aes-256-cbc',
+    type: 'pkcs8',
+  }) as string;
+  const publicPem = Buffer.from(rsaPublicKeyPem);
+
+  expect(createPublicKey(publicPem).type).to.equal('public');
+
+  for (const key of [
+    { key: encryptedPem, passphrase },
+    { key: Buffer.from(encryptedPem), passphrase: Buffer.from(passphrase) },
+    { key: Buffer.from(rsaPrivateKeyPem) },
+    Buffer.from(rsaPrivateKeyPem),
+  ]) {
+    expect(createPrivateKey(key).type).to.equal('private');
+
+    const signature = sign('SHA256', data, key);
+    expect(verify('SHA256', data, publicPem, signature)).to.equal(true);
+
+    const encrypted = publicEncrypt(publicPem, data);
+    expect(privateDecrypt(key, encrypted).toString()).to.equal('test data');
+
+    const signed = privateEncrypt(key, data);
+    expect(publicDecrypt(publicPem, signed).toString()).to.equal('test data');
+    expect(publicDecrypt(key, signed).toString()).to.equal('test data');
+  }
+
+  expect(() =>
+    sign('SHA256', data, { key: encryptedPem, passphrase: 'wrong' }),
+  ).to.throw();
+  expect(() => sign('SHA256', data, encryptedPem)).to.throw(
+    'Passphrase required',
+  );
+});
+
+test(SUITE, 'encrypted DER keys work without a KeyObject', () => {
+  const data = Buffer.from('test data');
+  const passphrase = 'user-test';
+  const der = createPrivateKey(rsaPrivateKeyPem).export({
+    format: 'der',
+    passphrase,
+    cipher: 'aes-256-cbc',
+    type: 'pkcs8',
+  }) as Buffer;
+
+  const signature = sign('SHA256', data, {
+    key: der,
+    format: 'der',
+    type: 'pkcs8',
+    passphrase,
+  });
+  expect(verify('SHA256', data, rsaPublicKeyPem, signature)).to.equal(true);
+  const encrypted = publicEncrypt(rsaPublicKeyPem, data);
+  expect(
+    privateDecrypt({ key: der, passphrase }, encrypted).toString(),
+  ).to.equal('test data');
+});
+
+test(SUITE, 'DER keys that contain a PEM marker are read as DER', () => {
+  // PKCS#8 of an Ed25519 key with an attribute "-----BEGIN"
+  const der = Buffer.from(
+    '304b020100300506032b6570042204209d61b19deffd5a60ba844af492ec2cc44449' +
+      'c5697b326919703bac031cae7f60a01b301906092a864886f70d010914310c0c0a' +
+      '2d2d2d2d2d424547494e',
+    'hex',
+  );
+  expect(createPrivateKey({ key: der, format: 'der' }).type).to.equal(
+    'private',
+  );
 });
