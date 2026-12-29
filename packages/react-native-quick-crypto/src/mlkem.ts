@@ -5,8 +5,8 @@ import {
   KeyObject,
   PublicKeyObject,
   PrivateKeyObject,
-  isCryptoKey,
-} from './keys';
+} from './keys/classes';
+import { isCryptoKey } from './keys/utils';
 import type {
   CryptoKeyPair,
   KeyUsage,
@@ -21,6 +21,7 @@ import {
   KFormatType,
   KeyEncoding,
   isStringOrBuffer,
+  validateFunction,
   binaryLikeToArrayBuffer as toAB,
 } from './utils';
 
@@ -208,10 +209,18 @@ function getVariantFromKey(keyObject: KeyObject): MlKemVariant {
   return ML_KEM_VARIANTS[keyType];
 }
 
+export function encapsulate(key: KeyInput): EncapsulateResult;
+export function encapsulate(
+  key: KeyInput,
+  callback: (err: Error | null, result?: EncapsulateResult) => void,
+): void;
 export function encapsulate(
   key: KeyInput,
   callback?: (err: Error | null, result?: EncapsulateResult) => void,
 ): EncapsulateResult | void {
+  if (callback !== undefined && !validateFunction(callback)) {
+    throw new TypeError('The "callback" argument must be of type function');
+  }
   const doEncapsulate = (): EncapsulateResult => {
     if (key === null || key === undefined) {
       throw new Error('Public key is required for encapsulation');
@@ -243,11 +252,20 @@ export function encapsulate(
   return doEncapsulate();
 }
 
+export function decapsulate(key: KeyInput, ciphertext: BinaryLike): ArrayBuffer;
+export function decapsulate(
+  key: KeyInput,
+  ciphertext: BinaryLike,
+  callback: (err: Error | null, result?: ArrayBuffer) => void,
+): void;
 export function decapsulate(
   key: KeyInput,
   ciphertext: BinaryLike,
   callback?: (err: Error | null, result?: ArrayBuffer) => void,
 ): ArrayBuffer | void {
+  if (callback !== undefined && !validateFunction(callback)) {
+    throw new TypeError('The "callback" argument must be of type function');
+  }
   const doDecapsulate = (): ArrayBuffer => {
     if (key === null || key === undefined) {
       throw new Error('Private key is required for decapsulation');
