@@ -28,6 +28,9 @@ target_sources(QuickCrypto PRIVATE
 target_compile_definitions(QuickCrypto PRIVATE NCRYPTO_EVP_ONLY=1 simdutf=rnqc_simdutf)
 target_include_directories(QuickCrypto BEFORE PRIVATE "${QC_ROOT}/apple/simdutf-shadow")
 
+# Most of the compile time is Nitro and JSI headers, so parse them once per batch.
+set_target_properties(QuickCrypto PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 8)
+
 file(GLOB QC_CPP_DIRS LIST_DIRECTORIES true "${QC_ROOT}/cpp/*")
 target_include_directories(QuickCrypto PRIVATE
   ${QC_CPP_DIRS}
