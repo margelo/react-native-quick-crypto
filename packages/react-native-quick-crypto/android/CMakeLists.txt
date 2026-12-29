@@ -74,6 +74,9 @@ add_library(
 
 target_compile_definitions(${PACKAGE_NAME} PRIVATE NCRYPTO_EVP_ONLY=1)
 
+# Most of the compile time is Nitro and JSI headers, so parse them once per batch.
+set_target_properties(${PACKAGE_NAME} PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 8)
+
 # add Nitrogen specs
 include(${CMAKE_SOURCE_DIR}/../nitrogen/generated/android/QuickCrypto+autolinking.cmake)
 
