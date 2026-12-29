@@ -13,7 +13,7 @@ import {
   PrivateKeyObject,
   PublicKeyObject,
 } from 'react-native-quick-crypto';
-import type { EncapsulateResult, JWK } from 'react-native-quick-crypto';
+import type { JWK } from 'react-native-quick-crypto';
 import { expect } from 'chai';
 import { test, assertThrowsAsync } from '../util';
 
@@ -1073,11 +1073,11 @@ function expectSharedKeyRoundTrip(
   privateKey: PrivateKeyObject | string,
   ciphertextSize: number,
 ): void {
-  const { sharedKey, ciphertext } = encapsulate(publicKey) as EncapsulateResult;
+  const { sharedKey, ciphertext } = encapsulate(publicKey);
   expect(ciphertext.byteLength).to.equal(ciphertextSize);
   expect(sharedKey.byteLength).to.equal(32);
 
-  const decapsulated = decapsulate(privateKey, ciphertext) as ArrayBuffer;
+  const decapsulated = decapsulate(privateKey, ciphertext);
   expect(Buffer.from(decapsulated).toString('hex')).to.equal(
     Buffer.from(sharedKey).toString('hex'),
   );
@@ -1182,6 +1182,10 @@ test(SUITE, 'generateKeyPairSync ml-kem-1024 with JWK encoding', () => {
   expect(privJwk.kty).to.equal('AKP');
   expect(privJwk.pub).to.equal(pubJwk.pub);
   expect(Buffer.from(privJwk.priv!, 'base64url').length).to.equal(64);
+
+  const pub = createPublicKey({ key: pubJwk, format: 'jwk' });
+  const priv = createPrivateKey({ key: privJwk, format: 'jwk' });
+  expectSharedKeyRoundTrip(pub, priv, 1568);
 });
 
 test(SUITE, 'generateKeyPairSync ml-kem-512 PKCS#8 PEM with passphrase', () => {
@@ -1223,4 +1227,76 @@ test(SUITE, 'generateKeyPairSync ml-kem-512 rejects encrypted JWK', () => {
       },
     }),
   ).to.throw(/jwk does not support encryption/);
+});
+
+test(SUITE, 'generateKeyPairSync ml-kem-512 rejects pkcs1 encoding', () => {
+  expect(() =>
+    generateKeyPairSync('ml-kem-512', {
+      publicKeyEncoding: { type: 'pkcs1', format: 'pem' },
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    }),
+  ).to.throw(/pkcs1 can only be used for RSA keys/);
+});
+
+test(
+  SUITE,
+  'generateKeyPair ml-kem-768 without options returns KeyObjects',
+  async () => {
+    const { publicKey, privateKey } = await new Promise<{
+      publicKey: PublicKeyObject;
+      privateKey: PrivateKeyObject;
+    }>((resolve, reject) => {
+      generateKeyPair('ml-kem-768', (err, pubKey, privKey) => {
+        if (err) reject(err);
+        else
+          resolve({
+            publicKey: pubKey!,
+            privateKey: privKey!,
+          });
+      });
+    });
+
+    expect(publicKey).to.be.instanceOf(PublicKeyObject);
+    expect(privateKey).to.be.instanceOf(PrivateKeyObject);
+    expect(publicKey.asymmetricKeyType).to.equal('ml-kem-768');
+    expect(privateKey.asymmetricKeyType).to.equal('ml-kem-768');
+    expectSharedKeyRoundTrip(publicKey, privateKey, 1088);
+
+    const fromUndefinedOpts = await new Promise<{
+      publicKey: PublicKeyObject;
+      privateKey: PrivateKeyObject;
+    }>((resolve, reject) => {
+      generateKeyPair('ml-kem-768', undefined, (err, pubKey, privKey) => {
+        if (err) reject(err);
+        else
+          resolve({
+            publicKey: pubKey!,
+            privateKey: privKey!,
+          });
+      });
+    });
+    expect(fromUndefinedOpts.publicKey).to.be.instanceOf(PublicKeyObject);
+    expect(fromUndefinedOpts.privateKey).to.be.instanceOf(PrivateKeyObject);
+  },
+);
+
+test(
+  SUITE,
+  'generateKeyPair unsupported type passes error to callback',
+  async () => {
+    const err = await new Promise<Error | undefined>(resolve => {
+      // @ts-expect-error testing unsupported key type
+      generateKeyPair('unsupported-scheme', error => {
+        resolve(error);
+      });
+    });
+
+    expect(err).to.be.instanceOf(Error);
+    expect(err?.message).to.match(/scheme not supported/);
+  },
+);
+
+test(SUITE, 'generateKeyPair rejects missing callback', () => {
+  // @ts-expect-error testing invalid callback
+  expect(() => generateKeyPair('ml-kem-768', null)).to.throw(TypeError);
 });

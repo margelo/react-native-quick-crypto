@@ -193,20 +193,68 @@ async function pqcGenerateKeyPairNode(
   return pqcFormatKeyPairOutput(keyPair, encoding);
 }
 
-export const generateKeyPair = (
-  type: KeyPairType,
-  options: GenerateKeyPairOptions,
-  callback: GenerateKeyPairCallback,
-): void => {
-  validateFunction(callback);
-  internalGenerateKeyPair(true, type, options, callback);
+export type KeyObjectKeyPair = {
+  publicKey: PublicKeyObject;
+  privateKey: PrivateKeyObject;
 };
+
+export type KeyObjectGenerateKeyPairCallback = (
+  error?: Error,
+  publicKey?: PublicKeyObject,
+  privateKey?: PrivateKeyObject,
+) => GenerateKeyPairReturn | void;
+
+type KeyObjectGenerateKeyPairOptions = Omit<
+  GenerateKeyPairOptions,
+  'publicKeyEncoding' | 'privateKeyEncoding'
+> & {
+  publicKeyEncoding?: undefined;
+  privateKeyEncoding?: undefined;
+};
+
+export function generateKeyPair(
+  type: KeyPairType,
+  callback: KeyObjectGenerateKeyPairCallback,
+): void;
+export function generateKeyPair(
+  type: KeyPairType,
+  options: undefined,
+  callback: KeyObjectGenerateKeyPairCallback,
+): void;
+export function generateKeyPair(
+  type: KeyPairType,
+  options: GenerateKeyPairOptions | undefined,
+  callback: GenerateKeyPairCallback,
+): void;
+export function generateKeyPair(
+  type: KeyPairType,
+  optionsOrCallback:
+    | GenerateKeyPairOptions
+    | GenerateKeyPairCallback
+    | KeyObjectGenerateKeyPairCallback
+    | undefined,
+  maybeCallback?: GenerateKeyPairCallback | KeyObjectGenerateKeyPairCallback,
+): void {
+  const options =
+    typeof optionsOrCallback === 'function' ? undefined : optionsOrCallback;
+  const callback =
+    typeof optionsOrCallback === 'function' ? optionsOrCallback : maybeCallback;
+  if (!validateFunction(callback)) {
+    throw new TypeError('The "callback" argument must be of type function');
+  }
+  internalGenerateKeyPair(
+    true,
+    type,
+    options,
+    callback as GenerateKeyPairCallback,
+  );
+}
 
 // Promisify generateKeyPair
 // (attempted to use util.promisify, to no avail)
 export const generateKeyPairPromise = (
   type: KeyPairType,
-  options: GenerateKeyPairOptions,
+  options?: GenerateKeyPairOptions,
 ): Promise<GenerateKeyPairPromiseReturn> => {
   return new Promise((resolve, reject) => {
     generateKeyPair(type, options, (err, publicKey, privateKey) => {
@@ -217,20 +265,6 @@ export const generateKeyPairPromise = (
       }
     });
   });
-};
-
-// generateKeyPairSync
-export type KeyObjectKeyPair = {
-  publicKey: PublicKeyObject;
-  privateKey: PrivateKeyObject;
-};
-
-type KeyObjectGenerateKeyPairOptions = Omit<
-  GenerateKeyPairOptions,
-  'publicKeyEncoding' | 'privateKeyEncoding'
-> & {
-  publicKeyEncoding?: undefined;
-  privateKeyEncoding?: undefined;
 };
 
 export function generateKeyPairSync(type: KeyPairType): KeyObjectKeyPair;
@@ -345,6 +379,10 @@ function internalGenerateKeyPair(
         generateKeyPair(). Currently not all encryption methods are supported in
         this library.  Check docs/implementation_coverage.md for status.
       `);
+      if (isAsync) {
+        process.nextTick(callback!, err, undefined, undefined);
+        return;
+      }
       return [err, undefined, undefined];
     }
   }

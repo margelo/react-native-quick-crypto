@@ -124,17 +124,16 @@ import {
   generateKeyPairSync,
   encapsulate,
   decapsulate,
-  type EncapsulateResult,
 } from 'react-native-quick-crypto';
 
 // Generate ML-KEM-768 key pair
 const { publicKey, privateKey } = generateKeyPairSync('ml-kem-768');
 
 // Encapsulate: produces shared secret + ciphertext
-const { sharedKey, ciphertext } = encapsulate(publicKey) as EncapsulateResult;
+const { sharedKey, ciphertext } = encapsulate(publicKey);
 
 // Decapsulate: recovers the same shared secret
-const recovered = decapsulate(privateKey, ciphertext) as ArrayBuffer;
+const recovered = decapsulate(privateKey, ciphertext);
 
 console.log(Buffer.from(sharedKey).equals(Buffer.from(recovered))); // true
 ```
@@ -212,8 +211,10 @@ import { subtle } from 'react-native-quick-crypto';
 
 // Generate encapsulation key pair
 const keyPair = await subtle.generateKey({ name: 'ML-KEM-768' }, true, [
-  'deriveBits',
-  'deriveKey',
+  'encapsulateBits',
+  'decapsulateBits',
+  'encapsulateKey',
+  'decapsulateKey',
 ]);
 
 // Encapsulate: get shared secret bits + ciphertext
@@ -362,16 +363,13 @@ import {
   createDecipheriv,
   createHash,
   randomBytes,
-  type EncapsulateResult,
 } from 'react-native-quick-crypto';
 
 // Server publishes its ML-KEM public key
 const server = generateKeyPairSync('ml-kem-768');
 
 // Client encapsulates a shared secret
-const { sharedKey, ciphertext } = encapsulate(
-  server.publicKey,
-) as EncapsulateResult;
+const { sharedKey, ciphertext } = encapsulate(server.publicKey);
 
 // Derive AES key from shared secret
 const aesKey = createHash('sha256').update(sharedKey).digest();
@@ -384,7 +382,7 @@ encrypted += cipher.final('base64');
 const tag = cipher.getAuthTag();
 
 // Server decapsulates to get the same shared secret
-const serverSecret = decapsulate(server.privateKey, ciphertext) as ArrayBuffer;
+const serverSecret = decapsulate(server.privateKey, ciphertext);
 const serverKey = createHash('sha256').update(serverSecret).digest();
 
 // Server decrypts
