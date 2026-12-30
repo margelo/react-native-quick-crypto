@@ -287,7 +287,7 @@ const canEncrypt = SubtleCrypto.supports('encrypt', 'AES-GCM', 256);
 
 Post-quantum key encapsulation methods for ML-KEM. See the [PQC page](/docs/api/pqc) for full details.
 
-- `encapsulateBits(algorithm, key)` — Encapsulates and returns `{ sharedSecret, ciphertext }`
+- `encapsulateBits(algorithm, key)` — Encapsulates and returns `{ sharedKey, ciphertext }`
 - `encapsulateKey(algorithm, key, sharedKeyAlgo, extractable, usages)` — Encapsulates and returns a derived `CryptoKey`
 - `decapsulateBits(algorithm, key, ciphertext)` — Decapsulates to raw bits
 - `decapsulateKey(algorithm, key, ciphertext, sharedKeyAlgo, extractable, usages)` — Decapsulates to a `CryptoKey`
