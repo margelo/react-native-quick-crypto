@@ -18,7 +18,9 @@ export GIT_COMMITTER_NAME=$GIT_AUTHOR_NAME GIT_COMMITTER_EMAIL=$GIT_AUTHOR_EMAIL
 mkdir "$HOME" "$XDG_CONFIG_HOME" "$test_root/bin"
 export PATH="$test_root/bin:$PATH"
 export AGENTSCM_NO_QUEUE=1 AGENTSCM_STATUS_WAIT_SECS=0 AGENTSCM_STATUS_POLL_SECS=1
+export AGENTSCM_ALLOW_LOCAL_REMOTE=1
 export AGENTSCM_BIN="$test_root/bin/agentscm" AGENTSCM_ISSUER_ID=fixture
+export MOCK_SIGNER_KEY_ID=6c1c81698208e6c2848d7a10ac2ec850468a65c36d1aab53540d8f8c86ca25b8
 export AGENTSCM_REPOSITORY=fixture/rnqc AGENTSCM_STATE_DIR="$test_root/state"
 export AGENTSCM_KEY_FILE="$test_root/signing-key" AGENTSCM_CONNECTIONS_FILE="$test_root/connections.json"
 export GH_TOKEN=synthetic-token IMGBB_API_KEY=synthetic-key
@@ -54,7 +56,16 @@ MOCK
 
 cat > "$test_root/bin/curl" <<'MOCK'
 #!/usr/bin/env bash
-echo upload >> "$MOCK_CURL_CALLS"
+set -euo pipefail
+printf '%s\n' "$*" >> "$MOCK_CURL_CALLS"
+for arg in "$@"; do
+  if [[ $arg == key=\<* ]]; then
+    [[ $(<"${arg#key=<}") == "$IMGBB_API_KEY" ]]
+  fi
+  if [[ $arg == image=@* ]]; then
+    [[ -f ${arg#image=@} ]]
+  fi
+done
 printf '{"data":{"url":"https://example.invalid/image.png"}}\n'
 MOCK
 
@@ -92,6 +103,7 @@ option() {
 case $command in
   run|verify)
     [[ $(option --base-ref "$@") == main ]]
+    [[ $(option --base-rev "$@") =~ ^[0-9a-f]{40}$ ]]
     for input in recipe policy registry; do
       path=$(option "--$input" "$@")
       cmp "$path" "$MOCK_TRUST/$input.json"
@@ -121,9 +133,15 @@ case $command in
     [[ $(option --pr "$@") == 123 && ${!#} == --json ]]
     [[ $(option --hub-url "$@") == https://example.invalid ]]
     [[ $(option --token-file "$@") == "$MOCK_HUB_TOKEN" ]]
+    if [[ -n ${MOCK_DRIFT_HEAD_ON_STATUS:-} ]]; then
+      jq -cn --arg head "$MOCK_DRIFT_HEAD_ON_STATUS" \
+        '{number:123,state:"open",head:{sha:$head},base:{ref:"main"}}' > "$MOCK_PULL"
+    fi
     jq -cn --arg head "${MOCK_PUBLISHED_HEAD:-$(option --head "$@")}" \
-      --arg state "${MOCK_CHECK_STATE:-success}" --arg key "${MOCK_KEY_ID:-fixture}" \
-      '{published_head:$head,checks:[{context:"agentscm/local-validation",state:$state,key_id:$key}]}'
+      --arg state "${MOCK_CHECK_STATE:-success}" \
+      --arg key "${MOCK_KEY_ID:-$MOCK_SIGNER_KEY_ID}" \
+      --arg issuer "${MOCK_ISSUER_ID:-fixture}" \
+      '{published_head:$head,checks:[{context:"agentscm/local-validation",state:$state,key_id:$key,issuer_id:$issuer}]}'
     exit "${MOCK_STATUS_EXIT:-0}"
     ;;
   *) exit 2 ;;
@@ -174,10 +192,10 @@ set_pull() {
 set_pull "$head"
 echo '[[]]' > "$MOCK_COMMENTS"
 
-ios_dir="$test_root/ios evidence"
-android_dir="$test_root/android evidence"
+ios_dir="$test_root/ios,evidence;dir"
+android_dir="$test_root/android,evidence;dir"
 mkdir "$ios_dir" "$android_dir" "$AGENTSCM_STATE_DIR"
-printf '{"key_id":"fixture"}\n' > "$test_root/envelope"
+jq -cn --arg key "$MOCK_SIGNER_KEY_ID" '{payload:{issuer_id:"fixture",key_id:$key}}' > "$test_root/envelope"
 export MOCK_ENVELOPE
 MOCK_ENVELOPE=$(sha256_file "$test_root/envelope")
 evidence="$AGENTSCM_STATE_DIR/$MOCK_ENVELOPE"
@@ -232,6 +250,9 @@ clear_calls
 "${screenshot[@]}" > "$test_root/output" 2>&1 || fail 'screenshot POST failed'
 grep -Fq 'api --method POST repos/fixture/rnqc/issues/123/comments' "$MOCK_GH_CALLS"
 [[ $(wc -l < "$MOCK_CURL_CALLS") -eq 2 ]]
+if grep -Fq "$IMGBB_API_KEY" "$MOCK_CURL_CALLS"; then
+  fail 'IMGBB_API_KEY leaked into curl process arguments'
+fi
 jq -e --arg marker "<!-- rnqc-local-e2e-evidence:v1 head=$head attestation=$MOCK_ENVELOPE -->" \
   '.[0][0].body | startswith($marker)' "$MOCK_COMMENTS" >/dev/null
 clear_calls
@@ -251,13 +272,28 @@ expect_failure 'PR head differs' "${screenshot[@]}"
 set_pull "$head" next
 expect_failure 'targets next' "${screenshot[@]}"
 set_pull "$head"
+expect_failure 'does not match github.com/fixture/rnqc' env AGENTSCM_ALLOW_LOCAL_REMOTE=0 "${screenshot[@]}"
 expect_failure 'attestation does not verify' env MOCK_VERIFY_EXIT=1 "${screenshot[@]}"
 expect_failure 'attestation does not verify' env MOCK_VERIFY_HEAD="$other_head" "${screenshot[@]}"
 expect_failure 'status=3' env MOCK_STATUS_EXIT=3 "${screenshot[@]}"
 expect_failure 'status=1' env MOCK_STATUS_EXIT=1 "${screenshot[@]}"
 expect_failure 'Hub has not published signed success' env MOCK_CHECK_STATE=exempt "${screenshot[@]}"
 expect_failure 'Hub has not published signed success' env MOCK_PUBLISHED_HEAD="$other_head" "${screenshot[@]}"
-expect_failure 'Hub has not published signed success' env MOCK_KEY_ID=other "${screenshot[@]}"
+expect_failure 'Hub has not published signed success' env MOCK_KEY_ID=0000000000000000000000000000000000000000000000000000000000000000 "${screenshot[@]}"
+expect_failure 'Hub has not published signed success' env MOCK_ISSUER_ID=other "${screenshot[@]}"
+expect_failure 'changed during screenshot publication' env MOCK_DRIFT_HEAD_ON_STATUS="$other_head" "${screenshot[@]}"
+set_pull "$head"
+
+printf '{"key_id":"%s"}\n' "$MOCK_SIGNER_KEY_ID" > "$test_root/bad-envelope"
+bad_digest=$(sha256_file "$test_root/bad-envelope")
+cp "$test_root/bad-envelope" "$AGENTSCM_STATE_DIR/$bad_digest.envelope.json"
+cp "$evidence.record.json" "$AGENTSCM_STATE_DIR/$bad_digest.record.json"
+expect_failure 'missing a valid payload.key_id' \
+  scripts/local-validation/post-screenshots.sh --post --pr 123 --repository fixture/rnqc \
+  --attestation "$bad_digest" --state-dir "$AGENTSCM_STATE_DIR" \
+  --ios-artifacts "$ios_dir" --android-artifacts "$android_dir" \
+  --hub-url https://example.invalid --hub-token-file "$MOCK_HUB_TOKEN"
+
 expect_failure 'launcher 0.21.0' env MOCK_LAUNCHER_VERSION=0.5.0 "${screenshot[@]}"
 expect_failure 'launcher 0.21.0' env MOCK_LAUNCHER_VERSION=0.21.0-alpha.1 "${screenshot[@]}"
 expect_failure 'companion 0.19.0' env MOCK_COMPANION_VERSION=0.18.0 "${screenshot[@]}"
@@ -284,6 +320,9 @@ expect_failure 'target main' "$attest" 123
 set_pull "$head"
 expect_failure 'signing key is missing' env AGENTSCM_KEY_FILE="$test_root/missing" "$attest" 123
 expect_failure 'connect this checkout' env AGENTSCM_CONNECTIONS_FILE="$test_root/missing" "$attest" 123
+expect_failure 'does not match github.com/fixture/rnqc' env AGENTSCM_ALLOW_LOCAL_REMOTE=0 "$attest" 123
+expect_failure 'Hub has not published signed success' env MOCK_KEY_ID=0000000000000000000000000000000000000000000000000000000000000000 "$attest" 123
+expect_failure 'Hub has not published signed success' env MOCK_ISSUER_ID=other "$attest" 123
 expect_failure 'trusted local-validation inputs changed' env MOCK_MOVE_BASE="$changed_base" "$attest" 123
 [[ $(cat "$MOCK_AGENTSCM_CALLS") == run ]]
 git --git-dir="$MOCK_ORIGIN" update-ref refs/heads/main "$base"
@@ -346,4 +385,6 @@ real_envelope=$(jq -er 'select(.outcome == "pass").envelope_sha256' "$test_root/
 jq -e --arg head "$real_head" --arg digest "$real_envelope" '
   .state == "success" and .outcome == "passed" and .commit == $head and .envelope_sha256 == $digest
 ' "$test_root/output" >/dev/null || fail 'real verdict did not match'
+jq -e '.payload.issuer_id == "fixture" and (.payload.key_id | test("^[0-9a-f]{64}$"))' \
+  "$real_state/$real_envelope.envelope.json" >/dev/null || fail 'real envelope payload signer shape did not match'
 echo 'Real AgentSCM signing and verification passed without a verifier workflow'

@@ -78,7 +78,28 @@ resolve_hub() {
     hub_token=$(jq -r .token_file <<<"$connection")
     [[ -f $hub_token && -r $hub_token ]] && return 0
   fi
-  die "connect this checkout with 'agentscm client setup' and ensure the AgentSCM GitHub App is installed on $repository before submitting"
+  die "connect this checkout with 'agentscm client setup --agent <agent>' and ensure the AgentSCM GitHub App is installed on $repository before submitting"
+}
+
+verify_origin_remote() {
+  local remote_url normalized
+  [[ ${AGENTSCM_ALLOW_LOCAL_REMOTE:-} == 1 ]] && return 0
+  remote_url=$(git remote get-url origin 2>/dev/null) || die 'origin remote is not configured'
+  normalized=${remote_url%.git}
+  case $normalized in
+    "https://github.com/$repository"|"git@github.com:$repository"|"ssh://git@github.com/$repository") ;;
+    *) die "origin remote ($remote_url) does not match github.com/$repository" ;;
+  esac
+}
+
+verify_trust_blobs() {
+  local rev=$1 listing
+  listing=$(git ls-tree "$rev" -- \
+    .github/local-validation/recipe.json \
+    .github/local-validation/policy.json \
+    .github/local-validation/registry.json)
+  [[ $(awk '$1 ~ /^100(644|755)$/ && $2 == "blob" { count++ } END { print count + 0 }' <<<"$listing") -eq 3 ]] ||
+    die 'trusted local-validation configuration must be three regular Git blobs'
 }
 
 head=$(git rev-parse HEAD)
@@ -92,11 +113,13 @@ clean_head() {
     die "PR #$pr must be open, target main, and match local HEAD"
 }
 
+verify_origin_remote
 clean_head
 resolve_hub
 initial_hub=$hub_url
 git fetch -q origin main
 base=$(git rev-parse origin/main)
+verify_trust_blobs "$base"
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 git archive "$base" .github/local-validation | tar -x -C "$tmp"
@@ -104,7 +127,8 @@ trust="$tmp/.github/local-validation"
 recipe="$trust/recipe.json"
 policy="$trust/policy.json"
 registry="$trust/registry.json"
-[[ -f $recipe && -f $policy && -f $registry ]] || die 'trusted local-validation configuration is incomplete'
+[[ -f $recipe && ! -L $recipe && -f $policy && ! -L $policy && -f $registry && ! -L $registry ]] ||
+  die 'trusted local-validation configuration is incomplete'
 
 fresh() {
   clean_head
@@ -144,7 +168,7 @@ esac
 
 fresh
 verified=0
-"$bin" local-validation verify --repo . --head "$head" --base-ref main --base-rev origin/main \
+"$bin" local-validation verify --repo . --head "$head" --base-ref main --base-rev "$base" \
   --repository "github.com/$repository" --recipe "$recipe" --policy "$policy" --registry "$registry" \
   --envelope "$state/$envelope.envelope.json" --record "$state/$envelope.record.json" \
   >"$tmp/verdict.json" || verified=$?
@@ -153,6 +177,10 @@ jq -e --arg head "$head" --arg envelope "$envelope" \
   --arg state "$verdict_state" --arg outcome "$verdict_outcome" '
   .commit == $head and .envelope_sha256 == $envelope and .state == $state and .outcome == $outcome
 ' "$tmp/verdict.json" >/dev/null || die 'local verification did not match the signed run'
+envelope_key_id=$(jq -er '.payload.key_id | select(type == "string" and test("^[0-9a-f]{64}$"))' \
+  "$state/$envelope.envelope.json" 2>/dev/null) || die 'signed envelope is missing a valid payload.key_id'
+envelope_issuer_id=$(jq -er '.payload.issuer_id | select(type == "string" and length > 0)' \
+  "$state/$envelope.envelope.json" 2>/dev/null) || die 'signed envelope is missing a valid payload.issuer_id'
 
 fresh
 resolve_hub
@@ -171,9 +199,10 @@ while :; do
   sleep "$((poll_secs < remaining ? poll_secs : remaining))"
 done
 [[ $status == 0 ]] || die "Hub has not published signed success for $head (attestation=$envelope) (status=$status)"
-jq -e --arg head "$head" '
+jq -e --arg head "$head" --arg key "$envelope_key_id" --arg issuer "$envelope_issuer_id" '
   (.published_head // "" | ascii_downcase) == ($head | ascii_downcase) and
-  any(.checks[]?; .context == "agentscm/local-validation" and .state == "success")
+  any(.checks[]?; .context == "agentscm/local-validation" and .state == "success" and
+    .key_id == $key and .issuer_id == $issuer)
 ' "$tmp/status.json" >/dev/null || die "Hub has not published signed success for $head (attestation=$envelope)"
 
 printf 'attestation=%s\nstate_dir=%s\n' "$envelope" "$state"

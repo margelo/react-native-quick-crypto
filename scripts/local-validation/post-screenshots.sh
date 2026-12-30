@@ -118,8 +118,36 @@ fi
 
 readonly envelope_file="$state_dir/$attestation.envelope.json"
 readonly record_file="$state_dir/$attestation.record.json"
-[[ -f $envelope_file && -f $record_file ]] || { echo "retained attestation files not found" >&2; exit 1; }
+[[ -f $envelope_file && ! -L $envelope_file && -f $record_file && ! -L $record_file ]] ||
+  { echo "retained attestation files not found" >&2; exit 1; }
 [[ $(shasum -a 256 "$envelope_file" | awk '{print $1}') == "$attestation" ]] || { echo "attestation digest does not match the retained envelope" >&2; exit 1; }
+envelope_key_id=$(jq -er '.payload.key_id | select(type == "string" and test("^[0-9a-f]{64}$"))' "$envelope_file" 2>/dev/null) ||
+  die 'retained envelope is missing a valid payload.key_id'
+envelope_issuer_id=$(jq -er '.payload.issuer_id | select(type == "string" and length > 0)' "$envelope_file" 2>/dev/null) ||
+  die 'retained envelope is missing a valid payload.issuer_id'
+
+verify_origin_remote() {
+  local remote_url normalized
+  [[ ${AGENTSCM_ALLOW_LOCAL_REMOTE:-} == 1 ]] && return 0
+  remote_url=$(git -C "$REPO_DIR" remote get-url origin 2>/dev/null) || die 'origin remote is not configured'
+  normalized=${remote_url%.git}
+  case $normalized in
+    "https://github.com/$repository"|"git@github.com:$repository"|"ssh://git@github.com/$repository") ;;
+    *) die "origin remote ($remote_url) does not match github.com/$repository" ;;
+  esac
+}
+
+verify_trust_blobs() {
+  local rev=$1 listing
+  listing=$(git -C "$REPO_DIR" ls-tree "$rev" -- \
+    .github/local-validation/recipe.json \
+    .github/local-validation/policy.json \
+    .github/local-validation/registry.json)
+  [[ $(awk '$1 ~ /^100(644|755)$/ && $2 == "blob" { count++ } END { print count + 0 }' <<<"$listing") -eq 3 ]] ||
+    die 'trusted local-validation configuration must be three regular Git blobs'
+}
+
+verify_origin_remote
 
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
@@ -127,19 +155,32 @@ pull_json="$tmp/pull.json"
 comments_json="$tmp/comments.json"
 body_file="$tmp/comment.md"
 payload_file="$tmp/payload.json"
+imgbb_key_file="$tmp/imgbb.key"
 trust_dir="$tmp/trust"
-mkdir "$trust_dir"
+snapshots_dir="$tmp/snapshots"
+mkdir "$trust_dir" "$snapshots_dir"
+printf '%s' "$IMGBB_API_KEY" > "$imgbb_key_file"
 
 gh api "repos/$repository/pulls/$pull_request" > "$pull_json"
+pr_state=$(jq -er .state "$pull_json")
 head_sha=$(jq -er .head.sha "$pull_json")
 base_ref=$(jq -er .base.ref "$pull_json")
+[[ $pr_state == open ]] || die "PR #$pull_request is not open"
 [[ $base_ref == main ]] || { echo "PR #$pull_request targets $base_ref, not main" >&2; exit 1; }
 [[ $(jq -er .subject.commit "$record_file") == "$head_sha" ]] || { echo "PR head differs from the retained attestation" >&2; exit 1; }
 
+recheck_open_pr() {
+  gh api "repos/$repository/pulls/$pull_request" > "$pull_json"
+  jq -e --arg head "$head_sha" '.state == "open" and .base.ref == "main" and .head.sha == $head' "$pull_json" >/dev/null ||
+    die "PR #$pull_request state, base, or head changed during screenshot publication"
+}
+
 git -C "$REPO_DIR" fetch --no-tags origin "+refs/heads/$base_ref:refs/remotes/origin/$base_ref"
-git -C "$REPO_DIR" archive "origin/$base_ref" .github/local-validation | tar -x -C "$trust_dir"
+base_sha=$(git -C "$REPO_DIR" rev-parse "origin/$base_ref")
+verify_trust_blobs "$base_sha"
+git -C "$REPO_DIR" archive "$base_sha" .github/local-validation | tar -x -C "$trust_dir"
 trust="$trust_dir/.github/local-validation"
-[[ -f $trust/policy.json && -f $trust/recipe.json && -f $trust/registry.json ]] ||
+[[ -f $trust/policy.json && ! -L $trust/policy.json && -f $trust/recipe.json && ! -L $trust/recipe.json && -f $trust/registry.json && ! -L $trust/registry.json ]] ||
   die 'trusted local-validation configuration is incomplete'
 verify_output=$(
   "$agentscm_bin" local-validation verify \
@@ -151,7 +192,7 @@ verify_output=$(
     --repo "$REPO_DIR" \
     --head "$head_sha" \
     --base-ref "$base_ref" \
-    --base-rev "origin/$base_ref" \
+    --base-rev "$base_sha" \
     --repository "github.com/$repository"
 ) || die 'attestation does not verify as success'
 jq -e --arg head "$head_sha" --arg attestation "$attestation" '
@@ -164,11 +205,18 @@ sha256_file() {
 }
 
 verify_artifacts() {
-  local platform=$1 directory=$2 index=$3 result screenshot result_sha screenshot_sha stdout_file expected_stdout_sha
-  result="$directory/result.json"
-  screenshot="$directory/$platform-test-result.png"
+  local platform=$1 directory=$2 index=$3 src_result src_screenshot platform_snap result screenshot result_sha screenshot_sha stdout_file expected_stdout_sha
+  src_result="$directory/result.json"
+  src_screenshot="$directory/$platform-test-result.png"
   stdout_file="$state_dir/$attestation.cmd$((index + 1)).stdout"
-  [[ -f $result && -f $screenshot && -f $stdout_file ]] || { echo "$platform evidence files are incomplete" >&2; exit 1; }
+  [[ -f $src_result && ! -L $src_result && -f $src_screenshot && ! -L $src_screenshot && -f $stdout_file && ! -L $stdout_file ]] ||
+    { echo "$platform evidence files are incomplete" >&2; exit 1; }
+  platform_snap="$snapshots_dir/$platform"
+  mkdir -p "$platform_snap"
+  result="$platform_snap/result.json"
+  screenshot="$platform_snap/$platform-test-result.png"
+  cp -- "$src_result" "$result"
+  cp -- "$src_screenshot" "$screenshot"
   jq -e --arg platform "$platform" --arg head "$head_sha" \
     '.schemaVersion == 1 and .status == "passed" and .platform == $platform and .revision.commit == $head' \
     "$result" >/dev/null || { echo "$platform result.json is not a passing result for $head_sha" >&2; exit 1; }
@@ -189,7 +237,6 @@ read -r android_result_sha android_screenshot_sha <<<"$android_hashes"
 wait_secs=${AGENTSCM_STATUS_WAIT_SECS:-15}
 poll_secs=${AGENTSCM_STATUS_POLL_SECS:-3}
 [[ $wait_secs =~ ^(0|[1-9][0-9]{0,8})$ && $poll_secs =~ ^[1-9][0-9]{0,8}$ ]] || die 'invalid Hub status polling interval'
-key_id=$(jq -r '.key_id // ""' "$envelope_file")
 deadline=$((SECONDS + wait_secs))
 while :; do
   status=0
@@ -200,32 +247,35 @@ while :; do
   sleep "$((poll_secs < remaining ? poll_secs : remaining))"
 done
 [[ $status == 0 ]] || die "Hub has not published signed success for $head_sha (attestation=$attestation) (status=$status)"
-jq -e --arg head "$head_sha" --arg key "$key_id" '
+jq -e --arg head "$head_sha" --arg key "$envelope_key_id" --arg issuer "$envelope_issuer_id" '
   (.published_head // "" | ascii_downcase) == ($head | ascii_downcase) and
   any(.checks[]?; .context == "agentscm/local-validation" and .state == "success" and
-    ($key == "" or (.key_id // "") == "" or .key_id == $key))
+    .key_id == $key and .issuer_id == $issuer)
 ' "$tmp/status.json" >/dev/null || die "Hub has not published signed success for $head_sha (attestation=$attestation)"
 
-gh api --paginate --slurp "repos/$repository/issues/$pull_request/comments?per_page=100" > "$comments_json"
+recheck_open_pr
 
 upload_image() {
-  local image=$1 response url
-  response=$(mktemp "${TMPDIR:-/tmp}/rnqc-imgbb.XXXXXX")
-  if ! curl --fail --silent --show-error --request POST https://api.imgbb.com/1/upload \
-    --form-string "key=$IMGBB_API_KEY" --form "expiration=2592000" --form "image=@$image" > "$response"; then
-    rm -f "$response"
+  local platform=$1 response url
+  response="$tmp/imgbb-$platform.json"
+  if ! (
+    cd "$snapshots_dir/$platform" &&
+    curl --fail --silent --show-error --request POST https://api.imgbb.com/1/upload \
+      --form "key=<$imgbb_key_file" --form "expiration=2592000" \
+      --form "image=@$platform-test-result.png" > "$response"
+  ); then
     return 1
   fi
   if ! url=$(jq -er '.data.url' "$response"); then
-    rm -f "$response"
     return 1
   fi
-  rm -f "$response"
   printf '%s' "$url"
 }
 
-ios_url=$(upload_image "$ios_artifacts/ios-test-result.png")
-android_url=$(upload_image "$android_artifacts/android-test-result.png")
+ios_url=$(upload_image ios)
+android_url=$(upload_image android)
+recheck_open_pr
+gh api --paginate --slurp "repos/$repository/issues/$pull_request/comments?per_page=100" > "$comments_json"
 readonly evidence_marker="<!-- rnqc-local-e2e-evidence:v1 head=$head_sha attestation=$attestation -->"
 cat > "$body_file" <<EOF
 $evidence_marker
