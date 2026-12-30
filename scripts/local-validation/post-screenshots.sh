@@ -2,6 +2,7 @@
 
 set -euo pipefail
 set +x
+umask 077
 
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 readonly SCRIPT_DIR
@@ -10,7 +11,9 @@ readonly REPO_DIR
 readonly DEFAULT_REPOSITORY=margelo/react-native-quick-crypto
 
 repository=$DEFAULT_REPOSITORY
-agentscm_bin=agentscm
+agentscm_bin=${AGENTSCM_BIN:-}
+hub_url=
+hub_token_file=
 state_dir=
 attestation=
 pull_request=
@@ -24,6 +27,7 @@ usage() {
   cat >&2 <<'EOF'
 usage: post-screenshots.sh --post --pr NUMBER --attestation SHA256 --state-dir DIR \
   --ios-artifacts DIR --android-artifacts DIR [--agentscm-bin FILE] \
+  [--hub-url URL] [--hub-token-file FILE]
   [--repository OWNER/NAME] [--github-token-file FILE] [--imgbb-api-key-file FILE]
 EOF
   exit 2
@@ -38,6 +42,8 @@ while [[ $# -gt 0 ]]; do
     --ios-artifacts) ios_artifacts=${2-}; shift 2 ;;
     --android-artifacts) android_artifacts=${2-}; shift 2 ;;
     --agentscm-bin) agentscm_bin=${2-}; shift 2 ;;
+    --hub-url) [[ -n ${2-} ]] || usage; hub_url=$2; shift 2 ;;
+    --hub-token-file) [[ -n ${2-} ]] || usage; hub_token_file=$2; shift 2 ;;
     --repository) repository=${2-}; shift 2 ;;
     --github-token-file) github_token_file=${2-}; shift 2 ;;
     --imgbb-api-key-file) imgbb_api_key_file=${2-}; shift 2 ;;
@@ -54,15 +60,50 @@ done
 for command in curl gh jq shasum; do
   command -v "$command" >/dev/null || { echo "$command is required" >&2; exit 1; }
 done
-[[ -x $agentscm_bin ]] || command -v "$agentscm_bin" >/dev/null || { echo "AgentSCM binary not found: $agentscm_bin" >&2; exit 1; }
+die() {
+  echo "$*" >&2
+  exit 1
+}
+
+if [[ -z $agentscm_bin ]]; then
+  agentscm_bin=$(command -v agentscm || printf '%s' "$HOME/.agentscm/bin/agentscm")
+fi
+
+version_at_least() {
+  local version=$1 minimum_minor=$2
+  local pattern='^agentscm (0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+  [[ $version =~ $pattern ]] || return 1
+  [[ ${BASH_REMATCH[1]} != 0 || ${#BASH_REMATCH[2]} -gt 2 || ${BASH_REMATCH[2]} -ge $minimum_minor ]]
+}
+
+version_at_least "$("$agentscm_bin" --version 2>/dev/null)" 21 || die 'AgentSCM launcher 0.21.0 or newer is required'
+version_at_least "$("$agentscm_bin" local-validation --version 2>/dev/null)" 19 || die 'AgentSCM local-validation companion 0.19.0 or newer is required'
+for subcommand in verify status; do
+  "$agentscm_bin" local-validation "$subcommand" --help >/dev/null 2>&1 || die "AgentSCM local-validation $subcommand is required"
+done
+
 
 read_secret_file() {
-  local file=$1 value
-  [[ $file == /* && -f $file ]] || { echo "secret file must be an absolute regular file" >&2; exit 1; }
-  value=$(<"$file")
+  local file=$1 value extra
+  [[ $file == /* && -f $file && -r $file ]] || { echo "secret file must be an absolute regular file" >&2; exit 1; }
+  {
+    IFS= read -r value || [[ -n $value ]]
+    if IFS= read -r extra || [[ -n $extra ]]; then
+      die 'secret file must contain one non-empty line'
+    fi
+  } < "$file"
   [[ -n $value && $value != *$'\n'* && $value != *$'\r'* ]] || { echo "secret file must contain one non-empty line" >&2; exit 1; }
   printf '%s' "$value"
 }
+
+hub_args=()
+if [[ -n $hub_url ]]; then
+  hub_args+=(--hub-url "$hub_url")
+fi
+if [[ -n $hub_token_file ]]; then
+  read_secret_file "$hub_token_file" >/dev/null
+  hub_args+=(--token-file "$hub_token_file")
+fi
 
 if [[ -n $github_token_file ]]; then
   GH_TOKEN=$(read_secret_file "$github_token_file")
@@ -80,11 +121,14 @@ readonly record_file="$state_dir/$attestation.record.json"
 [[ -f $envelope_file && -f $record_file ]] || { echo "retained attestation files not found" >&2; exit 1; }
 [[ $(shasum -a 256 "$envelope_file" | awk '{print $1}') == "$attestation" ]] || { echo "attestation digest does not match the retained envelope" >&2; exit 1; }
 
-pull_json=$(mktemp "${TMPDIR:-/tmp}/rnqc-pull.XXXXXX")
-comments_json=$(mktemp "${TMPDIR:-/tmp}/rnqc-comments.XXXXXX")
-body_file=$(mktemp "${TMPDIR:-/tmp}/rnqc-comment.XXXXXX")
-payload_file=$(mktemp "${TMPDIR:-/tmp}/rnqc-payload.XXXXXX")
-trap 'rm -f "$pull_json" "$comments_json" "$body_file" "$payload_file"' EXIT
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+pull_json="$tmp/pull.json"
+comments_json="$tmp/comments.json"
+body_file="$tmp/comment.md"
+payload_file="$tmp/payload.json"
+trust_dir="$tmp/trust"
+mkdir "$trust_dir"
 
 gh api "repos/$repository/pulls/$pull_request" > "$pull_json"
 head_sha=$(jq -er .head.sha "$pull_json")
@@ -93,20 +137,27 @@ base_ref=$(jq -er .base.ref "$pull_json")
 [[ $(jq -er .subject.commit "$record_file") == "$head_sha" ]] || { echo "PR head differs from the retained attestation" >&2; exit 1; }
 
 git -C "$REPO_DIR" fetch --no-tags origin "+refs/heads/$base_ref:refs/remotes/origin/$base_ref"
+git -C "$REPO_DIR" archive "origin/$base_ref" .github/local-validation | tar -x -C "$trust_dir"
+trust="$trust_dir/.github/local-validation"
+[[ -f $trust/policy.json && -f $trust/recipe.json && -f $trust/registry.json ]] ||
+  die 'trusted local-validation configuration is incomplete'
 verify_output=$(
   "$agentscm_bin" local-validation verify \
     --envelope "$envelope_file" \
     --record "$record_file" \
-    --policy "$REPO_DIR/.github/local-validation/policy.json" \
-    --recipe "$REPO_DIR/.github/local-validation/recipe.json" \
-    --registry "$REPO_DIR/.github/local-validation/registry.json" \
+    --policy "$trust/policy.json" \
+    --recipe "$trust/recipe.json" \
+    --registry "$trust/registry.json" \
     --repo "$REPO_DIR" \
     --head "$head_sha" \
     --base-ref "$base_ref" \
     --base-rev "origin/$base_ref" \
     --repository "github.com/$repository"
-)
-[[ $(jq -er .state <<<"$verify_output") == success ]] || { echo "attestation does not verify as success" >&2; exit 1; }
+) || die 'attestation does not verify as success'
+jq -e --arg head "$head_sha" --arg attestation "$attestation" '
+  .state == "success" and (.commit // $head) == $head and
+  (.envelope_sha256 // $attestation) == $attestation
+' <<<"$verify_output" >/dev/null || die 'attestation does not verify as success'
 
 sha256_file() {
   shasum -a 256 "$1" | awk '{print $1}'
@@ -135,11 +186,27 @@ read -r ios_result_sha ios_screenshot_sha <<<"$ios_hashes"
 android_hashes=$(verify_artifacts android "$android_artifacts" 1) || exit $?
 read -r android_result_sha android_screenshot_sha <<<"$android_hashes"
 
+wait_secs=${AGENTSCM_STATUS_WAIT_SECS:-15}
+poll_secs=${AGENTSCM_STATUS_POLL_SECS:-3}
+[[ $wait_secs =~ ^(0|[1-9][0-9]{0,8})$ && $poll_secs =~ ^[1-9][0-9]{0,8}$ ]] || die 'invalid Hub status polling interval'
+key_id=$(jq -r '.key_id // ""' "$envelope_file")
+deadline=$((SECONDS + wait_secs))
+while :; do
+  status=0
+  "$agentscm_bin" local-validation status --pr "$pull_request" --repo "$REPO_DIR" --head "$head_sha" \
+    ${hub_args[@]+"${hub_args[@]}"} --json >"$tmp/status.json" || status=$?
+  remaining=$((deadline - SECONDS))
+  [[ $status == 3 && $remaining -gt 0 ]] || break
+  sleep "$((poll_secs < remaining ? poll_secs : remaining))"
+done
+[[ $status == 0 ]] || die "Hub has not published signed success for $head_sha (attestation=$attestation) (status=$status)"
+jq -e --arg head "$head_sha" --arg key "$key_id" '
+  (.published_head // "" | ascii_downcase) == ($head | ascii_downcase) and
+  any(.checks[]?; .context == "agentscm/local-validation" and .state == "success" and
+    ($key == "" or (.key_id // "") == "" or .key_id == $key))
+' "$tmp/status.json" >/dev/null || die "Hub has not published signed success for $head_sha (attestation=$attestation)"
+
 gh api --paginate --slurp "repos/$repository/issues/$pull_request/comments?per_page=100" > "$comments_json"
-readonly attestation_marker="<!-- agentscm-local-validation:v1 $attestation -->"
-jq -e --arg marker "$attestation_marker" '
-  flatten | any(.[]; (.body | startswith($marker)) and (.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR"))
-' "$comments_json" >/dev/null || { echo "trusted attestation comment is not present on PR #$pull_request" >&2; exit 1; }
 
 upload_image() {
   local image=$1 response url

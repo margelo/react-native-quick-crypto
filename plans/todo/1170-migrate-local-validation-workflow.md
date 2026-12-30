@@ -13,7 +13,7 @@
 
 ## Live tracker
 
-- [ ] Phase 1: Add `scripts/attest-pr.sh`, update `scripts/local-validation/post-screenshots.sh` for Hub status and archived `origin/main` trust inputs, and expand `scripts/local-validation/test-scripts.sh`.
+- [x] Phase 1: Add `scripts/attest-pr.sh`, update `scripts/local-validation/post-screenshots.sh` for Hub status and archived `origin/main` trust inputs, and expand `scripts/local-validation/test-scripts.sh`.
 - [ ] Phase 2: Remove `.github/workflows/local-validation.yml` and update `docs/local-e2e.md`, `AGENTS.md`, `.agents/commands/pr.md`, and `.agents/rules/test-verification.md`.
 - [ ] Qualify branch checks across shell, workflow/trust configuration, and documentation consistency.
 - [ ] Complete independent local review and resolve findings.
@@ -33,9 +33,13 @@
 - `scripts/attest-pr.sh` archives `.github/local-validation` from `origin/main` without requiring `.github/workflows/local-validation.yml` to exist in the archive, while `git diff --quiet "$base" origin/main -- .github/local-validation .github/workflows/local-validation.yml` continues guarding against mid-run trust or workflow changes both before and after `.github/workflows/local-validation.yml` is removed.
 - `post-screenshots.sh` requires Hub `agentscm/local-validation` check state `"success"` (not `"exempt"`, `"pending"`, or `"failure"`) for the exact PR `head_sha` before uploading images or mutating PR comments.
 
+- The installed verifier reports `passed` and `failed` in `.outcome`. The producer checks that field alongside the verification state, exit code, commit, and envelope digest. A successful verification reports `validated` in `.reason`.
+
 ## Evidence
 
 - macOS arm64, recon on `origin/main` (`7b45a54ce7c0fa8a09c424275ed2b95bbfc0581f`) and `origin/next` (`2bee47f2d4be57ec3064aee7806d45b50cb93fab`): confirmed zero diff across `.github/workflows/local-validation.yml`, `.github/local-validation/*`, `scripts/local-validation/*`, `docs/local-e2e.md`, `AGENTS.md`, `.agents/commands/pr.md`, and `.agents/rules/test-verification.md`; verified live ruleset `657234`, local `agentscm 0.21.0` + `agentscm-local-validation 0.19.0` CLI interfaces, and baseline `bash -n`, `shellcheck`, `actionlint`, and `jq` checks.
+
+- macOS arm64, Phase 1 candidate based on `c2e0c9250d4ac5eae20e7141507c43e330004bd1`: `for script in scripts/attest-pr.sh scripts/local-validation/{post-screenshots,test-scripts}.sh; do bash -n "$script" || exit; done`, `shellcheck scripts/attest-pr.sh scripts/local-validation/{post-screenshots,test-scripts}.sh`, `git diff --check`, and `./scripts/local-validation/test-scripts.sh` passed. The fixture suite exercised mocked Hub and screenshot posting, plus real signing and verification with AgentSCM launcher 0.21.0 and companion 0.19.0 in a disposable repository without the legacy workflow.
 
 ## Unverified
 
