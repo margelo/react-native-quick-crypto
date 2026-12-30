@@ -14,7 +14,7 @@
 
 ## Live tracker
 
-- [ ] Phase 1: Replace `"dpdm": "^4.0.1"` with `"dpdm-fast": "2.0.2"` in `packages/react-native-quick-crypto/package.json`, regenerate `bun.lock`, and verify graph parity, cycle failure exit code, frozen install, `bun audit` diff, and workspace checks.
+- [x] Phase 1: Replace `"dpdm": "^4.0.1"` with `"dpdm-fast": "2.0.2"` in `packages/react-native-quick-crypto/package.json`, regenerate `bun.lock`, and verify graph parity, cycle failure exit code, frozen install, `bun audit` diff, and workspace checks.
 - [ ] Qualify branch across affected toolchains (`bun circular`, `bun tsc`, `bun lint`, `bun format`, `bun prepare`, and `git diff --check`).
 - [ ] Complete independent local review and resolve any findings.
 - [ ] Move tracker to `plans/done/1153-replace-dpdm-with-dpdm-fast.md` and remove `.agents/progress/claude-progress.md`.
@@ -37,6 +37,14 @@
   - `dpdm@4.0.1` vs `dpdm-fast@2.0.1` vs `dpdm-fast@2.0.2` on archived `origin/main` `packages/react-native-quick-crypto`: identical sorted local file list (`41` files), identical directed local edge multiset (`149` edge records, `126` unique directed file pairs, `0` added, `0` dropped), `0` circular dependencies, `exit 0` on repository entry `src/index.ts`, `exit 1` on a synthetic two-file cycle fixture, and median runtime improvement `381 ms -> 32 ms` (`2.0.2`).
   - Registry inspection of `dpdm-fast@2.0.2` and all 8 optional platform packages (`darwin-x64`, `darwin-arm64`, `linux-x64-gnu`, `linux-x64-musl`, `linux-arm64-gnu`, `linux-arm64-musl`, `win32-x64-msvc`, `win32-arm64-msvc`): MIT license, zero runtime JS dependencies, zero install lifecycle scripts (`preinstall`/`install`/`postinstall`), npm registry signatures and GitHub Actions SLSA provenance matching `GrinZero/dpdm-fast` tag `v2.0.2`.
   - Isolated trial lockfile `bun audit`: `299` total advisories (`7` critical, `154` high, `107` moderate, `31` low) before and after; all 4 `dpdm` advisory paths removed while `glob@13.0.0` (`GHSA-3g3m-2fjr-6pw4`) remains via `expo` and other dev-tooling roots.
+
+- Phase 1 candidate based on `aaf06fa3bd56c32443b8797a743dc7739258642e`, `uname -mrs` = `Darwin 27.2.0 arm64`, Bun `1.5.0`, Node `v24.21.0`.
+  - `bun install` and `bun install --frozen-lockfile` passed, including package `prepare` on both runs. `git diff -- bun.lock` showed the removal of `dpdm@4.0.1` and its nested TypeScript, the addition of `dpdm-fast@2.0.2` and all eight pinned platform packages, and relocation of existing transitive versions.
+  - `cd packages/react-native-quick-crypto && /usr/bin/time -p bun run circular` exited 0 in 0.05 s wall time with 41 analyzed files and zero cycles.
+  - From the package directory, `bun dpdm --circular --no-tree --no-warning --exit-code circular:1 --transform --output "$g" src/index.ts` exited 0. The exported graph contained 41 files under `src/`, 149 local edge records, and 126 unique directed local pairs, matching recon. `git diff --exit-code 3d4d0a64 -- packages/react-native-quick-crypto/src packages/react-native-quick-crypto/tsconfig.json .github/workflows/validate-js.yml` confirmed the analyzed sources, configuration, and workflow match the recon baseline.
+  - From the package directory, `bun dpdm --circular --no-tree --no-warning --exit-code circular:1 --transform "$d/a.ts"` reported the synthetic two-file cycle and exited 1. The fixture directory was removed.
+  - `bun audit` exited 1 with 299 advisories (7 critical, 154 high, 107 moderate, 31 low), matching recon, with zero `dpdm` paths.
+  - `bun tsc`, `bun lint`, `bun format`, and `git diff --check` passed.
 
 ## Unverified
 
