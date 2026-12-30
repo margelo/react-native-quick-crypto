@@ -15,7 +15,7 @@ import {
 } from 'react-native-quick-crypto';
 import type { JWK } from 'react-native-quick-crypto';
 import { expect } from 'chai';
-import { test, assertThrowsAsync } from '../util';
+import { test } from '../util';
 
 const SUITE = 'keys.generateKeyPair';
 
@@ -482,34 +482,37 @@ test(SUITE, 'generateKeyPairSync X448', () => {
 
 test(
   SUITE,
-  'generateKeyPair with invalid type calls callback with error',
-  async () => {
-    await assertThrowsAsync(async () => {
-      await Promise.race([
-        new Promise<void>((resolve, reject) => {
-          generateKeyPair(
-            'invalid-type' as 'rsa',
-            {
-              modulusLength: 2048,
-              publicKeyEncoding: { type: 'spki', format: 'pem' },
-              privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
-            },
-            err => {
-              if (err) reject(err);
-              else resolve();
-            },
-          );
-        }),
-        new Promise((_, reject) =>
-          setTimeout(
-            () => reject(new Error('Timeout: callback never called')),
-            1000,
-          ),
-        ),
-      ]);
-    }, '');
+  'generateKeyPair with invalid type throws and never calls back',
+  () => {
+    let called = false;
+    let thrown: (Error & { code?: string }) | undefined;
+    try {
+      generateKeyPair('invalid-type' as 'rsa', { modulusLength: 2048 }, () => {
+        called = true;
+      });
+    } catch (e) {
+      thrown = e as Error & { code?: string };
+    }
+    expect(thrown?.code).to.equal('ERR_INVALID_ARG_VALUE');
+    expect(thrown?.message).to.equal(
+      "The argument 'type' must be a supported key type. Received 'invalid-type'",
+    );
+    expect(called).to.equal(false);
   },
 );
+
+test(SUITE, 'generateKeyPairSync with invalid type throws', () => {
+  let thrown: (Error & { code?: string }) | undefined;
+  try {
+    generateKeyPairSync('invalid-type' as 'rsa', { modulusLength: 2048 });
+  } catch (e) {
+    thrown = e as Error & { code?: string };
+  }
+  expect(thrown?.code).to.equal('ERR_INVALID_ARG_VALUE');
+  expect(thrown?.message).to.equal(
+    "The argument 'type' must be a supported key type. Received 'invalid-type'",
+  );
+});
 
 // --- generateKeyPairSync RSA Tests ---
 
@@ -1280,21 +1283,12 @@ test(
   },
 );
 
-test(
-  SUITE,
-  'generateKeyPair unsupported type passes error to callback',
-  async () => {
-    const err = await new Promise<Error | undefined>(resolve => {
-      // @ts-expect-error testing unsupported key type
-      generateKeyPair('unsupported-scheme', error => {
-        resolve(error);
-      });
-    });
-
-    expect(err).to.be.instanceOf(Error);
-    expect(err?.message).to.match(/scheme not supported/);
-  },
-);
+test(SUITE, 'generateKeyPair 2-arg form throws on unsupported type', () => {
+  expect(() =>
+    // @ts-expect-error testing unsupported key type
+    generateKeyPair('unsupported-scheme', () => {}),
+  ).to.throw(TypeError, "The argument 'type' must be a supported key type");
+});
 
 test(SUITE, 'generateKeyPair rejects missing callback', () => {
   // @ts-expect-error testing invalid callback
