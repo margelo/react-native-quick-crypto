@@ -14,7 +14,7 @@
 ## Live tracker
 
 - [x] Phase 1: Add `scripts/attest-pr.sh`, update `scripts/local-validation/post-screenshots.sh` for Hub status and archived `origin/main` trust inputs, and expand `scripts/local-validation/test-scripts.sh`.
-- [ ] Phase 2: Remove `.github/workflows/local-validation.yml` and update `docs/local-e2e.md`, `AGENTS.md`, `.agents/commands/pr.md`, and `.agents/rules/test-verification.md`.
+- [x] Phase 2: Remove `.github/workflows/local-validation.yml` and update `docs/local-e2e.md`, `AGENTS.md`, `.agents/commands/pr.md`, `.agents/rules/test-verification.md`, `.agents/commands/review.md`, and `.agents/commands/address-pr-feedback.md`.
 - [ ] Qualify branch checks across shell, workflow/trust configuration, and documentation consistency.
 - [ ] Complete independent local review and resolve findings.
 - [ ] Move tracker to `plans/done/1170-migrate-local-validation-workflow.md` and remove `.agents/progress/claude-progress.md`.
@@ -39,7 +39,9 @@
 
 - macOS arm64, recon on `origin/main` (`7b45a54ce7c0fa8a09c424275ed2b95bbfc0581f`) and `origin/next` (`2bee47f2d4be57ec3064aee7806d45b50cb93fab`): confirmed zero diff across `.github/workflows/local-validation.yml`, `.github/local-validation/*`, `scripts/local-validation/*`, `docs/local-e2e.md`, `AGENTS.md`, `.agents/commands/pr.md`, and `.agents/rules/test-verification.md`; verified live ruleset `657234`, local `agentscm 0.21.0` + `agentscm-local-validation 0.19.0` CLI interfaces, and baseline `bash -n`, `shellcheck`, `actionlint`, and `jq` checks.
 
-- macOS arm64, Phase 1 candidate based on `c2e0c9250d4ac5eae20e7141507c43e330004bd1`: `for script in scripts/attest-pr.sh scripts/local-validation/{post-screenshots,test-scripts}.sh; do bash -n "$script" || exit; done`, `shellcheck scripts/attest-pr.sh scripts/local-validation/{post-screenshots,test-scripts}.sh`, `git diff --check`, and `./scripts/local-validation/test-scripts.sh` passed. The fixture suite exercised mocked Hub and screenshot posting, plus real signing and verification with AgentSCM launcher 0.21.0 and companion 0.19.0 in a disposable repository without the legacy workflow.
+- macOS arm64, Phase 1 commit `06dc8b2f8d9b308aa2c02c1bb3dcd881e69e95e9` (candidate based on `c2e0c9250d4ac5eae20e7141507c43e330004bd1`): `for script in scripts/attest-pr.sh scripts/local-validation/{post-screenshots,test-scripts}.sh; do bash -n "$script" || exit; done`, `shellcheck scripts/attest-pr.sh scripts/local-validation/{post-screenshots,test-scripts}.sh`, `git diff --check`, and `./scripts/local-validation/test-scripts.sh` passed. The fixture suite exercised mocked Hub and screenshot posting, plus real signing and verification with AgentSCM launcher 0.21.0 and companion 0.19.0 in a disposable repository without the legacy workflow.
+
+- macOS 27.2.1 arm64, Phase 2 candidate based on `06dc8b2f8d9b308aa2c02c1bb3dcd881e69e95e9`: `test ! -e .github/workflows/local-validation.yml && ./scripts/local-validation/test-scripts.sh` passed both mocked regression suites and real disposable-repository signing and verification. `git diff --check`, `git diff --cached --check`, and `git diff HEAD --exit-code -- .github/local-validation` passed. Checked documented commands, flags, and paths against the Phase 1 scripts. The stale-pin scan (`git grep -nE '0[.]5[.]0|local-validation-reconcile|agentscm-0[.]5[.]0' -- .github docs scripts AGENTS.md .agents`) matched only the mocked obsolete-launcher rejection fixture. Read-only `gh api repos/margelo/react-native-quick-crypto/rulesets/657234` confirmed active enforcement, strict updates, both branch protections and bypass actors, and GitHub Actions writer `15368`.
 
 ## Unverified
 
