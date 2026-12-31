@@ -167,11 +167,11 @@ void HybridMlKemKeyPair::setPublicKey(const std::shared_ptr<ArrayBuffer>& keyDat
     throw std::runtime_error("Failed to create BIO for public key import");
   }
 
-  EVP_PKEY* importedKey = nullptr;
+  EVP_PKEY_ptr importedKey(nullptr, EVP_PKEY_free);
   if (publicFormat_ == 1) {
-    importedKey = PEM_read_bio_PUBKEY(bio, nullptr, nullptr, nullptr);
+    importedKey.reset(PEM_read_bio_PUBKEY(bio, nullptr, nullptr, nullptr));
   } else {
-    importedKey = d2i_PUBKEY_bio(bio, nullptr);
+    importedKey.reset(d2i_PUBKEY_bio(bio, nullptr));
   }
 
   BIO_free(bio);
@@ -180,7 +180,11 @@ void HybridMlKemKeyPair::setPublicKey(const std::shared_ptr<ArrayBuffer>& keyDat
     throw std::runtime_error("Failed to import public key: " + getOpenSSLError());
   }
 
-  pkey_.reset(importedKey);
+  if (EVP_PKEY_is_a(importedKey.get(), variant_.c_str()) != 1) {
+    throw std::runtime_error("Key type does not match the ML-KEM variant");
+  }
+
+  pkey_ = std::move(importedKey);
 #endif
 }
 
@@ -202,11 +206,11 @@ void HybridMlKemKeyPair::setPrivateKey(const std::shared_ptr<ArrayBuffer>& keyDa
     throw std::runtime_error("Failed to create BIO for private key import");
   }
 
-  EVP_PKEY* importedKey = nullptr;
+  EVP_PKEY_ptr importedKey(nullptr, EVP_PKEY_free);
   if (privateFormat_ == 1) {
-    importedKey = PEM_read_bio_PrivateKey(bio, nullptr, nullptr, nullptr);
+    importedKey.reset(PEM_read_bio_PrivateKey(bio, nullptr, nullptr, nullptr));
   } else {
-    importedKey = d2i_PrivateKey_bio(bio, nullptr);
+    importedKey.reset(d2i_PrivateKey_bio(bio, nullptr));
   }
 
   BIO_free(bio);
@@ -215,7 +219,11 @@ void HybridMlKemKeyPair::setPrivateKey(const std::shared_ptr<ArrayBuffer>& keyDa
     throw std::runtime_error("Failed to import private key: " + getOpenSSLError());
   }
 
-  pkey_.reset(importedKey);
+  if (EVP_PKEY_is_a(importedKey.get(), variant_.c_str()) != 1) {
+    throw std::runtime_error("Key type does not match the ML-KEM variant");
+  }
+
+  pkey_ = std::move(importedKey);
 #endif
 }
 

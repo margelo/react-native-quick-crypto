@@ -1,6 +1,10 @@
 import { expect } from 'chai';
 import { test } from '../util';
-import crypto from 'react-native-quick-crypto';
+import crypto, {
+  KFormatType,
+  KeyEncoding,
+  MlKem,
+} from 'react-native-quick-crypto';
 import type { WebCryptoKeyPair } from 'react-native-quick-crypto';
 import {
   MLKEM_VARIANTS,
@@ -299,3 +303,24 @@ test(
     expect(threw).to.equal(true);
   },
 );
+
+// --- MlKem setters reject a key of another type ---
+
+test(SUITE, 'MlKem setters reject an ML-KEM-512 key on ML-KEM-1024', () => {
+  const source = new MlKem('ML-KEM-512');
+  source.generateKeyPairSync();
+  const publicKey = source.getPublicKey();
+  const privateKey = source.getPrivateKey();
+
+  const matching = new MlKem('ML-KEM-512');
+  matching.setPublicKey(publicKey, KFormatType.DER, KeyEncoding.SPKI);
+  matching.setPrivateKey(privateKey, KFormatType.DER, KeyEncoding.PKCS8);
+
+  const other = new MlKem('ML-KEM-1024');
+  expect(() =>
+    other.setPublicKey(publicKey, KFormatType.DER, KeyEncoding.SPKI),
+  ).to.throw('Key type does not match the ML-KEM variant');
+  expect(() =>
+    other.setPrivateKey(privateKey, KFormatType.DER, KeyEncoding.PKCS8),
+  ).to.throw('Key type does not match the ML-KEM variant');
+});
