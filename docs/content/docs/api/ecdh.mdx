@@ -81,11 +81,18 @@ const back = ECDH.convertKey(
 
 ---
 
-### ecdh.generateKeys()
+### ecdh.generateKeys([encoding[, format]])
 
 Generates private and public ECDH key pair. Must be called before `computeSecret()`.
 
-**Returns:** `Buffer` - The public key in uncompressed format (0x04 + x + y coordinates)
+**Parameters:**
+
+| Name | Type | Description |
+|:-----|:-----|:------------|
+| `encoding` | `string` | Encoding of the return value: `'hex'`, `'base64'`, or `'base64url'`. A `Buffer` is returned if omitted |
+| `format` | `string` | `'uncompressed'` (default), `'compressed'`, or `'hybrid'` |
+
+**Returns:** `Buffer` or `string` - The public key. The uncompressed format is 0x04 + x + y coordinates
 
 **Examples:**
 
@@ -99,12 +106,15 @@ const publicKey = ecdh.generateKeys();
 console.log('Public key length:', publicKey.length); // 65 bytes for prime256v1
 
 // Public key format: 0x04 || x-coordinate || y-coordinate
-console.log('Format byte:', publicKey[0].toString(16)); // '04'
+console.log('Format byte:', publicKey[0].toString(16)); // '4'
+
+// New key pair, with the public key as a compressed hex string
+const compressedHex = ecdh.generateKeys('hex', 'compressed'); // 66 characters
 ```
 
 ---
 
-### ecdh.computeSecret(otherPublicKey[, inputEncoding])
+### ecdh.computeSecret(otherPublicKey[, inputEncoding][, outputEncoding])
 
 Computes the shared secret using the other party's public key.
 
@@ -112,10 +122,11 @@ Computes the shared secret using the other party's public key.
 
 | Name | Type | Description |
 |:-----|:-----|:------------|
-| `otherPublicKey` | `string \| Buffer` | The other party's public key |
+| `otherPublicKey` | `string \| Buffer \| TypedArray \| DataView` | The other party's public key |
 | `inputEncoding` | `string` | Encoding of `otherPublicKey` if it's a string: `'hex'`, `'base64'`, or `'base64url'` |
+| `outputEncoding` | `string` | Encoding of the return value. A `Buffer` is returned if omitted |
 
-**Returns:** `Buffer` - The computed shared secret (x-coordinate of the resulting elliptic curve point)
+**Returns:** `Buffer` or `string` - The computed shared secret (x-coordinate of the resulting elliptic curve point)
 
 **Important:** Hash the shared secret before using it as an encryption key.
 
@@ -141,11 +152,12 @@ console.log(aliceSecret.equals(bobSecret)); // true
 // With hex encoding
 const bobPublicKeyHex = bobPublicKey.toString('hex');
 const aliceSecretFromHex = alice.computeSecret(bobPublicKeyHex, 'hex');
+const aliceSecretAsHex = alice.computeSecret(bobPublicKeyHex, 'hex', 'hex'); // string
 ```
 
 ---
 
-### ecdh.getPublicKey([encoding])
+### ecdh.getPublicKey([encoding][, format])
 
 Returns the ECDH public key.
 
@@ -153,7 +165,8 @@ Returns the ECDH public key.
 
 | Name | Type | Description |
 |:-----|:-----|:------------|
-| `encoding` | `string` | Optional encoding: `'hex'`, `'base64'`, or `'base64url'` |
+| `encoding` | `string` | Encoding of the return value: `'hex'`, `'base64'`, or `'base64url'`. A `Buffer` is returned if omitted |
+| `format` | `string` | `'uncompressed'` (default), `'compressed'`, or `'hybrid'` |
 
 **Returns:** `Buffer` or `string`
 
@@ -166,15 +179,22 @@ ecdh.generateKeys();
 const publicKey = ecdh.getPublicKey(); // Buffer
 const publicKeyHex = ecdh.getPublicKey('hex'); // string
 const publicKeyB64 = ecdh.getPublicKey('base64'); // string
+const compressed = ecdh.getPublicKey(null, 'compressed'); // Buffer, 33 bytes
 ```
 
 ---
 
-### ecdh.getPrivateKey()
+### ecdh.getPrivateKey([encoding])
 
 Returns the ECDH private key. **Never transmit this value!**
 
-**Returns:** `Buffer`
+**Parameters:**
+
+| Name | Type | Description |
+|:-----|:-----|:------------|
+| `encoding` | `string` | Encoding of the return value: `'hex'`, `'base64'`, or `'base64url'`. A `Buffer` is returned if omitted |
+
+**Returns:** `Buffer` or `string`
 
 **Security Warning:** Protect the private key - anyone who obtains it can compute all your shared secrets.
 

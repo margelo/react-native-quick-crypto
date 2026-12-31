@@ -239,6 +239,43 @@ test(
   },
 );
 
+test(SUITE, 'should honor encodings and formats like Node.js', () => {
+  // The public key of the private key 1 is the secp256k1 generator point.
+  const x = '79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798';
+  const y = '483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8';
+  const privateKey = '11'.repeat(32);
+
+  const generator = crypto.createECDH('secp256k1');
+  generator.setPrivateKey('01', 'hex');
+  assert.strictEqual(generator.getPrivateKey('hex'), '01');
+  assert.strictEqual(generator.getPublicKey('hex'), `04${x}${y}`);
+  assert.strictEqual(generator.getPublicKey('hex', 'compressed'), `02${x}`);
+  assert.strictEqual(generator.getPublicKey('hex', 'hybrid'), `06${x}${y}`);
+  assert.strictEqual(
+    generator.getPublicKey(null, 'compressed').toString('hex'),
+    `02${x}`,
+  );
+
+  // With the generator point, the secret is Alice's own x coordinate.
+  const alice = crypto.createECDH('secp256k1');
+  alice.setPrivateKey(privateKey, 'hex');
+  const secret = alice.computeSecret(`02${x}`, 'hex', 'hex');
+  assert.strictEqual(secret, alice.getPublicKey('hex').slice(2, 66));
+  assert.strictEqual(
+    alice
+      .computeSecret(new Uint8Array(generator.getPublicKey()))
+      .toString('hex'),
+    secret,
+  );
+});
+
+test(SUITE, 'generateKeys should honor encoding and format', () => {
+  const ecdh = crypto.createECDH('prime256v1');
+  const compressed = ecdh.generateKeys('hex', 'compressed');
+  assert.match(compressed, /^0[23][0-9a-f]{64}$/);
+  assert.strictEqual(compressed, ecdh.getPublicKey('hex', 'compressed'));
+});
+
 test(SUITE, 'getCurves - should return array of supported curves', () => {
   const curves = getCurves();
   assert.isArray(curves);

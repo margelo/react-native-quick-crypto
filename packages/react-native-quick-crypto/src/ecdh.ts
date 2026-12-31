@@ -7,6 +7,8 @@ const POINT_CONVERSION_COMPRESSED = 2;
 const POINT_CONVERSION_UNCOMPRESSED = 4;
 const POINT_CONVERSION_HYBRID = 6;
 
+type ECDHKeyFormat = 'uncompressed' | 'compressed' | 'hybrid';
+
 export class ECDH {
   private static _convertKeyHybrid: ECDHInterface | undefined;
   private static get convertKeyHybrid(): ECDHInterface {
@@ -18,38 +20,58 @@ export class ECDH {
   }
 
   private _hybrid: ECDHInterface;
+  private _curveName: string;
 
   constructor(curveName: string) {
+    this._curveName = curveName;
     this._hybrid = NitroModules.createHybridObject<ECDHInterface>('ECDH');
     this._hybrid.init(curveName);
   }
 
-  generateKeys(): Buffer {
-    const key = this._hybrid.generateKeys();
-    return Buffer.from(key);
+  generateKeys(encoding?: null, format?: ECDHKeyFormat): Buffer;
+  generateKeys(encoding: BufferEncoding, format?: ECDHKeyFormat): string;
+  generateKeys(
+    encoding?: BufferEncoding | null,
+    format?: ECDHKeyFormat,
+  ): Buffer | string {
+    this._hybrid.generateKeys();
+    return this.encodePublicKey(encoding, format);
   }
 
   computeSecret(
-    otherPublicKey: Buffer | string | { code: number; byteLength: number },
-    inputEncoding?: BufferEncoding,
-  ): Buffer {
-    let keyBuf: Buffer;
-    if (Buffer.isBuffer(otherPublicKey)) {
+    otherPublicKey: ArrayBufferView | string,
+    inputEncoding?: BufferEncoding | null,
+  ): Buffer;
+  computeSecret(
+    otherPublicKey: ArrayBufferView | string,
+    inputEncoding: BufferEncoding | null | undefined,
+    outputEncoding: BufferEncoding,
+  ): string;
+  computeSecret(
+    otherPublicKey: ArrayBufferView | string,
+    inputEncoding?: BufferEncoding | null,
+    outputEncoding?: BufferEncoding,
+  ): Buffer | string {
+    let keyBuf: ArrayBufferView;
+    if (typeof otherPublicKey === 'string') {
+      keyBuf = Buffer.from(otherPublicKey, inputEncoding ?? undefined);
+    } else if (ArrayBuffer.isView(otherPublicKey)) {
       keyBuf = otherPublicKey;
-    } else if (typeof otherPublicKey === 'string') {
-      keyBuf = Buffer.from(otherPublicKey, inputEncoding);
     } else {
-      // Handle array view or other types if necessary, but Node.js typically expects Buffer or string + encoding
       throw new TypeError('Invalid otherPublicKey type');
     }
 
-    // ECDH.computeSecret in Node.js returns Buffer
-    const secret = this._hybrid.computeSecret(toArrayBuffer(keyBuf));
-    return Buffer.from(secret);
+    const secret = Buffer.from(
+      this._hybrid.computeSecret(toArrayBuffer(keyBuf)),
+    );
+    return outputEncoding ? secret.toString(outputEncoding) : secret;
   }
 
-  getPrivateKey(): Buffer {
-    return Buffer.from(this._hybrid.getPrivateKey());
+  getPrivateKey(): Buffer;
+  getPrivateKey(encoding: BufferEncoding): string;
+  getPrivateKey(encoding?: BufferEncoding): Buffer | string {
+    const key = Buffer.from(this._hybrid.getPrivateKey());
+    return encoding ? key.toString(encoding) : key;
   }
 
   setPrivateKey(privateKey: Buffer | string, encoding?: BufferEncoding): void {
@@ -62,16 +84,26 @@ export class ECDH {
     this._hybrid.setPrivateKey(toArrayBuffer(keyBuf));
   }
 
-  getPublicKey(encoding?: BufferEncoding): Buffer | string {
-    // Node.js getPublicKey([encoding[, format]])
-    // If encoding is provided, returns string. If not, Buffer.
-    // Our C++ returns ArrayBuffer (Buffer).
-    // We ignore format for now as C++ implementation defaults to uncompressed.
-    const pub = Buffer.from(this._hybrid.getPublicKey());
-    if (encoding) {
-      return pub.toString(encoding);
-    }
-    return pub;
+  getPublicKey(encoding?: null, format?: ECDHKeyFormat): Buffer;
+  getPublicKey(encoding: BufferEncoding, format?: ECDHKeyFormat): string;
+  getPublicKey(
+    encoding?: BufferEncoding | null,
+    format?: ECDHKeyFormat,
+  ): Buffer | string {
+    return this.encodePublicKey(encoding, format);
+  }
+
+  private encodePublicKey(
+    encoding?: BufferEncoding | null,
+    format?: ECDHKeyFormat,
+  ): Buffer | string {
+    return ECDH.convertKey(
+      Buffer.from(this._hybrid.getPublicKey()),
+      this._curveName,
+      undefined,
+      encoding ?? undefined,
+      format,
+    );
   }
 
   setPublicKey(publicKey: Buffer | string, encoding?: BufferEncoding): void {
@@ -89,7 +121,7 @@ export class ECDH {
     curve: string,
     inputEncoding?: BufferEncoding,
     outputEncoding?: BufferEncoding,
-    format?: 'uncompressed' | 'compressed' | 'hybrid',
+    format?: ECDHKeyFormat,
   ): Buffer | string {
     let keyBuf: Buffer;
     if (Buffer.isBuffer(key)) {
